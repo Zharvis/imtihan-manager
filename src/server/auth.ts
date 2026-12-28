@@ -50,6 +50,8 @@ export function createAuth(
     plugins: [
       organization({
         allowUserToCreateOrganization: false,
+        // It would take every exam and result along.
+        disableOrganizationDeletion: true,
         invitationExpiresIn: 7 * 24 * 60 * 60,
       }),
     ],

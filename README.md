@@ -19,7 +19,7 @@ After changing `src/server/db/schema.ts`, run `pnpm db:generate` and `pnpm db:mi
 
 ## Users and organizations
 
-Sign-up is by invitation only. `org:create` creates an organization and its owner; leave out `OWNER_PASSWORD` to give an existing user another organization. Owners and admins invite people on the Members page, as an examiner or an admin, and send them the link themselves, since no email provider is set up.
+Sign-up is by invitation only. `org:create` creates an organization and its owner; leave out `OWNER_PASSWORD` to give an existing user another organization. Owners and admins invite people on the Members page, as an examiner or an admin, and send them the link themselves, since no email provider is set up. They also change roles and remove people there.
 
 ## Tests
 

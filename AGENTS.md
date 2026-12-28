@@ -36,7 +36,7 @@ Oral exam app for schools, multi-tenant: each facility is one organization. `SPE
 
 - Sign-up needs a pending invitation: its secret ID and the matching email. Don't weaken this to an email check, because emails aren't verified.
 - `requireTenant` rechecks membership on every request, because a session keeps its active organization after the user is removed.
-- Organizations are created with `pnpm org:create`, not through the API.
+- Organizations are created with `pnpm org:create`, not through the API, and can't be deleted through it either.
 
 ## UI
 

@@ -33,6 +33,11 @@ const AUTH_ERRORS: Record<string, string> = {
     "Bu e-posta adresiyle bir hesap zaten var.",
   USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: "Bu kişi zaten üye.",
   USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: "Bu kişi zaten davet edildi.",
+  MEMBER_NOT_FOUND: "Bu kişi artık üye değil. Sayfayı yenileyin.",
+  YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+    "Bu üyenin rolünü değiştirme yetkiniz yok.",
+  YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+    "Bu üyeyi çıkarma yetkiniz yok.",
   PASSWORD_TOO_SHORT: "Parola çok kısa.",
   PASSWORD_TOO_LONG: "Parola çok uzun.",
 };

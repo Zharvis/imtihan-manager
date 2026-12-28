@@ -1,12 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { SelectField, TextField } from "../../components/fields.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
 import { List, ListRow } from "../../components/ui/list.tsx";
 import { INVITE_ROLE_OPTIONS, roleLabel } from "../../lib/labels.ts";
-import type { InviteRole } from "../../../shared/roles.ts";
+import { isAdminRole, type InviteRole } from "../../../shared/roles.ts";
 import { authClient } from "../../lib/auth.ts";
 import { useOrganization } from "../../lib/organization.ts";
 import { membersQuery, unwrap } from "../../lib/queries.ts";
@@ -40,6 +41,27 @@ function Members() {
     onSuccess: refresh,
   });
 
+  const changeRole = useMutation({
+    mutationFn: (input: { memberId: string; role: InviteRole }) =>
+      unwrap(
+        authClient.organization.updateMemberRole({
+          ...input,
+          organizationId: organization.id,
+        }),
+      ),
+    onSettled: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (memberId: string) =>
+      unwrap(
+        authClient.organization.removeMember({
+          memberIdOrEmail: memberId,
+          organizationId: organization.id,
+        }),
+      ),
+    onSettled: refresh,
+  });
+
   const pending =
     members.data?.invitations.filter(
       (invitation) =>
@@ -50,18 +72,60 @@ function Members() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={`${organization.name} üyeleri`} />
-      <ErrorMessage error={members.error} />
+      <ErrorMessage
+        error={members.error ?? changeRole.error ?? remove.error}
+      />
       {members.isPending && <p>Yükleniyor…</p>}
       {members.data && (
         <List label="Üyeler">
-          {members.data.members.map((member) => (
-            <ListRow key={member.id}>
-              <span className="grow wrap-anywhere">
-                {member.user.name} <Muted>{member.user.email}</Muted>
-              </span>
-              <Muted>{roleLabel(member.role)}</Muted>
-            </ListRow>
-          ))}
+          {members.data.members.map(({ id, user, userId, role }) => {
+            const isAdmin = isAdminRole(role);
+            const canManage =
+              organization.isAdmin &&
+              userId !== organization.userId &&
+              !role.split(",").includes("owner");
+            return (
+              <ListRow key={id}>
+                <span className="grow wrap-anywhere">
+                  {user.name} <Muted>{user.email}</Muted>
+                </span>
+                <Muted>{roleLabel(role)}</Muted>
+                {canManage && (
+                  <>
+                    <ConfirmButton
+                      destructive={false}
+                      title="Rol değiştirilsin mi?"
+                      description={
+                        isAdmin
+                          ? `${user.name} (${user.email}) sınav görevlisi olur: yalnızca sınav yapar ve kendi yaptığı sınavları görür.`
+                          : `${user.name} (${user.email}) yönetici olur: her şeyi yönetir ve bütün sonuçları görür.`
+                      }
+                      confirmLabel="Evet, değiştir"
+                      disabled={changeRole.isPending}
+                      onConfirm={() =>
+                        changeRole.mutate({
+                          memberId: id,
+                          role: isAdmin ? "member" : "admin",
+                        })
+                      }
+                    >
+                      {isAdmin ? "Görevli yap" : "Yönetici yap"}
+                      <span className="sr-only"> {user.email}</span>
+                    </ConfirmButton>
+                    <ConfirmButton
+                      title="Üye çıkarılsın mı?"
+                      description={`${user.name} (${user.email}) bu kuruma artık erişemez. Yaptığı sınavlar silinmez; yarım kalanları bir yönetici devralabilir.`}
+                      confirmLabel="Evet, çıkar"
+                      disabled={remove.isPending}
+                      onConfirm={() => remove.mutate(id)}
+                    >
+                      Çıkar<span className="sr-only"> {user.email}</span>
+                    </ConfirmButton>
+                  </>
+                )}
+              </ListRow>
+            );
+          })}
         </List>
       )}
 

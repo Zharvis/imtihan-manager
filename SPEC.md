@@ -5,7 +5,8 @@ Built on this template: your facility is one organization. The interface is Turk
 ## Roles
 - **Admins** (owner or admin) manage classes, students, categories, questions, criteria and exams, and see all results.
 - **Examiners** (member) run any created exam and see only the attempts they ran. The server enforces this, not just the interface.
-- The Members page gets a role choice when inviting; today it always invites as member.
+- Admins invite people on the Members page as an examiner or an admin, change that role later and remove people. A removed person loses access at once, and the exams they ran stay. Owners can't be changed or removed there.
+- Nobody can delete an organization from the app.
 
 ## Classes, students and questions
 - A student has a first name, last name, optional student number and one class.
