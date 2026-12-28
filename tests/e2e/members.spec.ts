@@ -41,6 +41,40 @@ test("an invited examiner joins, and an invited admin can manage", async ({
   }
 });
 
+test("an admin changes a member's role, then removes them", async ({
+  page,
+  browser,
+}) => {
+  const email = "leaver@example.com";
+  const link = await createInvitation(page, email, "Sınav görevlisi");
+  const guest = await guestPage(browser);
+  await signUp(guest, link, email);
+  await expect(guest.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
+
+  await page.reload();
+  const members = page
+    .getByRole("list", { name: "Üyeler" })
+    .getByRole("listitem");
+  // Nobody can change the owner here.
+  await expect(
+    members.filter({ hasText: owner.email }).getByRole("button"),
+  ).toHaveCount(0);
+  const row = members.filter({ hasText: email });
+  await expect(row).toContainText("Sınav görevlisi");
+  await row.getByRole("button", { name: "Yönetici yap" }).click();
+  await page.getByRole("button", { name: "Evet, değiştir" }).click();
+  await expect(row.getByRole("button", { name: "Görevli yap" })).toBeVisible();
+  await guest.goto("/questions");
+  await expect(guest.getByRole("heading", { name: "Sorular" })).toBeVisible();
+
+  await row.getByRole("button", { name: "Çıkar" }).click();
+  await page.getByRole("button", { name: "Evet, çıkar" }).click();
+  await expect(row).toHaveCount(0);
+  await guest.goto("/");
+  await expect(guest.getByText("Henüz bir kuruma üye değilsiniz.")).toBeVisible();
+  await guest.context().close();
+});
+
 test("a revoked invitation link stops working", async ({ page, browser }) => {
   const email = "revoked@example.com";
   const link = await createInvitation(page, email, "Sınav görevlisi");
