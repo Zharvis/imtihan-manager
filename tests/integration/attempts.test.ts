@@ -353,3 +353,28 @@ test("a rerolled question is seen without points", async () => {
     }),
   ]);
 });
+
+test("an admin can take over an unfinished attempt, and it's recorded", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const drawId = await drawInto(examiner, id, slotIds[0]!);
+  const takeOver = `/attempts/${id}/take-over`;
+  expect(await post(examiner, takeOver, 403)).toEqual({ error: "admin_only" });
+
+  await post(admin, takeOver);
+  // Taking over one's own attempt changes and records nothing.
+  await post(admin, takeOver);
+  await admin("PATCH", `/attempts/${id}/draws/${drawId}`, { points: 3 });
+  await examiner("GET", `/attempts/${id}`, undefined, 404);
+  await post(admin, `/attempts/${id}/finish`);
+  const finished = await admin("GET", `/attempts/${id}`);
+  expect(finished).toMatchObject({
+    points: 3,
+    examinerName: "School owner",
+    takeovers: [
+      { userName: "School owner", previousExaminerName: "member user" },
+    ],
+  });
+  expect(finished.takeovers).toHaveLength(1);
+  expect(await post(admin, takeOver, 409)).toEqual({ error: "attempt_closed" });
+});

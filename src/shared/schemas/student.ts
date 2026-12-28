@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nameSchema, optionalText } from "./common.js";
+import { archivedFilter, nameSchema, optionalText } from "./common.js";
 
 const studentFields = z.object({
   firstName: nameSchema,
@@ -9,7 +9,10 @@ const studentFields = z.object({
 
 export const studentSchema = studentFields.extend({ classId: z.uuid() });
 
-export const studentFilterSchema = z.object({ classId: z.uuid().optional() });
+export const studentFilterSchema = z.object({
+  classId: z.uuid().optional(),
+  archived: archivedFilter,
+});
 
 export const MAX_BULK_STUDENTS = 1000;
 

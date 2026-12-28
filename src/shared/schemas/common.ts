@@ -12,3 +12,8 @@ export const optionalText = (max: number) =>
     .max(max)
     .nullish()
     .transform((value) => value || null);
+
+export const archiveSchema = z.object({ archived: z.boolean() });
+
+/** For lists, which leave archived rows out unless asked for them. */
+export const archivedFilter = z.enum(["true", "false"]).default("false");

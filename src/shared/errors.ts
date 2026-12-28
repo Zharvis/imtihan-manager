@@ -8,6 +8,7 @@ export const ERROR_CODES = [
   "exam_not_ready",
   "exam_not_available",
   "student_not_in_exam",
+  "student_archived",
   "not_your_attempt",
   "attempt_closed",
   "attempt_not_finished",

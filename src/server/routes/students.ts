@@ -1,7 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
-import { idSchema } from "../../shared/schemas/common.js";
+import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
   bulkStudentsSchema,
   studentFilterSchema,
@@ -41,7 +41,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
       requireAdmin,
       zValidator("query", studentFilterSchema),
       async (c) => {
-        const { classId } = c.req.valid("query");
+        const { classId, archived } = c.req.valid("query");
         const rows = await db
           .select()
           .from(students)
@@ -49,6 +49,9 @@ export function createStudentRoutes(auth: Auth, db: Database) {
             and(
               eq(students.organizationId, c.get("organizationId")),
               classId ? eq(students.classId, classId) : undefined,
+              archived === "true"
+                ? isNotNull(students.archivedAt)
+                : isNull(students.archivedAt),
             ),
           );
         return c.json(
@@ -66,6 +69,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
           firstName: students.firstName,
           lastName: students.lastName,
           studentNumber: students.studentNumber,
+          archivedAt: students.archivedAt,
           className: classes.name,
         })
         .from(students)
@@ -135,6 +139,50 @@ export function createStudentRoutes(auth: Auth, db: Database) {
           .returning();
         if (!row) throw notFound();
         return c.json(row);
+      },
+    )
+    .put(
+      "/:id/archived",
+      requireAdmin,
+      zValidator("param", idSchema),
+      zValidator("json", archiveSchema),
+      async (c) => {
+        const [row] = await db
+          .update(students)
+          .set({ archivedAt: c.req.valid("json").archived ? new Date() : null })
+          .where(ownedStudent(c.req.valid("param").id, c.get("organizationId")))
+          .returning({ id: students.id, archivedAt: students.archivedAt });
+        if (!row) throw notFound();
+        return c.json(row);
+      },
+    )
+    // Unlike DELETE, this takes the student's attempts and scores along.
+    .post(
+      "/:id/erase",
+      requireAdmin,
+      zValidator("param", idSchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        const organizationId = c.get("organizationId");
+        await db.transaction(async (tx) => {
+          // Keeps a new attempt from starting between the two deletes.
+          const [student] = await tx
+            .select({ id: students.id })
+            .from(students)
+            .where(ownedStudent(id, organizationId))
+            .for("update");
+          if (!student) throw notFound();
+          await tx
+            .delete(attempts)
+            .where(
+              and(
+                eq(attempts.studentId, id),
+                eq(attempts.organizationId, organizationId),
+              ),
+            );
+          await tx.delete(students).where(ownedStudent(id, organizationId));
+        });
+        return c.json({ id });
       },
     )
     .delete("/:id", requireAdmin, zValidator("param", idSchema), async (c) => {

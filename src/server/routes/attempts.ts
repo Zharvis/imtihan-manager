@@ -20,6 +20,7 @@ import type { Database } from "../db/index.js";
 import {
   attemptReopenings,
   attempts,
+  attemptTakeovers,
   draws,
   examClasses,
   examSections,
@@ -173,13 +174,16 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
       const organizationId = c.get("organizationId");
       const [[exam], [student]] = await Promise.all([
         db
-          .select({ status: exams.status })
+          .select({ status: exams.status, archivedAt: exams.archivedAt })
           .from(exams)
           .where(
             and(eq(exams.id, examId), eq(exams.organizationId, organizationId)),
           ),
         db
-          .select({ examId: examClasses.examId })
+          .select({
+            examId: examClasses.examId,
+            archivedAt: students.archivedAt,
+          })
           .from(students)
           .leftJoin(
             examClasses,
@@ -196,9 +200,10 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           ),
       ]);
       if (!exam || !student) throw notFound();
-      if (exam.status !== "created") {
+      if (exam.status !== "created" || exam.archivedAt) {
         throw new ApiError(409, "exam_not_available");
       }
+      if (student.archivedAt) throw new ApiError(409, "student_archived");
       if (!student.examId) throw new ApiError(409, "student_not_in_exam");
       const [attempt] = await db
         .insert(attempts)
@@ -326,6 +331,34 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
       });
       return c.json({ id });
     })
+    // For an unfinished attempt whose examiner can't continue it.
+    .post(
+      "/:id/take-over",
+      requireAdmin,
+      zValidator("param", idSchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        const userId = c.get("userId");
+        await db.transaction(async (tx) => {
+          const attempt = await lockAttempt(tx, c, id);
+          if (attempt.status !== "in_progress") {
+            throw new ApiError(409, "attempt_closed");
+          }
+          if (attempt.examinerId === userId) return;
+          await tx.insert(attemptTakeovers).values({
+            organizationId: attempt.organizationId,
+            attemptId: id,
+            previousExaminerId: attempt.examinerId,
+            userId,
+          });
+          await tx
+            .update(attempts)
+            .set({ examinerId: userId })
+            .where(eq(attempts.id, id));
+        });
+        return c.json({ id });
+      },
+    )
     .post(
       "/:id/reopen",
       requireAdmin,

@@ -10,6 +10,7 @@ Built on this template: your facility is one organization. The interface is Turk
 ## Classes, students and questions
 - A student has a first name, last name, optional student number and one class.
 - Students can be added in bulk by pasting rows from a spreadsheet, up to 1000 at a time. A class column puts them in classes, creating missing ones. Students already there are skipped: the same number and name, or without a number the same name in the same class.
+- A student who left can be archived: they can't be examined, but their results stay. An admin can also erase a student for good, with all their attempts, scores and notes.
 - A category has a name and one maximum score shared by all its questions, so every student's exam has the same total.
 - A question has a category, text, optional model answer and optional criteria. Used questions are archived, not deleted, so the history stays complete.
 
@@ -23,6 +24,7 @@ Built on this template: your facility is one organization. The interface is Turk
 ## Exams
 - An exam has a title, assigned classes and ordered sections. Each section has ordered slots, and each slot has a category.
 - **Draft:** editable by admins, not usable yet. **Created:** structure locked and available to examiners.
+- A created exam can be archived, which hides it from examiners. Unfinished attempts can still be completed, and results stay.
 - Creating is blocked if there is no class or section, a section is empty, a slot has no category, or a category has too few active questions for its slots. It warns if none are left over for rerolls.
 
 ## Testing a student
@@ -31,9 +33,10 @@ Built on this template: your facility is one organization. The interface is Turk
 - Reroll draws another question from the same category, without a limit. If none are left, the screen says so.
 - The examiner sees the model answer, moves freely between questions, and every change is saved. No timer.
 - The same examiner can resume or cancel an unfinished attempt. Finishing requires a score for every slot, 0 included, and locks the attempt. Only an admin can reopen it, and that is recorded.
+- An admin can take over an unfinished attempt, for example when its examiner has left. The admin becomes its examiner, and the change is recorded.
 
 ## Results and learning history
-- Results show points and percentage in total and per section, with criteria marks, notes and rerolls. No grades or pass/fail.
+- Results show points and percentage in total and per section, with criteria marks, notes and rerolls. No grades or pass/fail. The results list downloads as CSV, as filtered, and a single result can be printed.
 - Every draw is stored with student, question, exam, time, status (scored, rerolled or cancelled) and points. Rerolled and cancelled draws count as seen but have no points, not 0.
 - Each draw keeps a copy of the question and criteria, so later edits don't change old results.
 - A student page lists attempts, and per question the times seen, average points and last points. Examiners see only data from attempts they ran.
@@ -47,4 +50,4 @@ Built on this template: your facility is one organization. The interface is Turk
 6. **Checks:** tests for scoring, draws, history, locking, roles and separation between organizations; one browser test from draft to result; then typecheck, lint, build and all tests.
 
 ## Later
-Uploading spreadsheet files, smarter question selection, CSV export, printing, duplicating exams, assigning examiners.
+Uploading spreadsheet files, smarter question selection, duplicating exams, assigning examiners.

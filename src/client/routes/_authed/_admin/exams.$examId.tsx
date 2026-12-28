@@ -46,7 +46,11 @@ function ExamPage() {
       <PageHeader title={title}>
         <Muted>Oluşturuldu · {formatPoints(total)} puan</Muted>
       </PageHeader>
-      <p>Bu sınav görevlilere açık ve artık düzenlenemez.</p>
+      <p>
+        {exam.data.archivedAt
+          ? "Bu sınav arşivde: yeniden yapılamaz ve düzenlenemez."
+          : "Bu sınav görevlilere açık ve artık düzenlenemez."}
+      </p>
       <p>
         Sınıflar:{" "}
         {classes.data

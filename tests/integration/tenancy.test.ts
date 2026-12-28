@@ -37,6 +37,8 @@ function routesInto(org: Org): [string, string, unknown?][] {
     ["PUT", `/classes/${org.classId}`, { name: "x" }],
     ["DELETE", `/classes/${org.classId}`],
     ["GET", `/students/${org.studentId}`],
+    ["PUT", `/students/${org.studentId}/archived`, { archived: true }],
+    ["POST", `/students/${org.studentId}/erase`],
     ["DELETE", `/students/${org.studentId}`],
     ["PUT", `/categories/${org.categoryIds[0]}`, { name: "x", maxPoints: 1 }],
     ["DELETE", `/categories/${org.categoryIds[0]}`],
@@ -48,6 +50,7 @@ function routesInto(org: Org): [string, string, unknown?][] {
     ["GET", `/exams/${org.examId}/students`],
     ["PUT", `/exams/${org.examId}`, { title: "x", classIds: [], sections: [] }],
     ["POST", `/exams/${org.examId}/create`],
+    ["PUT", `/exams/${org.examId}/archived`, { archived: true }],
     ["DELETE", `/exams/${org.examId}`],
     ["POST", "/attempts", { examId: org.examId, studentId: org.studentId }],
     ["GET", attempt],
@@ -57,6 +60,7 @@ function routesInto(org: Org): [string, string, unknown?][] {
     ["POST", `${attempt}/finish`],
     ["POST", `${attempt}/cancel`],
     ["POST", `${attempt}/reopen`],
+    ["POST", `${attempt}/take-over`],
   ];
 }
 

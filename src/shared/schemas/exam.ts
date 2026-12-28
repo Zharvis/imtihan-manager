@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { nameSchema } from "./common.js";
+import { archivedFilter, nameSchema } from "./common.js";
 
 export const EXAM_STATUSES = ["draft", "created"] as const;
 
 export const newExamSchema = z.object({ title: nameSchema });
+
+export const examFilterSchema = z.object({ archived: archivedFilter });
 
 /** The whole draft. Saving replaces its classes, sections and slots. */
 export const examDraftSchema = z.object({

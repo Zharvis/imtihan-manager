@@ -2,9 +2,8 @@ import { zValidator } from "@hono/zod-validator";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import type { z } from "zod";
-import { idSchema } from "../../shared/schemas/common.js";
+import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
-  archiveSchema,
   questionFilterSchema,
   questionSchema,
 } from "../../shared/schemas/question.js";
