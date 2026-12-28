@@ -53,13 +53,19 @@ export function TextField({ label, name, ...props }: TextFieldProps) {
 
 interface TextareaFieldProps extends TextareaProps {
   label: string;
+  description?: string;
 }
 
-export function TextareaField({ label, ...props }: TextareaFieldProps) {
+export function TextareaField({
+  label,
+  description,
+  ...props
+}: TextareaFieldProps) {
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
       <Textarea {...props} />
+      {description && <FieldDescription>{description}</FieldDescription>}
       <FieldErrors />
     </Field>
   );

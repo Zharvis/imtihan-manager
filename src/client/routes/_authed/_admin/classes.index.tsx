@@ -12,6 +12,7 @@ import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import { classesQuery } from "../../../lib/queries.ts";
 import { notBlank } from "../../../lib/validation.ts";
 import { AppLink } from "../../../components/ui/app-link.tsx";
+import { ButtonLink } from "../../../components/ui/button.tsx";
 
 export const Route = createFileRoute("/_authed/_admin/classes/")({
   component: Classes,
@@ -29,6 +30,7 @@ function Classes() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Sınıflar">
+        <ButtonLink to="/classes/import">Öğrenci listesi yapıştır</ButtonLink>
         <FormDialog
           solid
           trigger="Sınıf ekle"

@@ -19,6 +19,7 @@ import {
 } from "../../../lib/queries.ts";
 import { notBlank } from "../../../lib/validation.ts";
 import { AppLink } from "../../../components/ui/app-link.tsx";
+import { ButtonLink } from "../../../components/ui/button.tsx";
 
 export const Route = createFileRoute("/_authed/_admin/classes/$classId")({
   component: ClassPage,
@@ -52,6 +53,9 @@ function ClassPage() {
     <div className="flex flex-col gap-6">
       <AppLink to="/classes">Tüm sınıflar</AppLink>
       <PageHeader title={current.data.name}>
+        <ButtonLink to="/classes/import" search={{ class: classId }}>
+          Öğrenci listesi yapıştır
+        </ButtonLink>
         <FormDialog
           solid
           trigger="Öğrenci ekle"

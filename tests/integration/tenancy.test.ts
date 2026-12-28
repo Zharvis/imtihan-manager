@@ -93,6 +93,12 @@ test("rows can't point at another organization's rows", async () => {
   const student = { firstName: "A", lastName: "B", classId: b.classId };
   await a.admin("POST", "/students", student, 400);
   await a.admin("PUT", `/students/${a.studentId}`, student, 400);
+  await a.admin(
+    "POST",
+    "/students/bulk",
+    { classId: b.classId, students: [{ firstName: "A", lastName: "B" }] },
+    400,
+  );
   const question = { categoryId: b.categoryIds[0], text: "x" };
   await a.admin("POST", "/questions", question, 400);
   await a.admin("PUT", `/questions/${a.questionIds[0]![0]}`, question, 400);
@@ -122,6 +128,21 @@ test("rows can't point at another organization's rows", async () => {
   );
 });
 
+test("bulk adding neither reads nor fills another organization's classes", async () => {
+  const a = await createOrgWithExam("BulkOne");
+  const b = await createOrgWithExam("BulkTwo");
+  const row = { firstName: "Can", lastName: "Er", studentNumber: "1" };
+  const body = { students: [{ ...row, className: "Shared" }] };
+  await b.admin("POST", "/students/bulk", body);
+  const before = await b.admin("GET", "/students");
+  expect(await a.admin("POST", "/students/bulk", body)).toEqual({
+    added: 1,
+    skipped: [],
+    createdClasses: ["Shared"],
+  });
+  expect(await b.admin("GET", "/students")).toEqual(before);
+});
+
 test("ignores an organizationId sent by the client", async () => {
   const a = await app.createOrgWithOwner("Five");
   const b = await app.createOrgWithOwner("Six");
@@ -144,6 +165,7 @@ test("every route needs a session", async () => {
     "/exams",
     "/attempts",
   ].map((path) => ["GET", path]);
+  lists.push(["POST", "/students/bulk", { students: [] }]);
   for (const [method, path, body] of [...lists, ...routesInto(org)]) {
     const res = await app.request(method, `/api${path}`, { body });
     expect(res.status, `${method} ${path}`).toBe(401);

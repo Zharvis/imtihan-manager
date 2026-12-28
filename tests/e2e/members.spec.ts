@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { outsider, password } from "./config.js";
+import { outsider, owner, password } from "./config.js";
 import { createInvitation, guestPage, signUp } from "./helpers.js";
 
 test("an invited examiner joins, and an invited admin can manage", async ({
@@ -59,7 +59,18 @@ test("a revoked invitation link stops working", async ({ page, browser }) => {
   await guest.context().close();
 });
 
-test("data stays in its organization", async ({ page, browser }) => {
+test("data stays in its organization", async ({ browser }) => {
+  const signIn = async (email: string) => {
+    const page = await guestPage(browser);
+    await page.goto("/classes");
+    await page.getByLabel("E-posta").fill(email);
+    await page.getByRole("textbox", { name: "Parola" }).fill(password);
+    await page.getByRole("button", { name: "Giriş yap" }).click();
+    await expect(page).toHaveURL(/\/classes$/);
+    return page;
+  };
+  // Its own session: switching would change the organization under other tests.
+  const page = await signIn(owner.email);
   const switchOrg = async (name: string) => {
     await page.getByRole("combobox", { name: "Kurum" }).click();
     await page.getByRole("option", { name }).click();
@@ -67,7 +78,6 @@ test("data stays in its organization", async ({ page, browser }) => {
       name,
     );
   };
-  await page.goto("/classes");
   await page.getByRole("button", { name: "Sınıf ekle" }).click();
   await page.getByLabel("Sınıf adı").fill("Acme sınıfı");
   await page.getByRole("button", { name: "Kaydet" }).click();
@@ -78,12 +88,9 @@ test("data stays in its organization", async ({ page, browser }) => {
   await expect(page.getByText("Henüz sınıf yok.")).toBeVisible();
   await switchOrg("Acme");
 
-  const guest = await guestPage(browser);
-  await guest.goto("/classes");
-  await guest.getByLabel("E-posta").fill(outsider.email);
-  await guest.getByRole("textbox", { name: "Parola" }).fill(password);
-  await guest.getByRole("button", { name: "Giriş yap" }).click();
-  await expect(guest).toHaveURL(/\/classes$/);
+  await page.context().close();
+
+  const guest = await signIn(outsider.email);
   await expect(guest.getByText("Henüz sınıf yok.")).toBeVisible();
   await guest.context().close();
 });

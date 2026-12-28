@@ -36,6 +36,7 @@ test("examiners can't manage anything", async () => {
     ["DELETE", `/classes/${exam.classId}`],
     ["GET", "/students"],
     ["POST", "/students", student],
+    ["POST", "/students/bulk", { classId: exam.classId, students: [student] }],
     ["PUT", `/students/${exam.studentId}`, student],
     ["DELETE", `/students/${exam.studentId}`],
     ["GET", "/categories"],
@@ -93,6 +94,55 @@ test("classes sort by number, and can't be deleted with students", async () => {
   await call("DELETE", `/students/${student.id}`);
   await call("DELETE", path);
   await call("GET", path, undefined, 404);
+});
+
+test("adds students in bulk, with their classes, and skips known ones", async () => {
+  const org = await app.createOrgWithOwner("Bulk");
+  const call = createClient(app, org.cookie);
+  const { id: classId } = await call("POST", "/classes", { name: "9-I" });
+  const ayse = { firstName: "Ayşe", lastName: "Işık", studentNumber: "12" };
+  const ali = { firstName: "Ali", lastName: "Kaya" };
+  const body = {
+    classId,
+    students: [
+      ayse,
+      { ...ali, className: " 9-ı " },
+      { ...ali, className: "10-A" },
+      { ...ali, className: "10-a" },
+    ],
+  };
+  expect(await call("POST", "/students/bulk", body)).toEqual({
+    added: 3,
+    skipped: ["Ali Kaya"],
+    createdClasses: ["10-A"],
+  });
+  const classes = await call("GET", "/classes");
+  expect(classes).toMatchObject([
+    { name: "9-I", studentCount: 2 },
+    { name: "10-A", studentCount: 1 },
+  ]);
+
+  expect(await call("POST", "/students/bulk", body)).toMatchObject({
+    added: 0,
+    createdClasses: [],
+  });
+  // A known student under a new class name doesn't leave an empty class behind.
+  const moved = { students: [{ ...ayse, className: "11-A" }] };
+  expect(await call("POST", "/students/bulk", moved)).toEqual({
+    added: 0,
+    skipped: ["Ayşe Işık"],
+    createdClasses: [],
+  });
+
+  // One bad row, or one without a class, rejects the whole list.
+  const other = { firstName: "Can", lastName: "Er", className: "12-A" };
+  for (const bad of [
+    { ...other, lastName: " " },
+    { ...other, className: "" },
+  ]) {
+    await call("POST", "/students/bulk", { students: [other, bad] }, 400);
+  }
+  expect(await call("GET", "/classes")).toEqual(classes);
 });
 
 test("rejects invalid input", async () => {

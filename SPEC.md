@@ -9,6 +9,7 @@ Built on this template: your facility is one organization. The interface is Turk
 
 ## Classes, students and questions
 - A student has a first name, last name, optional student number and one class.
+- Students can be added in bulk by pasting rows from a spreadsheet, up to 1000 at a time. A class column puts them in classes, creating missing ones. Students already there are skipped: the same number and name, or without a number the same name in the same class.
 - A category has a name and one maximum score shared by all its questions, so every student's exam has the same total.
 - A question has a category, text, optional model answer and optional criteria. Used questions are archived, not deleted, so the history stays complete.
 
@@ -46,4 +47,4 @@ Built on this template: your facility is one organization. The interface is Turk
 6. **Checks:** tests for scoring, draws, history, locking, roles and separation between organizations; one browser test from draft to result; then typecheck, lint, build and all tests.
 
 ## Later
-Spreadsheet import, smarter question selection, CSV export, printing, duplicating exams, assigning examiners.
+Uploading spreadsheet files, smarter question selection, CSV export, printing, duplicating exams, assigning examiners.

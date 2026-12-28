@@ -3,10 +3,12 @@ import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { idSchema } from "../../shared/schemas/common.js";
 import {
+  bulkStudentsSchema,
   studentFilterSchema,
   studentSchema,
 } from "../../shared/schemas/student.js";
 import type { Auth } from "../auth.js";
+import { addStudents } from "../bulk-students.js";
 import type { Database } from "../db/index.js";
 import { attempts, classes, draws, students } from "../db/schema.js";
 import { ApiError, deleteUnused, notFound } from "../errors.js";
@@ -107,6 +109,16 @@ export function createStudentRoutes(auth: Auth, db: Database) {
         .returning();
       return c.json(row!, 201);
     })
+    .post(
+      "/bulk",
+      requireAdmin,
+      zValidator("json", bulkStudentsSchema),
+      async (c) =>
+        c.json(
+          await addStudents(db, c.get("organizationId"), c.req.valid("json")),
+          201,
+        ),
+    )
     .put(
       "/:id",
       requireAdmin,

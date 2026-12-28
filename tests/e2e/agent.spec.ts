@@ -114,6 +114,23 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByRole("link", { name: "Deniz Arslan" })).toBeVisible();
   await readLabels(page);
 
+  await run(page, [["Öğrenci listesi yapıştır", "press"]]);
+  await heading("Toplu öğrenci ekle");
+  const list = "Öğrenci listesi";
+  await run(page, [[list, "setValue", "Ece\tKurt\t41\nEfe"]]);
+  await expect(page.getByText("2. satır (Soyad eksik)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "2 öğrenciyi ekle" })).toBeDisabled();
+  await run(page, [[list, "setValue", "Ece\tKurt\t41\nEfe\tAk\t\t7-D"]]);
+  await expect(page.getByText("yeni oluşturulacak: 7-D")).toBeVisible();
+  await readLabels(page);
+  await run(page, [["2 öğrenciyi ekle", "press"]]);
+  await expect(page.getByText("2 öğrenci eklendi.")).toBeVisible();
+  await run(page, [["Sınıflar", "press"]]);
+  await heading("Sınıflar");
+  await expect(page.getByRole("link", { name: "7-D" })).toBeVisible();
+  await run(page, [["7-C (aç)", "press"]]);
+  await expect(page.getByRole("link", { name: "Ece Kurt" })).toBeVisible();
+
   await run(page, [["Kategoriler", "press"]]);
   await heading("Kategoriler");
   await run(page, [["Kategori ekle", "press"]]);

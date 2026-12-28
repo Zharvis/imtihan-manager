@@ -22,6 +22,7 @@ import { Route as AuthedResultsAttemptIdRouteImport } from './routes/_authed/res
 import { Route as AuthedStudentsStudentIdRouteImport } from './routes/_authed/students.$studentId'
 import { Route as AuthedAdminClassesIndexRouteImport } from './routes/_authed/_admin/classes.index'
 import { Route as AuthedAdminClassesClassIdRouteImport } from './routes/_authed/_admin/classes.$classId'
+import { Route as AuthedAdminClassesImportRouteImport } from './routes/_authed/_admin/classes.import'
 import { Route as AuthedAdminExamsIndexRouteImport } from './routes/_authed/_admin/exams.index'
 import { Route as AuthedAdminExamsExamIdRouteImport } from './routes/_authed/_admin/exams.$examId'
 import { Route as AuthedAdminQuestionsIndexRouteImport } from './routes/_authed/_admin/questions.index'
@@ -92,6 +93,12 @@ const AuthedAdminClassesClassIdRoute =
     path: '/classes/$classId',
     getParentRoute: () => AuthedAdminRoute,
   } as any)
+const AuthedAdminClassesImportRoute =
+  AuthedAdminClassesImportRouteImport.update({
+    id: '/classes/import',
+    path: '/classes/import',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
 const AuthedAdminExamsIndexRoute = AuthedAdminExamsIndexRouteImport.update({
   id: '/exams/',
   path: '/exams/',
@@ -131,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/students/$studentId': typeof AuthedStudentsStudentIdRoute
   '/results/': typeof AuthedResultsIndexRoute
   '/classes/$classId': typeof AuthedAdminClassesClassIdRoute
+  '/classes/import': typeof AuthedAdminClassesImportRoute
   '/exams/$examId': typeof AuthedAdminExamsExamIdRoute
   '/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
   '/questions/new': typeof AuthedAdminQuestionsNewRoute
@@ -149,6 +157,7 @@ export interface FileRoutesByTo {
   '/students/$studentId': typeof AuthedStudentsStudentIdRoute
   '/results': typeof AuthedResultsIndexRoute
   '/classes/$classId': typeof AuthedAdminClassesClassIdRoute
+  '/classes/import': typeof AuthedAdminClassesImportRoute
   '/exams/$examId': typeof AuthedAdminExamsExamIdRoute
   '/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
   '/questions/new': typeof AuthedAdminQuestionsNewRoute
@@ -170,6 +179,7 @@ export interface FileRoutesById {
   '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRoute
   '/_authed/results/': typeof AuthedResultsIndexRoute
   '/_authed/_admin/classes/$classId': typeof AuthedAdminClassesClassIdRoute
+  '/_authed/_admin/classes/import': typeof AuthedAdminClassesImportRoute
   '/_authed/_admin/exams/$examId': typeof AuthedAdminExamsExamIdRoute
   '/_authed/_admin/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
   '/_authed/_admin/questions/new': typeof AuthedAdminQuestionsNewRoute
@@ -190,6 +200,7 @@ export interface FileRouteTypes {
     | '/students/$studentId'
     | '/results/'
     | '/classes/$classId'
+    | '/classes/import'
     | '/exams/$examId'
     | '/questions/$questionId'
     | '/questions/new'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/students/$studentId'
     | '/results'
     | '/classes/$classId'
+    | '/classes/import'
     | '/exams/$examId'
     | '/questions/$questionId'
     | '/questions/new'
@@ -228,6 +240,7 @@ export interface FileRouteTypes {
     | '/_authed/students/$studentId'
     | '/_authed/results/'
     | '/_authed/_admin/classes/$classId'
+    | '/_authed/_admin/classes/import'
     | '/_authed/_admin/exams/$examId'
     | '/_authed/_admin/questions/$questionId'
     | '/_authed/_admin/questions/new'
@@ -335,6 +348,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminClassesClassIdRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
+    '/_authed/_admin/classes/import': {
+      id: '/_authed/_admin/classes/import'
+      path: '/classes/import'
+      fullPath: '/classes/import'
+      preLoaderRoute: typeof AuthedAdminClassesImportRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
     '/_authed/_admin/exams/': {
       id: '/_authed/_admin/exams/'
       path: '/exams'
@@ -376,6 +396,7 @@ declare module '@tanstack/react-router' {
 interface AuthedAdminRouteChildren {
   AuthedAdminCategoriesRoute: typeof AuthedAdminCategoriesRoute
   AuthedAdminClassesClassIdRoute: typeof AuthedAdminClassesClassIdRoute
+  AuthedAdminClassesImportRoute: typeof AuthedAdminClassesImportRoute
   AuthedAdminExamsExamIdRoute: typeof AuthedAdminExamsExamIdRoute
   AuthedAdminQuestionsQuestionIdRoute: typeof AuthedAdminQuestionsQuestionIdRoute
   AuthedAdminQuestionsNewRoute: typeof AuthedAdminQuestionsNewRoute
@@ -387,6 +408,7 @@ interface AuthedAdminRouteChildren {
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminCategoriesRoute: AuthedAdminCategoriesRoute,
   AuthedAdminClassesClassIdRoute: AuthedAdminClassesClassIdRoute,
+  AuthedAdminClassesImportRoute: AuthedAdminClassesImportRoute,
   AuthedAdminExamsExamIdRoute: AuthedAdminExamsExamIdRoute,
   AuthedAdminQuestionsQuestionIdRoute: AuthedAdminQuestionsQuestionIdRoute,
   AuthedAdminQuestionsNewRoute: AuthedAdminQuestionsNewRoute,
