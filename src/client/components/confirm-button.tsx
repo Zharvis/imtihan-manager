@@ -1,13 +1,13 @@
+import type { ReactNode } from "react";
 import {
   AlertDialog,
-  AlertDialogBackdrop,
   AlertDialogClose,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@ui-sdk/react/alert-dialog";
-import type { ReactNode } from "react";
+} from "./ui/alert-dialog.tsx";
 
 interface ConfirmButtonProps {
   children: ReactNode;
@@ -35,25 +35,24 @@ export function ConfirmButton({
     <AlertDialog>
       <AlertDialogTrigger
         disabled={disabled}
-        data-variant={solid ? "solid" : undefined}
+        variant={solid ? "solid" : "outline"}
       >
         {children}
       </AlertDialogTrigger>
-      <AlertDialogBackdrop />
       <AlertDialogContent>
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
-        <div className="mt-4 flex justify-end gap-2">
+        <AlertDialogFooter>
           <AlertDialogClose>Vazgeç</AlertDialogClose>
           <AlertDialogClose
             value="confirm"
-            data-variant={destructive ? "destructive" : "solid"}
+            variant={destructive ? "destructive" : "solid"}
             data-agent-confirm={`${title} ${description}`}
             onClick={onConfirm}
           >
             {confirmLabel}
           </AlertDialogClose>
-        </div>
+        </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );

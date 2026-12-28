@@ -1,23 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
+import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { z } from "zod";
 import { Choice } from "../../../components/choice.tsx";
 import { ConfirmButton } from "../../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { SelectField } from "../../../components/fields.tsx";
-import {
-  List,
-  ListRow,
-  ListStatus,
-  Muted,
-  PageHeader,
-} from "../../../components/page.tsx";
+import { ListStatus, Muted, PageHeader } from "../../../components/page.tsx";
+import { Button, ButtonLink } from "../../../components/ui/button.tsx";
+import { List, ListRow } from "../../../components/ui/list.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import { categoriesQuery, questionsQuery } from "../../../lib/queries.ts";
-import { AppLink } from "../../../components/app-link.tsx";
+import { Message } from "../../../components/ui/status.tsx";
+import { AppLink } from "../../../components/ui/app-link.tsx";
 
 export const Route = createFileRoute("/_authed/_admin/questions/")({
   validateSearch: z.object({
@@ -50,13 +46,9 @@ function Questions() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Sorular">
-        <Button
-          data-variant="solid"
-          className="no-underline"
-          render={<Link to="/questions/new" search={{ category }} />}
-        >
+        <ButtonLink variant="solid" to="/questions/new" search={{ category }}>
           Soru ekle
-        </Button>
+        </ButtonLink>
       </PageHeader>
       <div className="flex flex-wrap items-end gap-4">
         <SelectField
@@ -99,9 +91,9 @@ function Questions() {
         error={categories.error ?? setArchived.error ?? remove.error}
       />
       {remove.data?.archived && (
-        <p role="status">
+        <Message status="info" role="status">
           Soru daha önce çekildiği için silinmedi, arşivlendi.
-        </p>
+        </Message>
       )}
       <ListStatus
         query={questions}
@@ -120,7 +112,6 @@ function Questions() {
               </span>
               <Button
                 disabled={setArchived.isPending}
-                focusableWhenDisabled
                 onClick={() => setArchived.mutate({ id, archived: !archived })}
               >
                 {archived ? "Arşivden çıkar" : "Arşivle"}

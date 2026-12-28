@@ -8,13 +8,8 @@ import {
   TextField,
 } from "../../../components/fields.tsx";
 import { FormDialog } from "../../../components/form-dialog.tsx";
-import {
-  List,
-  ListRow,
-  ListStatus,
-  Muted,
-  PageHeader,
-} from "../../../components/page.tsx";
+import { ListStatus, Muted, PageHeader } from "../../../components/page.tsx";
+import { List, ListRow } from "../../../components/ui/list.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import {
@@ -23,7 +18,7 @@ import {
   studentsQuery,
 } from "../../../lib/queries.ts";
 import { notBlank } from "../../../lib/validation.ts";
-import { AppLink } from "../../../components/app-link.tsx";
+import { AppLink } from "../../../components/ui/app-link.tsx";
 
 export const Route = createFileRoute("/_authed/_admin/classes/$classId")({
   component: ClassPage,

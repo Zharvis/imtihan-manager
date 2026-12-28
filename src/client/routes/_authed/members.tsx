@@ -1,8 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { SelectField, TextField } from "../../components/fields.tsx";
+import { Button } from "../../components/ui/button.tsx";
+import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
+import { List, ListRow } from "../../components/ui/list.tsx";
 import { INVITE_ROLE_OPTIONS, roleLabel } from "../../lib/labels.ts";
 import type { InviteRole } from "../../../shared/roles.ts";
 import { authClient } from "../../lib/auth.ts";
@@ -47,21 +49,25 @@ function Members() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{organization.name} üyeleri</h1>
+      <PageHeader title={`${organization.name} üyeleri`} />
       <ErrorMessage error={members.error} />
       {members.isPending && <p>Yükleniyor…</p>}
-      <ul aria-label="Üyeler" className="divide-y divide-(--ui-border)">
-        {members.data?.members.map((member) => (
-          <li key={member.id} className="flex flex-wrap gap-2 py-3">
-            <span className="grow">{member.user.name} · {member.user.email}</span>
-            <span className="text-(--ui-muted-foreground)">{roleLabel(member.role)}</span>
-          </li>
-        ))}
-      </ul>
+      {members.data && (
+        <List label="Üyeler">
+          {members.data.members.map((member) => (
+            <ListRow key={member.id}>
+              <span className="grow wrap-anywhere">
+                {member.user.name} <Muted>{member.user.email}</Muted>
+              </span>
+              <Muted>{roleLabel(member.role)}</Muted>
+            </ListRow>
+          ))}
+        </List>
+      )}
 
       {organization.isAdmin && (
         <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">Davet et</h2>
+          <SectionTitle>Davet et</SectionTitle>
           <form
             className="flex flex-wrap items-start gap-2"
             onSubmit={(event) => {
@@ -94,19 +100,18 @@ function Members() {
             />
             <Button
               type="submit"
-              data-variant="solid"
+              variant="solid"
               data-agent-confirm="Formdaki kişiyi seçilen rolle kuruma davet eder"
               className="mt-6.5"
               disabled={invite.isPending}
-              focusableWhenDisabled
             >
               Davet oluştur
             </Button>
           </form>
           <ErrorMessage error={invite.error ?? revoke.error} />
-          <p className="text-(--ui-muted-foreground)">
+          <Muted>
             E-posta gönderilmez. Bağlantıyı kişiye siz iletin; 7 gün geçerlidir.
-          </p>
+          </Muted>
           <ul aria-label="Bekleyen davetler" className="flex flex-col gap-4">
             {pending.map(({ id, email, role }) => (
               <li key={id} className="flex flex-wrap items-end gap-2">

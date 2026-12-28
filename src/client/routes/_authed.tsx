@@ -6,8 +6,9 @@ import {
   redirect,
   useRouter,
 } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
 import { ErrorMessage } from "../components/error-message.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Muted } from "../components/page.tsx";
 import { OrgSwitcher } from "../components/org-switcher.tsx";
 import { authClient } from "../lib/auth.ts";
 import {
@@ -17,7 +18,7 @@ import {
   unwrap,
 } from "../lib/queries.ts";
 import { OrganizationContext } from "../lib/organization.ts";
-import { AppLink } from "../components/app-link.tsx";
+import { AppLink } from "../components/ui/app-link.tsx";
 
 export const Route = createFileRoute("/_authed")({
   beforeLoad: async ({ context, location }) => {
@@ -29,9 +30,6 @@ export const Route = createFileRoute("/_authed")({
     context.queryClient.ensureQueryData(organizationsQuery),
   component: AuthedLayout,
 });
-
-const navLink =
-  "text-(--ui-muted-foreground) no-underline underline-offset-4 aria-[current=page]:text-(--ui-foreground) aria-[current=page]:underline";
 
 const EXAMINER_LINKS = [
   { to: "/", label: "Sınav yap" },
@@ -86,22 +84,19 @@ function AuthedLayout() {
                 key={to}
                 to={to}
                 activeOptions={{ exact: to === "/", includeSearch: false }}
-                className={navLink}
+                variant="nav"
               >
                 {label}
               </AppLink>
             ),
           )}
-          <AppLink to="/members" className={navLink}>
+          <AppLink to="/members" variant="nav">
             Üyeler
           </AppLink>
         </nav>
-        <span className="text-(--ui-muted-foreground)">
-          {session.user.email}
-        </span>
+        <Muted>{session.user.email}</Muted>
         <Button
           disabled={signOut.isPending}
-          focusableWhenDisabled
           onClick={() => signOut.mutate()}
         >
           Çıkış yap

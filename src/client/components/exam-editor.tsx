@@ -1,18 +1,3 @@
-import {
-  AlertDialog,
-  AlertDialogBackdrop,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from "@ui-sdk/react/alert-dialog";
-import { Button } from "@ui-sdk/react/button";
-import {
-  Checkbox,
-  CheckboxGroup,
-  CheckboxIndicator,
-} from "@ui-sdk/react/checkbox";
-import { FieldLegend, FieldSet } from "@ui-sdk/react/field";
 import { parseResponse } from "hono/client";
 import { useState } from "react";
 import { api, request } from "../lib/api.ts";
@@ -25,7 +10,19 @@ import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
 import { SelectField, TextField } from "./fields.tsx";
 import { MoveButtons } from "./move-buttons.tsx";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from "./ui/alert-dialog.tsx";
+import { Checkbox, CheckboxGroup } from "./ui/checkbox.tsx";
+import { FieldLegend, FieldSet } from "./ui/field.tsx";
+import { Message } from "./ui/status.tsx";
 import { Muted, PageHeader } from "./page.tsx";
+import { Button } from "./ui/button.tsx";
 
 interface SlotDraft {
   id: string;
@@ -163,9 +160,7 @@ export function ExamEditor({ exam, classes, categories }: ExamEditorProps) {
         >
           {classes.map(({ id, name }) => (
             <label key={id} className="flex items-center gap-2">
-              <Checkbox value={id}>
-                <CheckboxIndicator />
-              </Checkbox>
+              <Checkbox value={id} />
               {name}
             </label>
           ))}
@@ -177,7 +172,7 @@ export function ExamEditor({ exam, classes, categories }: ExamEditorProps) {
         return (
           <FieldSet
             key={section.id}
-            className="flex flex-col gap-4 rounded-(--ui-radius) border border-(--ui-border) p-4"
+            card
           >
             <FieldLegend>{sectionName}</FieldLegend>
             <TextField
@@ -273,34 +268,32 @@ export function ExamEditor({ exam, classes, categories }: ExamEditorProps) {
       </Button>
 
       {check.data && check.data.problems.length > 0 && (
-        <div role="alert" className="text-(--ui-destructive)">
+        <Message status="danger" role="alert">
           <p>Sınavı oluşturmak için şunları giderin:</p>
           <ul className="list-inside list-disc">
             {check.data.problems.map((problem) => (
               <li key={JSON.stringify(problem)}>{examProblemText(problem)}</li>
             ))}
           </ul>
-        </div>
+        </Message>
       )}
       <ErrorMessage error={save.error ?? check.error ?? create.error} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={isBusy} focusableWhenDisabled>
+        <Button type="submit" disabled={isBusy}>
           Taslağı kaydet
         </Button>
         <Button
           type="submit"
-          data-variant="solid"
+          variant="solid"
           data-action="create"
           disabled={isBusy}
-          focusableWhenDisabled
         >
           Sınavı oluştur
         </Button>
-        {save.isSuccess && <span role="status">Taslak kaydedildi.</span>}
+        {save.isSuccess && <span role="status" className="text-(--ui-muted-foreground)">Taslak kaydedildi.</span>}
       </div>
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogBackdrop />
         <AlertDialogContent>
           <AlertDialogTitle>Sınav oluşturulsun mu?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -316,17 +309,17 @@ export function ExamEditor({ exam, classes, categories }: ExamEditorProps) {
               ))}
             </ul>
           )}
-          <div className="mt-4 flex justify-end gap-2">
+          <AlertDialogFooter>
             <AlertDialogClose>Vazgeç</AlertDialogClose>
             <AlertDialogClose
               value="confirm"
-              data-variant="solid"
+              variant="solid"
               data-agent-confirm={`“${title}” sınavını oluşturur ve kilitler`}
               onClick={() => create.mutate()}
             >
               Evet, oluştur
             </AlertDialogClose>
-          </div>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </form>

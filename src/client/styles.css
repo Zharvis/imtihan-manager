@@ -2,15 +2,127 @@
 @import "tailwindcss";
 @import "@ui-sdk/core/web.css" layer(components);
 
+/* The two subsets Turkish needs. The package's own stylesheet has them all. */
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0, U+20, U+A0, U+100-130, U+132-148, U+14A-151, U+154-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF, U+1E00-1E9B, U+1E9D-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF, U+2113, U+2C7C, U+2C7F, U+A7FF;
+}
+
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+1D5-1D8, U+1DB-1DC, U+1DE-1DF, U+1FA-1FB, U+22A-22D, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+327, U+1E08-1E09, U+1E2E-1E2F, U+1E4C-1E4F, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF;
+}
+
+@theme {
+  /* Blue: main actions, selection, links, focus, information */
+  --color-accent-50: oklch(0.97 0.014 260);
+  --color-accent-100: oklch(0.935 0.03 260);
+  --color-accent-200: oklch(0.885 0.056 260);
+  --color-accent-300: oklch(0.81 0.095 260);
+  --color-accent-400: oklch(0.71 0.15 260);
+  --color-accent-500: oklch(0.63 0.195 260);
+  --color-accent-600: oklch(0.555 0.215 260);
+  --color-accent-700: oklch(0.49 0.2 260);
+  --color-accent-800: oklch(0.43 0.17 260);
+  --color-accent-900: oklch(0.37 0.14 260);
+  --color-accent-950: oklch(0.28 0.09 260);
+
+  /* Red: errors and destructive actions */
+  --color-danger-50: oklch(0.97 0.013 27);
+  --color-danger-100: oklch(0.935 0.03 27);
+  --color-danger-200: oklch(0.885 0.06 27);
+  --color-danger-300: oklch(0.81 0.105 27);
+  --color-danger-400: oklch(0.71 0.18 27);
+  --color-danger-500: oklch(0.63 0.22 27);
+  --color-danger-600: oklch(0.555 0.21 27);
+  --color-danger-700: oklch(0.49 0.185 27);
+  --color-danger-800: oklch(0.43 0.16 27);
+  --color-danger-900: oklch(0.38 0.135 27);
+  --color-danger-950: oklch(0.26 0.09 27);
+
+  /* Amber: needs attention, nothing has failed */
+  --color-warning-50: oklch(0.985 0.02 95);
+  --color-warning-100: oklch(0.96 0.055 95);
+  --color-warning-200: oklch(0.92 0.11 93);
+  --color-warning-300: oklch(0.875 0.15 90);
+  --color-warning-400: oklch(0.82 0.165 83);
+  --color-warning-500: oklch(0.76 0.16 75);
+  --color-warning-600: oklch(0.66 0.14 68);
+  --color-warning-700: oklch(0.55 0.115 62);
+  --color-warning-800: oklch(0.47 0.097 60);
+  --color-warning-900: oklch(0.41 0.082 60);
+  --color-warning-950: oklch(0.28 0.055 60);
+
+  /* Green: done */
+  --color-success-50: oklch(0.98 0.018 150);
+  --color-success-100: oklch(0.96 0.042 150);
+  --color-success-200: oklch(0.92 0.08 150);
+  --color-success-300: oklch(0.865 0.13 150);
+  --color-success-400: oklch(0.79 0.17 150);
+  --color-success-500: oklch(0.7 0.17 150);
+  --color-success-600: oklch(0.6 0.15 150);
+  --color-success-700: oklch(0.52 0.128 150);
+  --color-success-800: oklch(0.44 0.105 150);
+  --color-success-900: oklch(0.39 0.088 150);
+  --color-success-950: oklch(0.26 0.058 150);
+}
+
 :root {
+  color-scheme: light dark;
+
+  --ui-background: light-dark(oklch(1 0 0), var(--color-neutral-900));
+  --ui-foreground: light-dark(var(--color-neutral-950), var(--color-neutral-50));
+  --ui-muted: light-dark(var(--color-neutral-100), var(--color-neutral-800));
+  --ui-muted-foreground: light-dark(var(--color-neutral-600), var(--color-neutral-400));
+  --ui-border: light-dark(var(--color-neutral-200), oklch(1 0 0 / 0.12));
+  --ui-input: light-dark(oklch(0.62 0 0), oklch(0.56 0 0));
+  --ui-primary: var(--color-accent-600);
+  --ui-primary-foreground: oklch(1 0 0);
+  --ui-destructive: light-dark(var(--color-danger-700), var(--color-danger-400));
+  --ui-ring: light-dark(var(--color-accent-600), var(--color-accent-400));
+  --ui-ring-border: var(--ui-ring);
+  --ui-overlay: light-dark(oklch(0 0 0 / 0.4), oklch(0 0 0 / 0.6));
+
+  --app-canvas: light-dark(var(--color-neutral-50), var(--color-neutral-950));
+  --app-primary-hover: var(--color-accent-700);
+  --app-link: light-dark(var(--color-accent-700), var(--color-accent-400));
+  --app-info-surface: light-dark(var(--color-accent-50), var(--color-accent-950));
+  --app-info-border: light-dark(var(--color-accent-200), var(--color-accent-800));
+  --app-info-text: light-dark(var(--color-accent-700), var(--color-accent-300));
+  --app-danger-surface: light-dark(var(--color-danger-50), var(--color-danger-950));
+  --app-danger-border: light-dark(var(--color-danger-200), var(--color-danger-800));
+  --app-danger-text: light-dark(var(--color-danger-700), var(--color-danger-300));
+  --app-warning-surface: light-dark(var(--color-warning-50), var(--color-warning-950));
+  --app-warning-border: light-dark(var(--color-warning-200), var(--color-warning-800));
+  --app-warning-text: light-dark(var(--color-warning-700), var(--color-warning-300));
+  --app-success-surface: light-dark(var(--color-success-50), var(--color-success-950));
+  --app-success-border: light-dark(var(--color-success-200), var(--color-success-800));
+  --app-success-text: light-dark(var(--color-success-700), var(--color-success-300));
+
   --ui-radius: 0.375rem;
   --ui-font-size: 0.875rem;
+  --ui-font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--ui-background);
+  background: var(--app-canvas);
   color: var(--ui-foreground);
   font-family: var(--ui-font-sans);
   font-size: var(--ui-font-size);
   line-height: var(--ui-line-height);
+}
+
+/* Outside web.css's nested layer, so these win over its 4px and faded outlines. */
+@layer components {
+  :where(a, summary, [data-slot]):focus-visible,
+  [data-slot][data-invalid]:focus-visible {
+    outline-width: 2px;
+    outline-color: var(--ui-ring);
+  }
 }

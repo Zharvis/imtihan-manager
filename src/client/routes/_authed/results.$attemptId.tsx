@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
+import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { percentage } from "../../../shared/scoring.ts";
+import { AttemptBadge } from "../../components/attempt-badge.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
-import { Muted, PageHeader } from "../../components/page.tsx";
+import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
+import { ButtonLink } from "../../components/ui/button.tsx";
+import { Badge } from "../../components/ui/status.tsx";
 import { api, request } from "../../lib/api.ts";
 import {
   formatDateTime,
@@ -13,13 +15,12 @@ import {
   formatPoints,
 } from "../../lib/format.ts";
 import {
-  ATTEMPT_STATUS_LABELS,
   DRAW_STATUS_LABELS,
   markOptions,
 } from "../../lib/labels.ts";
 import { useOrganization, useOrgMutation } from "../../lib/organization.ts";
 import { attemptQuery, type AttemptDraw } from "../../lib/queries.ts";
-import { AppLink } from "../../components/app-link.tsx";
+import { AppLink } from "../../components/ui/app-link.tsx";
 
 export const Route = createFileRoute("/_authed/results/$attemptId")({
   component: Result,
@@ -52,15 +53,12 @@ function Result() {
       <PageHeader title={attempt.examTitle}>
         {attempt.status === "in_progress" &&
           attempt.examinerId === organization.userId && (
-            <Button
-              data-variant="solid"
-              className="no-underline"
-              render={
-                <Link to="/attempts/$attemptId" params={{ attemptId }} />
-              }
+            <ButtonLink
+              variant="solid"
+              to="/attempts/$attemptId" params={{ attemptId }} 
             >
               Devam et
-            </Button>
+            </ButtonLink>
           )}
         {isFinished && organization.isAdmin && (
           <ConfirmButton
@@ -77,8 +75,8 @@ function Result() {
       </PageHeader>
       <ErrorMessage error={reopen.error} />
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-        <dt>Öğrenci</dt>
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-1">
+        <dt className="text-(--ui-muted-foreground)">Öğrenci</dt>
         <dd>
           <AppLink
             to="/students/$studentId"
@@ -88,28 +86,30 @@ function Result() {
           </AppLink>{" "}
           · {attempt.className}
         </dd>
-        <dt>Görevli</dt>
+        <dt className="text-(--ui-muted-foreground)">Görevli</dt>
         <dd>{attempt.examinerName}</dd>
-        <dt>Durum</dt>
-        <dd>{ATTEMPT_STATUS_LABELS[attempt.status]}</dd>
-        <dt>Başlangıç</dt>
-        <dd>{formatDateTime(attempt.startedAt)}</dd>
+        <dt className="text-(--ui-muted-foreground)">Durum</dt>
+        <dd>
+          <AttemptBadge status={attempt.status} />
+        </dd>
+        <dt className="text-(--ui-muted-foreground)">Başlangıç</dt>
+        <dd className="tabular-nums">{formatDateTime(attempt.startedAt)}</dd>
         {attempt.finishedAt && (
           <>
-            <dt>Bitiş</dt>
-            <dd>{formatDateTime(attempt.finishedAt)}</dd>
+            <dt className="text-(--ui-muted-foreground)">Bitiş</dt>
+            <dd className="tabular-nums">{formatDateTime(attempt.finishedAt)}</dd>
           </>
         )}
         {attempt.cancelledAt && (
           <>
-            <dt>İptal</dt>
-            <dd>{formatDateTime(attempt.cancelledAt)}</dd>
+            <dt className="text-(--ui-muted-foreground)">İptal</dt>
+            <dd className="tabular-nums">{formatDateTime(attempt.cancelledAt)}</dd>
           </>
         )}
         {attempt.reopenings.map((reopening) => (
           <div key={reopening.id} className="contents">
-            <dt>Yeniden açıldı</dt>
-            <dd>
+            <dt className="text-(--ui-muted-foreground)">Yeniden açıldı</dt>
+            <dd className="tabular-nums">
               {formatDateTime(reopening.createdAt)} · {reopening.userName}
             </dd>
           </div>
@@ -117,7 +117,7 @@ function Result() {
         {isFinished && (
           <>
             <dt className="font-semibold">Toplam</dt>
-            <dd className="font-semibold">
+            <dd className="text-lg font-bold tabular-nums">
               {score(attempt.points, attempt.maxPoints)}
             </dd>
           </>
@@ -130,18 +130,18 @@ function Result() {
           aria-label={section.title}
           className="flex flex-col gap-4"
         >
-          <h2 className="flex flex-wrap gap-2 text-lg font-semibold">
+          <SectionTitle className="flex flex-wrap gap-2">
             <span className="grow">{section.title}</span>
             {isFinished && (
-              <span>{score(section.points, section.maxPoints)}</span>
+              <span className="tabular-nums">{score(section.points, section.maxPoints)}</span>
             )}
-          </h2>
+          </SectionTitle>
           {section.slots.map((slot, index) => (
             <article
               key={slot.id}
               className="flex flex-col gap-3 border-t border-(--ui-border) pt-3"
             >
-              <h3 className="font-medium">
+              <h3 className="text-sm font-semibold">
                 {index + 1}. {slot.categoryName}
               </h3>
               {slot.draw && <DrawResult draw={slot.draw} />}
@@ -164,15 +164,17 @@ function DrawResult({ draw }: { draw: AttemptDraw }) {
   return (
     <div className="flex flex-col gap-1">
       <p className="flex gap-4">
-        <span className="grow whitespace-pre-wrap wrap-anywhere">
+        <span className="max-w-prose grow whitespace-pre-wrap wrap-anywhere">
           {draw.questionText}
         </span>
-        <span className="shrink-0">
-          {isCurrent
-            ? draw.points === null
-              ? "Puanlanmadı"
-              : `${formatPoints(draw.points)} / ${formatPoints(draw.maxPoints)}`
-            : DRAW_STATUS_LABELS[draw.status]}
+        <span className="ml-auto shrink-0 tabular-nums">
+          {!isCurrent ? (
+            <Badge>{DRAW_STATUS_LABELS[draw.status]}</Badge>
+          ) : draw.points === null ? (
+            <Badge status="warning">Puanlanmadı</Badge>
+          ) : (
+            `${formatPoints(draw.points)} / ${formatPoints(draw.maxPoints)}`
+          )}
         </span>
       </p>
       {isCurrent && draw.criteria.length > 0 && (
@@ -197,7 +199,7 @@ function DrawResult({ draw }: { draw: AttemptDraw }) {
         </ul>
       )}
       {draw.note && (
-        <p className="whitespace-pre-wrap wrap-anywhere">Not: {draw.note}</p>
+        <p className="max-w-prose whitespace-pre-wrap wrap-anywhere">Not: {draw.note}</p>
       )}
     </div>
   );

@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
-import { FieldLegend, FieldSet } from "@ui-sdk/react/field";
 import { parseResponse } from "hono/client";
 import { useState } from "react";
 import type { QuestionInput } from "../../shared/schemas/question.ts";
@@ -22,8 +20,10 @@ import {
   TextField,
 } from "./fields.tsx";
 import { MoveButtons } from "./move-buttons.tsx";
-import { Muted } from "./page.tsx";
-import { AppLink } from "./app-link.tsx";
+import { FieldLegend, FieldSet } from "./ui/field.tsx";
+import { Muted, SectionTitle } from "./page.tsx";
+import { Button } from "./ui/button.tsx";
+import { AppLink } from "./ui/app-link.tsx";
 
 interface CriterionDraft {
   id: string;
@@ -82,7 +82,7 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         if (!categoryId) return;
@@ -148,7 +148,7 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
       />
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Ölçütler (isteğe bağlı)</h2>
+        <SectionTitle>Ölçütler (isteğe bağlı)</SectionTitle>
         <Muted>
           Ölçüt eklerseniz puan işaretlerden hesaplanır. Eklemezseniz görevli
           puanı kendisi verir.
@@ -156,10 +156,7 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
         {criteria.map((criterion, index) => {
           const position = index + 1;
           return (
-            <FieldSet
-              key={criterion.id}
-              className="flex flex-col gap-4 rounded-(--ui-radius) border border-(--ui-border) p-4"
-            >
+            <FieldSet key={criterion.id} card>
               <FieldLegend>
                 {position}. ölçüt
                 {maxPoints !== undefined &&
@@ -248,10 +245,9 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
       <ErrorMessage error={save.error} />
       <Button
         type="submit"
-        data-variant="solid"
+        variant="solid"
         className="self-start"
         disabled={save.isPending}
-        focusableWhenDisabled
       >
         Soruyu kaydet
       </Button>

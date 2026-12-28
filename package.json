@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.32",
+    "@fontsource-variable/inter": "^6.0.1",
     "@hono/node-server": "^2.1.13",
     "@hono/zod-validator": "^0.9.2",
     "@tailwindcss/vite": "^4.3.5",
@@ -38,11 +39,13 @@
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",
     "better-auth": "^1.7.32",
+    "class-variance-authority": "^0.7.1",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.5",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },

@@ -1,28 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
-import { Field, FieldLabel } from "@ui-sdk/react/field";
-import {
-  Select,
-  SelectContent,
-  SelectEmpty,
-  SelectInput,
-  SelectItem,
-  SelectList,
-  SelectTrigger,
-  SelectValue,
-} from "@ui-sdk/react/select";
+import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useState } from "react";
 import { ErrorMessage } from "../../components/error-message.tsx";
-import { SelectField } from "../../components/fields.tsx";
-import {
-  List,
-  ListRow,
-  ListStatus,
-  Muted,
-  PageHeader,
-} from "../../components/page.tsx";
+import { SearchSelectField, SelectField } from "../../components/fields.tsx";
+import { ListStatus, Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
+import { Button, ButtonLink } from "../../components/ui/button.tsx";
+import { List, ListRow } from "../../components/ui/list.tsx";
 import { api, request } from "../../lib/api.ts";
 import { formatDateTime } from "../../lib/format.ts";
 import { useOrganization, useOrgMutation } from "../../lib/organization.ts";
@@ -47,7 +31,7 @@ function RunExam() {
       <PageHeader title="Sınav yap" />
       <StartForm />
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Devam eden sınavlarım</h2>
+        <SectionTitle>Devam eden sınavlarım</SectionTitle>
         <ListStatus query={unfinished} empty="Yarım kalan sınavınız yok." />
         {unfinished.data && unfinished.data.length > 0 && (
           <List label="Devam eden sınavlarım">
@@ -60,18 +44,13 @@ function RunExam() {
                     {formatDateTime(attempt.startedAt)}
                   </Muted>
                 </span>
-                <Button
-                  className="no-underline"
-                  render={
-                    <Link
-                      to="/attempts/$attemptId"
-                      params={{ attemptId: attempt.id }}
-                    />
-                  }
+                <ButtonLink
+                  to="/attempts/$attemptId"
+                  params={{ attemptId: attempt.id }}
                 >
                   Devam et
                   <span className="sr-only"> {attempt.studentName}</span>
-                </Button>
+                </ButtonLink>
               </ListRow>
             ))}
           </List>
@@ -143,51 +122,26 @@ function StartForm() {
         }}
         required
       />
-      <Field>
-        <FieldLabel>Öğrenci</FieldLabel>
-        <Select
-          value={studentId}
-          onValueChange={(id) => setStudentId(id as string | null)}
-          itemToLabel={(id) =>
-            studentOptions.find(({ value }) => value === id)?.label ?? ""
-          }
-          placeholder={examId ? "Seçin" : "Önce sınavı seçin"}
-          announcement={(change) =>
-            change.type === "results" ? `${change.count} sonuç` : null
-          }
-          disabled={!students.data}
-          required
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectInput
-              aria-label="Öğrenci ara"
-              placeholder="Öğrenci ara…"
-              className="mb-1 h-8 w-full rounded-(--ui-radius) border border-(--ui-input) bg-(--ui-background) px-2 outline-offset-0 focus-visible:outline-2 focus-visible:outline-(--ui-ring)"
-            />
-            <SelectEmpty>Öğrenci bulunamadı.</SelectEmpty>
-            <SelectList>
-              {studentOptions.map(({ value, label }) => (
-                <SelectItem key={value} value={value} label={label}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectList>
-          </SelectContent>
-        </Select>
-      </Field>
+      <SearchSelectField
+        label="Öğrenci"
+        searchLabel="Öğrenci ara"
+        empty="Öğrenci bulunamadı."
+        items={studentOptions}
+        value={studentId}
+        onValueChange={setStudentId}
+        placeholder={examId ? "Seçin" : "Önce sınavı seçin"}
+        disabled={!students.data}
+        required
+      />
       {students.data?.length === 0 && (
         <Muted>Bu sınavın sınıflarında öğrenci yok.</Muted>
       )}
       <ErrorMessage error={students.error ?? start.error} />
       <Button
         type="submit"
-        data-variant="solid"
+        variant="solid"
         className="self-start"
         disabled={!examId || !studentId || start.isPending}
-        focusableWhenDisabled
       >
         Sınavı başlat
       </Button>

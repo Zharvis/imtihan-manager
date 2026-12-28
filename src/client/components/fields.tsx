@@ -3,28 +3,24 @@ import {
   FieldDescription,
   FieldError,
   FieldLabel,
-} from "@ui-sdk/react/field";
-import { Input } from "@ui-sdk/react/input";
+} from "./ui/field.tsx";
 import {
+  Input,
   NumberInput,
-  NumberInputControl,
-  NumberInputDecrement,
-  NumberInputGroup,
-  NumberInputIncrement,
-} from "@ui-sdk/react/number-input";
-import {
   PasswordInput,
-  PasswordInputControl,
-  PasswordInputToggle,
-} from "@ui-sdk/react/password-input";
+  Textarea,
+  type InputProps,
+  type TextareaProps,
+} from "./ui/input.tsx";
 import {
   Select,
   SelectContent,
+  SelectEmpty,
+  SelectInput,
+  SelectItem,
+  SelectList,
   SelectTrigger,
-  SelectValue,
-} from "@ui-sdk/react/select";
-import { Textarea } from "@ui-sdk/react/textarea";
-import type { ComponentProps } from "react";
+} from "./ui/select.tsx";
 
 // The browser's own messages follow its language, not the page's.
 function FieldErrors({ pattern }: { pattern?: string }) {
@@ -41,7 +37,7 @@ function FieldErrors({ pattern }: { pattern?: string }) {
   );
 }
 
-interface TextFieldProps extends ComponentProps<typeof Input> {
+interface TextFieldProps extends InputProps {
   label: string;
 }
 
@@ -55,7 +51,7 @@ export function TextField({ label, name, ...props }: TextFieldProps) {
   );
 }
 
-interface TextareaFieldProps extends ComponentProps<typeof Textarea> {
+interface TextareaFieldProps extends TextareaProps {
   label: string;
 }
 
@@ -107,16 +103,12 @@ export function NumberField({
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
-      <NumberInput required format={{ useGrouping: false }} {...props}>
-        <NumberInputGroup>
-          <NumberInputDecrement aria-label="Azalt" />
-          <NumberInputControl
-            ref={acceptDecimalDot}
-            className="w-20 text-center"
-          />
-          <NumberInputIncrement aria-label="Artır" />
-        </NumberInputGroup>
-      </NumberInput>
+      <NumberInput
+        required
+        format={{ useGrouping: false }}
+        controlRef={acceptDecimalDot}
+        {...props}
+      />
       {description && <FieldDescription>{description}</FieldDescription>}
       <FieldErrors />
     </Field>
@@ -149,10 +141,62 @@ export function SelectField({
         onValueChange={(value) => onValueChange?.(value as string | null)}
         {...props}
       >
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
+        <SelectTrigger />
         <SelectContent />
+      </Select>
+      <FieldErrors />
+    </Field>
+  );
+}
+
+interface SearchSelectFieldProps {
+  label: string;
+  searchLabel: string;
+  empty: string;
+  items: { value: string; label: string }[];
+  placeholder?: string;
+  required?: boolean;
+  disabled?: boolean;
+  value: string | null;
+  onValueChange: (value: string | null) => void;
+}
+
+/** A select for a long list, with a box that filters it. */
+export function SearchSelectField({
+  label,
+  searchLabel,
+  empty,
+  items,
+  placeholder = "Seçin",
+  onValueChange,
+  ...props
+}: SearchSelectFieldProps) {
+  return (
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      <Select
+        placeholder={placeholder}
+        itemToLabel={(id) =>
+          items.find(({ value }) => value === id)?.label ?? ""
+        }
+        announcement={(change) =>
+          change.type === "results" ? `${change.count} sonuç` : null
+        }
+        onValueChange={(value) => onValueChange(value as string | null)}
+        {...props}
+      >
+        <SelectTrigger />
+        <SelectContent>
+          <SelectInput aria-label={searchLabel} placeholder={`${searchLabel}…`} />
+          <SelectEmpty>{empty}</SelectEmpty>
+          <SelectList>
+            {items.map(({ value, label }) => (
+              <SelectItem key={value} value={value} label={label}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectList>
+        </SelectContent>
       </Select>
       <FieldErrors />
     </Field>
@@ -168,10 +212,11 @@ export function PasswordField({
   return (
     <Field name="password">
       <FieldLabel>Parola</FieldLabel>
-      <PasswordInput required autoComplete={autoComplete}>
-        <PasswordInputControl pattern={isNew ? ".{8,}" : undefined} />
-        <PasswordInputToggle aria-label="Parolayı göster" />
-      </PasswordInput>
+      <PasswordInput
+        required
+        autoComplete={autoComplete}
+        pattern={isNew ? ".{8,}" : undefined}
+      />
       <FieldErrors pattern="En az 8 karakter kullanın." />
     </Field>
   );

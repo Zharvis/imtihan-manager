@@ -1,14 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Select,
-  SelectContent,
-  SelectTrigger,
-  SelectValue,
-} from "@ui-sdk/react/select";
 import { useNavigate } from "@tanstack/react-router";
 import { authClient } from "../lib/auth.ts";
 import { sessionQuery, unwrap } from "../lib/queries.ts";
 import { ErrorMessage } from "./error-message.tsx";
+import { Select, SelectContent, SelectTrigger } from "./ui/select.tsx";
 
 interface OrgSwitcherProps {
   organizations: { id: string; name: string }[];
@@ -37,9 +32,7 @@ export function OrgSwitcher({ organizations, activeId }: OrgSwitcherProps) {
           if (id && id !== activeId) switchOrg.mutate(id);
         }}
       >
-        <SelectTrigger aria-label="Kurum">
-          <SelectValue />
-        </SelectTrigger>
+        <SelectTrigger aria-label="Kurum" />
         <SelectContent />
       </Select>
       <ErrorMessage error={switchOrg.error} />

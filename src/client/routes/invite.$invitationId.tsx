@@ -1,13 +1,13 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
 import { INVITATION_HEADER } from "../../shared/invitation.ts";
 import { AuthCard } from "../components/auth-card.tsx";
 import { ErrorMessage } from "../components/error-message.tsx";
 import { PasswordField, TextField } from "../components/fields.tsx";
+import { Button } from "../components/ui/button.tsx";
 import { authClient } from "../lib/auth.ts";
 import { sessionQuery, unwrap } from "../lib/queries.ts";
-import { AppLink } from "../components/app-link.tsx";
+import { AppLink } from "../components/ui/app-link.tsx";
 
 export const Route = createFileRoute("/invite/$invitationId")({
   loader: ({ context }) => context.queryClient.ensureQueryData(sessionQuery),
@@ -41,9 +41,8 @@ function AcceptInvite({ email }: { email: string }) {
       <p>{email} olarak giriş yaptınız.</p>
       <ErrorMessage error={accept.error} />
       <Button
-        data-variant="solid"
+        variant="solid"
         disabled={accept.isPending}
-        focusableWhenDisabled
         onClick={() => accept.mutate()}
       >
         Daveti kabul et
@@ -103,9 +102,8 @@ function SignUp() {
         <ErrorMessage error={signUp.error} />
         <Button
           type="submit"
-          data-variant="solid"
+          variant="solid"
           disabled={signUp.isPending}
-          focusableWhenDisabled
         >
           Hesap oluştur
         </Button>
@@ -115,7 +113,6 @@ function SignUp() {
         <AppLink
           to="/login"
           search={{ redirect: `/invite/${invitationId}` }}
-          className="underline"
         >
           Giriş yap
         </AppLink>

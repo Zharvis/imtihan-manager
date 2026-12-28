@@ -1,5 +1,5 @@
-import { Button } from "@ui-sdk/react/button";
 import { Muted } from "./page.tsx";
+import { Button } from "./ui/button.tsx";
 
 interface MoveButtonsProps {
   /** Tells the buttons of one row apart from the next, like "2. bölüm". */
@@ -25,14 +25,12 @@ export function MoveButtons({
       {caption && <Muted>{caption}</Muted>}
       <Button
         disabled={index === 0}
-        focusableWhenDisabled
         onClick={() => onMove(index - 1)}
       >
         Yukarı<span className="sr-only"> {name}</span>
       </Button>
       <Button
         disabled={index === count - 1}
-        focusableWhenDisabled
         onClick={() => onMove(index + 1)}
       >
         Aşağı<span className="sr-only"> {name}</span>

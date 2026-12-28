@@ -1,0 +1,60 @@
+import { Input as InputPrimitive } from "@ui-sdk/react/input";
+import {
+  NumberInput as NumberPrimitive,
+  NumberInputControl,
+  NumberInputDecrement,
+  NumberInputGroup,
+  NumberInputIncrement,
+} from "@ui-sdk/react/number-input";
+import {
+  PasswordInput as PasswordPrimitive,
+  PasswordInputControl,
+  PasswordInputToggle,
+} from "@ui-sdk/react/password-input";
+import { Textarea as TextareaPrimitive } from "@ui-sdk/react/textarea";
+import type { ComponentProps, Ref } from "react";
+import { cn } from "./cn.ts";
+import { fieldClass, type PartProps } from "./styles.ts";
+
+export type InputProps = PartProps<typeof InputPrimitive>;
+
+export function Input({ className, ...props }: InputProps) {
+  return <InputPrimitive className={cn(fieldClass, className)} {...props} />;
+}
+
+export type TextareaProps = PartProps<typeof TextareaPrimitive>;
+
+export function Textarea({ className, ...props }: TextareaProps) {
+  return <TextareaPrimitive className={cn(fieldClass, className)} {...props} />;
+}
+
+interface NumberInputProps
+  extends Omit<ComponentProps<typeof NumberPrimitive>, "children"> {
+  controlRef?: Ref<HTMLInputElement>;
+}
+
+export function NumberInput({ controlRef, ...props }: NumberInputProps) {
+  return (
+    <NumberPrimitive {...props}>
+      <NumberInputGroup>
+        <NumberInputDecrement aria-label="Azalt" className={fieldClass} />
+        <NumberInputControl ref={controlRef} className={cn(fieldClass, "w-20")} />
+        <NumberInputIncrement aria-label="Artır" className={fieldClass} />
+      </NumberInputGroup>
+    </NumberPrimitive>
+  );
+}
+
+interface PasswordInputProps
+  extends Omit<ComponentProps<typeof PasswordPrimitive>, "children"> {
+  pattern?: string;
+}
+
+export function PasswordInput({ pattern, ...props }: PasswordInputProps) {
+  return (
+    <PasswordPrimitive {...props}>
+      <PasswordInputControl pattern={pattern} className={fieldClass} />
+      <PasswordInputToggle aria-label="Parolayı göster" className={fieldClass} />
+    </PasswordPrimitive>
+  );
+}

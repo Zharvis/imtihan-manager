@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
-import { Muted, PageHeader } from "../../../components/page.tsx";
+import { Muted, PageHeader, SectionTitle } from "../../../components/page.tsx";
 import { formatPoints } from "../../../lib/format.ts";
 import { useOrganization } from "../../../lib/organization.ts";
 import {
@@ -56,7 +56,7 @@ function ExamPage() {
       </p>
       {sections.map((section) => (
         <section key={section.id} className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{section.title}</h2>
+          <SectionTitle>{section.title}</SectionTitle>
           <ol className="list-inside list-decimal">
             {section.slots.map((slot) => (
               <li key={slot.id}>

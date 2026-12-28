@@ -1,10 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
 import { z } from "zod";
 import { AuthCard } from "../components/auth-card.tsx";
 import { ErrorMessage } from "../components/error-message.tsx";
 import { PasswordField, TextField } from "../components/fields.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Muted } from "../components/page.tsx";
 import { authClient } from "../lib/auth.ts";
 import { sessionQuery, unwrap } from "../lib/queries.ts";
 
@@ -62,16 +63,15 @@ function Login() {
         <ErrorMessage error={signIn.error} />
         <Button
           type="submit"
-          data-variant="solid"
+          variant="solid"
           disabled={signIn.isPending}
-          focusableWhenDisabled
         >
           Giriş yap
         </Button>
       </form>
-      <p className="text-(--ui-muted-foreground)">
+      <Muted>
         Hesabınız yok mu? Kurum yöneticinizden davet bağlantısı isteyin.
-      </p>
+      </Muted>
     </AuthCard>
   );
 }

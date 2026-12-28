@@ -22,6 +22,31 @@
       "rules": {
         "react/only-export-components": "off"
       }
+    },
+    {
+      "files": [
+        "src/client/components/**",
+        "src/client/routes/**"
+      ],
+      "excludeFiles": [
+        "src/client/components/ui/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@ui-sdk/*",
+                  "@ui-sdk/**"
+                ],
+                "message": "Use src/client/components/ui, and wrap a missing component there first."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

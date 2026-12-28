@@ -5,7 +5,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { createFileRoute, Navigate, useBlocker } from "@tanstack/react-router";
-import { Button } from "@ui-sdk/react/button";
 import { parseResponse } from "hono/client";
 import { useEffect, useRef, useState } from "react";
 import type { ScoreInput } from "../../../shared/schemas/attempt.ts";
@@ -14,7 +13,10 @@ import { Choice } from "../../components/choice.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { TextareaField } from "../../components/fields.tsx";
-import { Muted, PageHeader } from "../../components/page.tsx";
+import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
+import { Card } from "../../components/ui/card.tsx";
+import { Badge, Message } from "../../components/ui/status.tsx";
+import { Button } from "../../components/ui/button.tsx";
 import { api, request } from "../../lib/api.ts";
 import { formatPoints } from "../../lib/format.ts";
 import { markOptions } from "../../lib/labels.ts";
@@ -283,7 +285,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
       <nav aria-label="Sorular" className="flex flex-col gap-3">
         {attempt.sections.map((section) => (
           <div key={section.id} className="flex flex-wrap items-center gap-2">
-            <span className="w-full font-medium">{section.title}</span>
+            <h2 className="w-full text-sm font-semibold">{section.title}</h2>
             {section.slots.map(({ id }) => {
               const position = slots.findIndex((other) => other.id === id);
               const { categoryName, maxPoints, draw } = slots[position]!;
@@ -291,7 +293,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
                 <Button
                   key={id}
                   aria-current={position === index ? "step" : undefined}
-                  data-variant={position === index ? "solid" : undefined}
+                  className="tabular-nums"
                   onClick={() => setIndex(position)}
                 >
                   {position + 1}. {categoryName} (
@@ -308,16 +310,13 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
         ))}
       </nav>
 
-      <section
-        aria-labelledby="slot-title"
-        className="flex flex-col gap-5 rounded-(--ui-radius) border border-(--ui-border) p-4"
-      >
-        <h2 id="slot-title" className="text-lg font-semibold">
+      <Card aria-labelledby="slot-title" className="flex flex-col gap-6">
+        <SectionTitle id="slot-title">
           {index + 1}. {slot.categoryName}{" "}
-          <Muted>
+          <Muted className="text-sm font-normal">
             · {slot.sectionTitle} · en çok {formatPoints(slot.maxPoints)} puan
           </Muted>
-        </h2>
+        </SectionTitle>
         {slot.draw ? (
           <div
             key={slot.draw.id}
@@ -325,7 +324,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
               actions.reroll.isPending &&
               actions.reroll.variables.drawId === slot.draw.id
             }
-            className="flex flex-col gap-5 inert:opacity-60"
+            className="flex flex-col gap-4 inert:opacity-60"
           >
             <DrawPanel
               draw={slot.draw}
@@ -336,10 +335,9 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           </div>
         ) : (
           <Button
-            data-variant="solid"
+            variant="solid"
             className="self-start"
             disabled={isDrawing}
-            focusableWhenDisabled
             onClick={() => actions.draw.mutate(slot.id)}
           >
             Soru çek
@@ -362,47 +360,51 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           <span className="grow" />
           <Button
             disabled={index === 0}
-            focusableWhenDisabled
             onClick={() => setIndex(index - 1)}
           >
             Önceki
           </Button>
           <Button
             disabled={index === slots.length - 1}
-            focusableWhenDisabled
             onClick={() => setIndex(index + 1)}
           >
             Sonraki
           </Button>
         </div>
-      </section>
+      </Card>
 
       {actions.hasUnsaved && (
-        <div role="alert" className="flex flex-wrap items-center gap-2">
-          <span className="text-(--ui-destructive)">
+        <Message
+          status="danger"
+          role="alert"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="grow">
             Bazı değişiklikler kaydedilemedi.{" "}
             {(actions.retry.error ?? actions.score.error)?.message}
           </span>
           <Button
             disabled={actions.retry.isPending}
-            focusableWhenDisabled
             onClick={() => actions.retry.mutate()}
           >
             Tekrar kaydet
           </Button>
-        </div>
+        </Message>
       )}
       <ErrorMessage error={actions.finish.error ?? actions.cancel.error} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="grow">
-          Toplam: {formatPoints(total)} / {formatPoints(attempt.maxPoints)}{" "}
-          <Muted>
-            {unscored > 0 && `· ${unscored} soru puanlanmadı `}
-            {!actions.hasUnsaved &&
-              (actions.isSaving ? "· Kaydediliyor…" : "· Kaydedildi")}
-          </Muted>
-        </span>
+        <div className="flex grow flex-wrap items-center gap-2">
+          <span className="font-semibold tabular-nums">
+            Toplam: {formatPoints(total)} / {formatPoints(attempt.maxPoints)}
+          </span>
+          {unscored > 0 && (
+            <Badge status="warning">{unscored} soru puanlanmadı</Badge>
+          )}
+          {!actions.hasUnsaved && (
+            <Muted>{actions.isSaving ? "Kaydediliyor…" : "Kaydedildi"}</Muted>
+          )}
+        </div>
         <ConfirmButton
           title="Sınav iptal edilsin mi?"
           description="Çekilen sorular görülmüş sayılır, ama puanları silinir. Bu işlem geri alınamaz."
@@ -449,7 +451,6 @@ function RerollButton({
       <Button
         data-agent-confirm="Çekilen soruyu değiştirir. Eski soru görülmüş sayılır."
         disabled={disabled}
-        focusableWhenDisabled
         onClick={onReroll}
       >
         {label}
@@ -478,13 +479,13 @@ function DrawPanel({
 }) {
   return (
     <>
-      <p className="text-lg whitespace-pre-wrap wrap-anywhere">
+      <p className="max-w-prose text-xl whitespace-pre-wrap wrap-anywhere">
         {draw.questionText}
       </p>
       {draw.modelAnswer && (
         <div>
-          <h3 className="font-medium">Örnek cevap</h3>
-          <p className="whitespace-pre-wrap wrap-anywhere">
+          <h3 className="text-sm font-semibold">Örnek cevap</h3>
+          <p className="max-w-prose whitespace-pre-wrap wrap-anywhere">
             {draw.modelAnswer}
           </p>
         </div>
@@ -511,7 +512,7 @@ function DrawPanel({
           ))}
           <p>
             Puan:{" "}
-            <output className="font-semibold">
+            <output className="font-semibold tabular-nums">
               {draw.points === null
                 ? "tüm ölçütleri işaretleyin"
                 : `${formatPoints(draw.points)} / ${formatPoints(draw.maxPoints)}`}

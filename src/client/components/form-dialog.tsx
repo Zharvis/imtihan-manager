@@ -1,15 +1,15 @@
-import { Button } from "@ui-sdk/react/button";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@ui-sdk/react/dialog";
 import { useState, type ReactNode } from "react";
 import { useOrgMutation } from "../lib/organization.ts";
 import { ErrorMessage } from "./error-message.tsx";
+import { Button } from "./ui/button.tsx";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+  DialogTrigger,
+} from "./ui/dialog.tsx";
 
 interface FormDialogProps {
   trigger: ReactNode;
@@ -38,10 +38,9 @@ export function FormDialog({
         if (next) save.reset();
       }}
     >
-      <DialogTrigger data-variant={solid ? "solid" : undefined}>
+      <DialogTrigger variant={solid ? "solid" : "outline"}>
         {trigger}
       </DialogTrigger>
-      <DialogBackdrop />
       <DialogContent>
         <DialogTitle>{title}</DialogTitle>
         <form
@@ -55,17 +54,16 @@ export function FormDialog({
         >
           {children}
           <ErrorMessage error={save.error} />
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <DialogClose>Vazgeç</DialogClose>
             <Button
               type="submit"
-              data-variant="solid"
+              variant="solid"
               disabled={save.isPending}
-              focusableWhenDisabled
             >
               Kaydet
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

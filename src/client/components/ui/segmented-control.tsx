@@ -1,0 +1,35 @@
+import {
+  SegmentedControl as Primitive,
+  SegmentedControlItem as ItemPrimitive,
+} from "@ui-sdk/react/segmented-control";
+import { cn } from "./cn.ts";
+import { fieldClass, type PartProps } from "./styles.ts";
+
+export function SegmentedControl({
+  className,
+  ...props
+}: PartProps<typeof Primitive>) {
+  return (
+    <Primitive
+      className={cn("max-w-full flex-wrap self-start", className)}
+      {...props}
+    />
+  );
+}
+
+// The item is filled itself, not by the sliding indicator, so a score shows at once.
+export function SegmentedControlItem({
+  className,
+  ...props
+}: PartProps<typeof ItemPrimitive>) {
+  return (
+    <ItemPrimitive
+      className={cn(
+        fieldClass,
+        "tabular-nums outline-offset-1 focus-visible:z-2 hover:not-data-checked:not-data-disabled:bg-(--ui-background) data-checked:bg-(--ui-primary) data-checked:text-(--ui-primary-foreground)",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

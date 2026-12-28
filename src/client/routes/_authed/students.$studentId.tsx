@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { AttemptTable } from "../../components/attempt-table.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
-import { Muted, PageHeader, Table } from "../../components/page.tsx";
+import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
+import { Table, TableCell } from "../../components/ui/table.tsx";
 import { formatPoints } from "../../lib/format.ts";
 import { useOrganization } from "../../lib/organization.ts";
 import { studentQuery } from "../../lib/queries.ts";
@@ -34,7 +35,7 @@ function Student() {
         <Muted>Yalnızca sizin yaptığınız sınavlar gösterilir.</Muted>
       )}
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Sınavlar</h2>
+        <SectionTitle>Sınavlar</SectionTitle>
         {student.attempts.length > 0 ? (
           <AttemptTable attempts={student.attempts} hideStudent />
         ) : (
@@ -42,27 +43,32 @@ function Student() {
         )}
       </section>
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Gördüğü sorular</h2>
+        <SectionTitle>Gördüğü sorular</SectionTitle>
         {student.questions.length > 0 ? (
           <Table
             label="Gördüğü sorular"
-            columns={["Soru", "Görülme", "Ortalama puan", "Son puan"]}
+            columns={[
+              { label: "Soru" },
+              { label: "Görülme", numeric: true },
+              { label: "Ortalama puan", numeric: true },
+              { label: "Son puan", numeric: true },
+            ]}
           >
             {student.questions.map((question) => (
               <tr key={question.questionId}>
-                <td className="wrap-anywhere">{question.text}</td>
-                <td>{question.timesSeen}</td>
-                <td>
+                <TableCell className="min-w-48 wrap-anywhere">{question.text}</TableCell>
+                <TableCell numeric>{question.timesSeen}</TableCell>
+                <TableCell numeric>
                   {question.averagePoints === null
                     ? "–"
                     : formatPoints(question.averagePoints)}
-                </td>
-                <td className="whitespace-nowrap">
+                </TableCell>
+                <TableCell numeric>
                   {question.lastPoints === null ||
                   question.lastMaxPoints === null
                     ? "–"
                     : `${formatPoints(question.lastPoints)} / ${formatPoints(question.lastMaxPoints)}`}
-                </td>
+                </TableCell>
               </tr>
             ))}
           </Table>

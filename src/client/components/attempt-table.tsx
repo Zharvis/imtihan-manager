@@ -1,9 +1,9 @@
 import type { AttemptStatus } from "../../shared/schemas/attempt.ts";
 import { percentage } from "../../shared/scoring.ts";
 import { formatDateTime, formatPercent, formatPoints } from "../lib/format.ts";
-import { ATTEMPT_STATUS_LABELS } from "../lib/labels.ts";
-import { Table } from "./page.tsx";
-import { AppLink } from "./app-link.tsx";
+import { AttemptBadge } from "./attempt-badge.tsx";
+import { Table, TableCell } from "./ui/table.tsx";
+import { AppLink } from "./ui/app-link.tsx";
 
 interface AttemptRow {
   id: string;
@@ -29,19 +29,19 @@ export function AttemptTable({
     <Table
       label="Sınavlar"
       columns={[
-        "Tarih",
-        ...(hideStudent ? [] : ["Öğrenci"]),
-        "Sınav",
-        "Görevli",
-        "Durum",
-        "Puan",
+        { label: "Tarih" },
+        ...(hideStudent ? [] : [{ label: "Öğrenci" }]),
+        { label: "Sınav" },
+        { label: "Görevli" },
+        { label: "Durum" },
+        { label: "Puan", numeric: true },
       ]}
     >
       {attempts.map((attempt) => (
         <tr key={attempt.id}>
-          <td>{formatDateTime(attempt.startedAt)}</td>
+          <TableCell className="whitespace-nowrap tabular-nums">{formatDateTime(attempt.startedAt)}</TableCell>
           {!hideStudent && (
-            <td>
+            <TableCell>
               <AppLink
                 to="/students/$studentId"
                 params={{ studentId: attempt.studentId }}
@@ -49,23 +49,25 @@ export function AttemptTable({
                 {attempt.studentName}
               </AppLink>{" "}
               · {attempt.className}
-            </td>
+            </TableCell>
           )}
-          <td>
+          <TableCell>
             <AppLink to="/results/$attemptId" params={{ attemptId: attempt.id }}>
               {attempt.examTitle}
               {!hideStudent && (
                 <span className="sr-only">, {attempt.studentName}</span>
               )}
             </AppLink>
-          </td>
-          <td>{attempt.examinerName}</td>
-          <td>{ATTEMPT_STATUS_LABELS[attempt.status]}</td>
-          <td className="whitespace-nowrap">
+          </TableCell>
+          <TableCell>{attempt.examinerName}</TableCell>
+          <TableCell className="whitespace-nowrap">
+            <AttemptBadge status={attempt.status} />
+          </TableCell>
+          <TableCell numeric>
             {attempt.points === null
               ? "–"
               : `${formatPoints(attempt.points)} / ${formatPoints(attempt.maxPoints)} (${formatPercent(percentage(attempt.points, attempt.maxPoints))})`}
-          </td>
+          </TableCell>
         </tr>
       ))}
     </Table>

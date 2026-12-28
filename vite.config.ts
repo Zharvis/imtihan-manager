@@ -27,8 +27,8 @@ export default defineConfig({
         lang: 'tr',
         short_name: 'Sözlü Sınav',
         description: 'Sözlü sınav uygulaması',
-        theme_color: '#863bff',
-        background_color: '#ffffff',
+        theme_color: '#fafafa',
+        background_color: '#fafafa',
         display: 'standalone',
         start_url: '/',
         icons: [

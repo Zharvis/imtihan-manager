@@ -1,14 +1,8 @@
 import {
   SegmentedControl,
-  SegmentedControlIndicator,
   SegmentedControlItem,
-} from "@ui-sdk/react/segmented-control";
-import {
-  Select,
-  SelectContent,
-  SelectTrigger,
-  SelectValue,
-} from "@ui-sdk/react/select";
+} from "./ui/segmented-control.tsx";
+import { Select, SelectContent, SelectTrigger } from "./ui/select.tsx";
 
 interface ChoiceProps {
   label: string;
@@ -30,9 +24,7 @@ export function Choice({ label, options, value, onChange }: ChoiceProps) {
         placeholder="Seçin"
         onValueChange={handleChange}
       >
-        <SelectTrigger aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
+        <SelectTrigger aria-label={label} />
         <SelectContent />
       </Select>
     );
@@ -40,11 +32,9 @@ export function Choice({ label, options, value, onChange }: ChoiceProps) {
   return (
     <SegmentedControl
       aria-label={label}
-      className="max-w-full flex-wrap self-start"
       value={value}
       onValueChange={handleChange}
     >
-      {value !== null && <SegmentedControlIndicator />}
       {options.map((option) => (
         <SegmentedControlItem key={option.value} value={option.value}>
           {option.label}
