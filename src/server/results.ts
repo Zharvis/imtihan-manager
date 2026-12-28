@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "./db/index.js";
 import {
   attemptReopenings,
   attempts,
+  attemptTakeovers,
   classes,
   draws,
   examSections,
@@ -42,6 +44,7 @@ export function listAttempts(db: Database, where: SQL | undefined) {
       examTitle: exams.title,
       studentId: students.id,
       studentName: sql<string>`${students.firstName} || ' ' || ${students.lastName}`,
+      studentNumber: students.studentNumber,
       className: classes.name,
       examinerId: attempts.examinerId,
       examinerName: user.name,
@@ -89,7 +92,8 @@ export async function loadAttempt(
     .where(and(eq(attempts.organizationId, organizationId), where));
   if (!attempt) return undefined;
 
-  const [sections, attemptDraws, reopenings] = await Promise.all([
+  const previousExaminer = alias(user, "previous_examiner");
+  const [sections, attemptDraws, reopenings, takeovers] = await Promise.all([
     loadSections(db, organizationId, attempt.examId),
     db
       .select({
@@ -128,6 +132,26 @@ export async function loadAttempt(
         ),
       )
       .orderBy(asc(attemptReopenings.createdAt)),
+    db
+      .select({
+        id: attemptTakeovers.id,
+        createdAt: attemptTakeovers.createdAt,
+        userName: user.name,
+        previousExaminerName: previousExaminer.name,
+      })
+      .from(attemptTakeovers)
+      .innerJoin(user, eq(user.id, attemptTakeovers.userId))
+      .innerJoin(
+        previousExaminer,
+        eq(previousExaminer.id, attemptTakeovers.previousExaminerId),
+      )
+      .where(
+        and(
+          eq(attemptTakeovers.attemptId, attempt.id),
+          eq(attemptTakeovers.organizationId, organizationId),
+        ),
+      )
+      .orderBy(asc(attemptTakeovers.createdAt)),
   ]);
 
   const isCurrent = (status: string) => status === "open" || status === "scored";
@@ -153,6 +177,7 @@ export async function loadAttempt(
   return {
     ...attempt,
     reopenings,
+    takeovers,
     sections: sectionResults,
     points: sectionResults.reduce((sum, section) => sum + section.points, 0),
     maxPoints: sectionResults.reduce(

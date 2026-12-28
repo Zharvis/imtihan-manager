@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { z } from "zod";
-import { Choice } from "../../../components/choice.tsx";
+import { ArchiveFilter } from "../../../components/archive-filter.tsx";
 import { ConfirmButton } from "../../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { SelectField } from "../../../components/fields.tsx";
@@ -70,18 +70,13 @@ function Questions() {
             })
           }
         />
-        <Choice
-          label="Durum"
-          options={[
-            { value: "active", label: "Etkin" },
-            { value: "archived", label: "Arşiv" },
-          ]}
-          value={archived ? "archived" : "active"}
-          onChange={(value) =>
+        <ArchiveFilter
+          archived={archived}
+          onChange={(next) =>
             navigate({
               search: (previous) => ({
                 ...previous,
-                archived: value === "archived" || undefined,
+                archived: next || undefined,
               }),
             })
           }

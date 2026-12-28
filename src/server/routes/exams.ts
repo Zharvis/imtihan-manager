@@ -1,8 +1,12 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
-import { idSchema } from "../../shared/schemas/common.js";
-import { examDraftSchema, newExamSchema } from "../../shared/schemas/exam.js";
+import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
+import {
+  examDraftSchema,
+  examFilterSchema,
+  newExamSchema,
+} from "../../shared/schemas/exam.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import {
@@ -76,7 +80,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
   return new Hono<TenantEnv>()
     .use(requireTenant(auth, db))
     // Examiners only see exams they can run.
-    .get("/", async (c) => {
+    .get("/", zValidator("query", examFilterSchema), async (c) => {
       const rows = await db
         .select({ id: exams.id, title: exams.title, status: exams.status })
         .from(exams)
@@ -84,6 +88,9 @@ export function createExamRoutes(auth: Auth, db: Database) {
           and(
             eq(exams.organizationId, c.get("organizationId")),
             c.get("isAdmin") ? undefined : eq(exams.status, "created"),
+            c.req.valid("query").archived === "true"
+              ? isNotNull(exams.archivedAt)
+              : isNull(exams.archivedAt),
           ),
         )
         .orderBy(desc(exams.createdAt), desc(exams.id));
@@ -95,7 +102,13 @@ export function createExamRoutes(auth: Auth, db: Database) {
       const [exam] = await db
         .select({ id: exams.id })
         .from(exams)
-        .where(and(ownedExam(id, organizationId), eq(exams.status, "created")));
+        .where(
+          and(
+            ownedExam(id, organizationId),
+            eq(exams.status, "created"),
+            isNull(exams.archivedAt),
+          ),
+        );
       if (!exam) throw notFound();
       const rows = await db
         .select({
@@ -112,6 +125,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
           and(
             eq(examClasses.examId, id),
             eq(students.organizationId, organizationId),
+            isNull(students.archivedAt),
           ),
         );
       return c.json(
@@ -125,7 +139,12 @@ export function createExamRoutes(auth: Auth, db: Database) {
       const organizationId = c.get("organizationId");
       const { id } = c.req.valid("param");
       const [exam] = await db
-        .select({ id: exams.id, title: exams.title, status: exams.status })
+        .select({
+          id: exams.id,
+          title: exams.title,
+          status: exams.status,
+          archivedAt: exams.archivedAt,
+        })
         .from(exams)
         .where(ownedExam(id, organizationId));
       if (!exam) throw notFound();
@@ -267,6 +286,21 @@ export function createExamRoutes(auth: Auth, db: Database) {
             .where(ownedExam(id, organizationId));
         });
         return c.json({ id });
+      },
+    )
+    .put(
+      "/:id/archived",
+      requireAdmin,
+      zValidator("param", idSchema),
+      zValidator("json", archiveSchema),
+      async (c) => {
+        const [row] = await db
+          .update(exams)
+          .set({ archivedAt: c.req.valid("json").archived ? new Date() : null })
+          .where(ownedExam(c.req.valid("param").id, c.get("organizationId")))
+          .returning({ id: exams.id, archivedAt: exams.archivedAt });
+        if (!row) throw notFound();
+        return c.json(row);
       },
     )
     .delete("/:id", requireAdmin, zValidator("param", idSchema), async (c) => {

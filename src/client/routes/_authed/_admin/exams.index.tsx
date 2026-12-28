@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
+import { z } from "zod";
+import { ArchiveFilter } from "../../../components/archive-filter.tsx";
 import { ConfirmButton } from "../../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { TextField } from "../../../components/fields.tsx";
 import { FormDialog } from "../../../components/form-dialog.tsx";
 import { ListStatus, PageHeader } from "../../../components/page.tsx";
+import { Button } from "../../../components/ui/button.tsx";
 import { List, ListRow } from "../../../components/ui/list.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
@@ -15,13 +18,25 @@ import { Badge } from "../../../components/ui/status.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 
 export const Route = createFileRoute("/_authed/_admin/exams/")({
+  validateSearch: z.object({
+    archived: z.boolean().optional().catch(undefined),
+  }),
   component: Exams,
 });
 
 function Exams() {
+  const { archived = false } = Route.useSearch();
   const organization = useOrganization();
   const navigate = Route.useNavigate();
-  const exams = useQuery(examsQuery(organization.id));
+  const exams = useQuery(examsQuery(organization.id, archived));
+  const setArchived = useOrgMutation(
+    ({ id, ...json }: { id: string; archived: boolean }) =>
+      request(
+        parseResponse(
+          api.exams[":id"].archived.$put({ param: { id }, json }),
+        ),
+      ),
+  );
   const remove = useOrgMutation((id: string) =>
     request(parseResponse(api.exams[":id"].$delete({ param: { id } }))),
   );
@@ -45,8 +60,17 @@ function Exams() {
           <TextField label="Sınav adı" name="title" {...notBlank} />
         </FormDialog>
       </PageHeader>
-      <ErrorMessage error={remove.error} />
-      <ListStatus query={exams} empty="Henüz sınav yok." />
+      <ArchiveFilter
+        archived={archived}
+        onChange={(next) =>
+          navigate({ search: { archived: next || undefined } })
+        }
+      />
+      <ErrorMessage error={setArchived.error ?? remove.error} />
+      <ListStatus
+        query={exams}
+        empty={archived ? "Arşivde sınav yok." : "Henüz sınav yok."}
+      />
       {exams.data && exams.data.length > 0 && (
         <List label="Sınavlar">
           {exams.data.map(({ id, title, status }) => (
@@ -58,9 +82,18 @@ function Exams() {
                 </AppLink>{" "}
                 <Badge>{status === "draft" ? "Taslak" : "Oluşturuldu"}</Badge>
               </span>
+              {(archived || status === "created") && (
+                <Button
+                  disabled={setArchived.isPending}
+                  onClick={() => setArchived.mutate({ id, archived: !archived })}
+                >
+                  {archived ? "Arşivden çıkar" : "Arşivle"}
+                  <span className="sr-only"> {title}</span>
+                </Button>
+              )}
               <ConfirmButton
                 title="Sınav silinsin mi?"
-                description={`“${title}” kalıcı olarak silinir. Yapılmış bir sınav silinemez.`}
+                description={`“${title}” kalıcı olarak silinir. Yapılmış bir sınav silinemez, arşivlenebilir.`}
                 confirmLabel="Evet, sil"
                 disabled={remove.isPending}
                 onConfirm={() => remove.mutate(id)}

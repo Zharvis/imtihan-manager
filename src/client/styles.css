@@ -126,3 +126,16 @@ body {
     outline-color: var(--ui-ring);
   }
 }
+
+/* Paper is white whatever the theme, and nothing on it can be pressed. */
+@media print {
+  :root {
+    color-scheme: light;
+    --app-canvas: oklch(1 0 0);
+  }
+
+  button,
+  a:is([data-variant="outline"], [data-variant="solid"]) {
+    display: none !important;
+  }
+}

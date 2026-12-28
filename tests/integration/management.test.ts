@@ -319,3 +319,77 @@ test("an exam that was run can't be deleted, nor its student", async () => {
   const { id } = await admin("POST", "/exams", { title: "Unused" });
   await admin("DELETE", `/exams/${id}`);
 });
+
+const idsOf = (rows: { id: string }[]) => rows.map(({ id }) => id);
+
+test("an archived exam can't be started, but an attempt goes on", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const attempt = await startAttempt(examiner, exam);
+  const archive = `/exams/${exam.examId}/archived`;
+  await examiner("PUT", archive, { archived: true }, 403);
+  await admin("PUT", archive, { archived: true });
+
+  expect(idsOf(await examiner("GET", "/exams"))).not.toContain(exam.examId);
+  expect(idsOf(await admin("GET", "/exams?archived=true"))).toContain(
+    exam.examId,
+  );
+  await examiner("GET", `/exams/${exam.examId}/students`, undefined, 404);
+  const start = { examId: exam.examId, studentId: exam.studentId };
+  expect(await examiner("POST", "/attempts", start, 409)).toEqual({
+    error: "exam_not_available",
+  });
+  await examiner(
+    "POST",
+    `/attempts/${attempt.id}/slots/${attempt.slotIds[0]}/draw`,
+  );
+
+  await admin("PUT", archive, { archived: false });
+  await examiner("POST", "/attempts", start);
+});
+
+test("an archived student can't be examined, but keeps their history", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  await startAttempt(examiner, exam);
+  const archive = `/students/${exam.studentId}/archived`;
+  await examiner("PUT", archive, { archived: true }, 403);
+  await admin("PUT", archive, { archived: true });
+
+  const list = `/students?classId=${exam.classId}`;
+  expect(await admin("GET", list)).toEqual([]);
+  expect(idsOf(await admin("GET", `${list}&archived=true`))).toEqual([
+    exam.studentId,
+  ]);
+  expect(await examiner("GET", `/exams/${exam.examId}/students`)).toEqual([]);
+  const start = { examId: exam.examId, studentId: exam.studentId };
+  expect(await examiner("POST", "/attempts", start, 409)).toEqual({
+    error: "student_archived",
+  });
+  const student = await admin("GET", `/students/${exam.studentId}`);
+  expect(student.attempts).toHaveLength(1);
+
+  await admin("PUT", archive, { archived: false });
+  expect(idsOf(await admin("GET", list))).toEqual([exam.studentId]);
+});
+
+test("erasing a student takes their attempts along, and nobody else's", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const { id: otherId } = await admin("POST", "/students", {
+    firstName: "Can",
+    lastName: "Demir",
+    classId: exam.classId,
+  });
+  const erased = await startAttempt(examiner, exam);
+  await examiner(
+    "POST",
+    `/attempts/${erased.id}/slots/${erased.slotIds[0]}/draw`,
+  );
+  const kept = await startAttempt(examiner, { ...exam, studentId: otherId });
+
+  const erase = `/students/${exam.studentId}/erase`;
+  await examiner("POST", erase, undefined, 403);
+  await admin("POST", erase, undefined, 200);
+  await admin("GET", `/students/${exam.studentId}`, undefined, 404);
+  await admin("GET", `/attempts/${erased.id}`, undefined, 404);
+  await admin("GET", `/attempts/${kept.id}`);
+  await admin("GET", `/exams/${exam.examId}`);
+});

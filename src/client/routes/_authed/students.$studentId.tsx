@@ -1,11 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { parseResponse } from "hono/client";
 import { AttemptTable } from "../../components/attempt-table.tsx";
+import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
 import { Table, TableCell } from "../../components/ui/table.tsx";
+import { Badge } from "../../components/ui/status.tsx";
+import { api, request } from "../../lib/api.ts";
 import { formatPoints } from "../../lib/format.ts";
-import { useOrganization } from "../../lib/organization.ts";
+import { useOrganization, useOrgMutation } from "../../lib/organization.ts";
 import { studentQuery } from "../../lib/queries.ts";
 
 export const Route = createFileRoute("/_authed/students/$studentId")({
@@ -15,9 +19,19 @@ export const Route = createFileRoute("/_authed/students/$studentId")({
 function Student() {
   const { studentId } = Route.useParams();
   const organization = useOrganization();
+  const navigate = Route.useNavigate();
   const { data: student, error } = useQuery(
     studentQuery(organization.id, studentId),
   );
+  const erase = useOrgMutation(async () => {
+    await request(
+      parseResponse(
+        api.students[":id"].erase.$post({ param: { id: studentId } }),
+      ),
+    );
+    // Before the refresh, which would look for the student again.
+    await navigate({ to: "/classes" });
+  });
   if (!student) {
     return error ? <ErrorMessage error={error} /> : <p>Yükleniyor…</p>;
   }
@@ -30,7 +44,20 @@ function Student() {
             .filter(Boolean)
             .join(" · ")}
         </Muted>
+        {student.archivedAt && <Badge>Arşivde</Badge>}
+        {organization.isAdmin && (
+          <ConfirmButton
+            title="Öğrenci ve sonuçları silinsin mi?"
+            description={`${student.firstName} ${student.lastName}, bütün sınavları, puanları ve notlarıyla birlikte kalıcı olarak silinir. Bu işlem geri alınamaz.`}
+            confirmLabel="Evet, hepsini sil"
+            disabled={erase.isPending}
+            onConfirm={() => erase.mutate()}
+          >
+            Tüm verilerini sil
+          </ConfirmButton>
+        )}
       </PageHeader>
+      <ErrorMessage error={erase.error} />
       {!organization.isAdmin && (
         <Muted>Yalnızca sizin yaptığınız sınavlar gösterilir.</Muted>
       )}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nameSchema, optionalText } from "./common.js";
+import { archivedFilter, nameSchema, optionalText } from "./common.js";
 
 const base = {
   label: nameSchema,
@@ -24,9 +24,7 @@ export const questionSchema = z.object({
 });
 export type QuestionInput = z.input<typeof questionSchema>;
 
-export const archiveSchema = z.object({ archived: z.boolean() });
-
 export const questionFilterSchema = z.object({
   categoryId: z.uuid().optional(),
-  archived: z.enum(["true", "false"]).default("false"),
+  archived: archivedFilter,
 });

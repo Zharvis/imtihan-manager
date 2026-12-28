@@ -55,6 +55,7 @@ export const students = pgTable(
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
     studentNumber: text("student_number"),
+    archivedAt: timestamp("archived_at"),
     createdAt: createdAt(),
   },
   (table) => [
@@ -121,6 +122,7 @@ export const exams = pgTable(
     organizationId: organizationId(),
     title: text("title").notNull(),
     status: text("status", { enum: EXAM_STATUSES }).notNull().default("draft"),
+    archivedAt: timestamp("archived_at"),
     createdAt: createdAt(),
   },
   (table) => [index("exams_organizationId_idx").on(table.organizationId)],
@@ -232,6 +234,28 @@ export const attemptReopenings = pgTable(
   (table) => [
     index("attempt_reopenings_organizationId_idx").on(table.organizationId),
     index("attempt_reopenings_attemptId_idx").on(table.attemptId),
+  ],
+);
+
+export const attemptTakeovers = pgTable(
+  "attempt_takeovers",
+  {
+    id: id(),
+    organizationId: organizationId(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => attempts.id, { onDelete: "cascade" }),
+    previousExaminerId: text("previous_examiner_id")
+      .notNull()
+      .references(() => user.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("attempt_takeovers_organizationId_idx").on(table.organizationId),
+    index("attempt_takeovers_attemptId_idx").on(table.attemptId),
   ],
 );
 

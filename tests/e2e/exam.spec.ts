@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { choose, createInvitation, guestPage, signUp } from "./helpers.js";
 
@@ -23,6 +24,12 @@ async function addQuestion(page: Page, text: string, criteria = false) {
 
 test("an exam goes from draft to result", async ({ page, browser }) => {
   test.setTimeout(90_000);
+  const blocked: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) {
+      blocked.push(message.text());
+    }
+  });
   await page.goto("/classes");
   await page.getByRole("button", { name: "Sınıf ekle" }).click();
   await page.getByLabel("Sınıf adı").fill("9-A");
@@ -125,7 +132,58 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await page.getByRole("button", { name: "Evet, aç" }).click();
   await expect(page.getByText("Yeniden açıldı")).toBeVisible();
   await expect(page.getByText("Devam ediyor")).toBeVisible();
+
+  // The admin finishes it for the examiner.
+  await page.getByRole("button", { name: "Devral" }).click();
+  await page.getByRole("button", { name: "Evet, devral" }).click();
+  await expect(page.getByText("önceki görevli: Yeni Kişi")).toBeVisible();
+  await page.getByRole("link", { name: "Devam et" }).click();
+  await page.getByRole("button", { name: "Sınavı bitir" }).click();
+  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await expect(page.getByText("Bitti")).toBeVisible();
+
+  // On paper, only the result is left.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("heading", { name: "Fen sözlüsü" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ayşe Yılmaz" })).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.emulateMedia({ media: null });
+
+  await page.getByRole("link", { name: "Sonuçlar" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "CSV indir" }).click();
+  const csv = await readFile(await (await download).path(), "utf8");
+  expect(csv).toContain("\uFEFFTarih;Öğrenci;");
+  expect(csv).toContain(";Ayşe Yılmaz;;9-A;Fen sözlüsü;");
+
+  // An archived exam leaves the examiner's list, and comes back.
+  await page.getByRole("link", { name: "Sınavlar" }).click();
+  await page.getByRole("button", { name: "Arşivle Fen sözlüsü" }).click();
+  await expect(page.getByText("Henüz sınav yok.")).toBeVisible();
+  await examiner.goto("/");
+  await expect(
+    examiner.getByText("Kullanıma açılmış bir sınav yok."),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "Arşiv" }).click();
+  await page.getByRole("button", { name: "Arşivden çıkar Fen sözlüsü" }).click();
+  await expect(page.getByText("Arşivde sınav yok.")).toBeVisible();
   await examiner.context().close();
+
+  // Erasing the student takes the results along.
+  await page.getByRole("link", { name: "Sınıflar" }).click();
+  await page.getByRole("link", { name: "9-A" }).click();
+  await page.getByRole("button", { name: "Arşivle Ayşe Yılmaz" }).click();
+  await expect(page.getByText("Bu sınıfta öğrenci yok.")).toBeVisible();
+  await page.getByRole("radio", { name: "Arşiv" }).click();
+  await page.getByRole("link", { name: "Ayşe Yılmaz" }).click();
+  await expect(page.getByText("Arşivde")).toBeVisible();
+  await page.getByRole("button", { name: "Tüm verilerini sil" }).click();
+  await page.getByRole("button", { name: "Evet, hepsini sil" }).click();
+  await expect(page.getByRole("heading", { name: "Sınıflar" })).toBeVisible();
+  await page.getByRole("link", { name: "Sonuçlar" }).click();
+  await expect(page.getByText("Henüz sonuç yok.")).toBeVisible();
+  expect(blocked).toEqual([]);
 });
 
 async function addSecondAttempt(examiner: Page) {

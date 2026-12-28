@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
+import { z } from "zod";
+import { ArchiveFilter } from "../../../components/archive-filter.tsx";
 import { ConfirmButton } from "../../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import {
@@ -19,9 +21,12 @@ import {
 } from "../../../lib/queries.ts";
 import { notBlank } from "../../../lib/validation.ts";
 import { AppLink } from "../../../components/ui/app-link.tsx";
-import { ButtonLink } from "../../../components/ui/button.tsx";
+import { Button, ButtonLink } from "../../../components/ui/button.tsx";
 
 export const Route = createFileRoute("/_authed/_admin/classes/$classId")({
+  validateSearch: z.object({
+    archived: z.boolean().optional().catch(undefined),
+  }),
   component: ClassPage,
 });
 
@@ -34,9 +39,21 @@ const readStudent = (data: FormData) => ({
 
 function ClassPage() {
   const { classId } = Route.useParams();
+  const { archived = false } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const organization = useOrganization();
   const current = useQuery(classQuery(organization.id, classId));
-  const students = useQuery(studentsQuery(organization.id, classId));
+  const students = useQuery(
+    studentsQuery(organization.id, { classId, archived }),
+  );
+  const setArchived = useOrgMutation(
+    ({ id, ...json }: { id: string; archived: boolean }) =>
+      request(
+        parseResponse(
+          api.students[":id"].archived.$put({ param: { id }, json }),
+        ),
+      ),
+  );
   const remove = useOrgMutation((id: string) =>
     request(parseResponse(api.students[":id"].$delete({ param: { id } }))),
   );
@@ -69,8 +86,19 @@ function ClassPage() {
           <StudentFields classId={classId} />
         </FormDialog>
       </PageHeader>
-      <ErrorMessage error={remove.error} />
-      <ListStatus query={students} empty="Bu sınıfta öğrenci yok." />
+      <ArchiveFilter
+        archived={archived}
+        onChange={(next) =>
+          navigate({ search: { archived: next || undefined } })
+        }
+      />
+      <ErrorMessage error={setArchived.error ?? remove.error} />
+      <ListStatus
+        query={students}
+        empty={
+          archived ? "Bu sınıfın arşivinde öğrenci yok." : "Bu sınıfta öğrenci yok."
+        }
+      />
       {students.data && students.data.length > 0 && (
         <List label="Öğrenciler">
           {students.data.map((student) => {
@@ -107,9 +135,18 @@ function ClassPage() {
                 >
                   <StudentFields classId={classId} student={student} />
                 </FormDialog>
+                <Button
+                  disabled={setArchived.isPending}
+                  onClick={() =>
+                    setArchived.mutate({ id: student.id, archived: !archived })
+                  }
+                >
+                  {archived ? "Arşivden çıkar" : "Arşivle"}
+                  <span className="sr-only"> {name}</span>
+                </Button>
                 <ConfirmButton
                   title="Öğrenci silinsin mi?"
-                  description={`${name} kalıcı olarak silinir.`}
+                  description={`${name} kalıcı olarak silinir. Sınava girmiş bir öğrenci buradan silinemez, arşivlenebilir.`}
                   confirmLabel="Evet, sil"
                   disabled={remove.isPending}
                   onConfirm={() => remove.mutate(student.id)}

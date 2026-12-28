@@ -57,11 +57,23 @@ export const classQuery = (organizationId: string, id: string) =>
       request(parseResponse(api.classes[":id"].$get({ param: { id } }))),
   });
 
-export const studentsQuery = (organizationId: string, classId?: string) =>
+export const studentsQuery = (
+  organizationId: string,
+  filter: { classId?: string; archived: boolean },
+) =>
   queryOptions({
-    queryKey: [...orgKey(organizationId), "students", { classId }],
+    queryKey: [...orgKey(organizationId), "students", filter],
     queryFn: () =>
-      request(parseResponse(api.students.$get({ query: { classId } }))),
+      request(
+        parseResponse(
+          api.students.$get({
+            query: {
+              classId: filter.classId,
+              archived: filter.archived ? "true" : "false",
+            },
+          }),
+        ),
+      ),
   });
 
 export const studentQuery = (organizationId: string, id: string) =>
@@ -106,10 +118,15 @@ export const questionQuery = (organizationId: string, id: string) =>
     gcTime: 0,
   });
 
-export const examsQuery = (organizationId: string) =>
+export const examsQuery = (organizationId: string, archived = false) =>
   queryOptions({
-    queryKey: [...orgKey(organizationId), "exams"],
-    queryFn: () => request(parseResponse(api.exams.$get())),
+    queryKey: [...orgKey(organizationId), "exams", { archived }],
+    queryFn: () =>
+      request(
+        parseResponse(
+          api.exams.$get({ query: { archived: archived ? "true" : "false" } }),
+        ),
+      ),
   });
 
 export const examQuery = (organizationId: string, id: string) =>

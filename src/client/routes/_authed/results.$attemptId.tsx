@@ -6,7 +6,7 @@ import { AttemptBadge } from "../../components/attempt-badge.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
-import { ButtonLink } from "../../components/ui/button.tsx";
+import { Button, ButtonLink } from "../../components/ui/button.tsx";
 import { Badge } from "../../components/ui/status.tsx";
 import { api, request } from "../../lib/api.ts";
 import {
@@ -42,6 +42,13 @@ function Result() {
       ),
     ),
   );
+  const takeOver = useOrgMutation(() =>
+    request(
+      parseResponse(
+        api.attempts[":id"]["take-over"].$post({ param: { id: attemptId } }),
+      ),
+    ),
+  );
 
   if (!attempt) {
     return error ? <ErrorMessage error={error} /> : <p>Yükleniyor…</p>;
@@ -60,6 +67,21 @@ function Result() {
               Devam et
             </ButtonLink>
           )}
+        <Button onClick={() => window.print()}>Yazdır</Button>
+        {attempt.status === "in_progress" &&
+          organization.isAdmin &&
+          attempt.examinerId !== organization.userId && (
+            <ConfirmButton
+              destructive={false}
+              title="Sınav devralınsın mı?"
+              description={`Sınavı artık siz sürdürürsünüz. ${attempt.examinerName} puan veremez; yönetici değilse sınavı da göremez. Bu işlem kaydedilir.`}
+              confirmLabel="Evet, devral"
+              disabled={takeOver.isPending}
+              onConfirm={() => takeOver.mutate()}
+            >
+              Devral
+            </ConfirmButton>
+          )}
         {isFinished && organization.isAdmin && (
           <ConfirmButton
             destructive={false}
@@ -73,7 +95,7 @@ function Result() {
           </ConfirmButton>
         )}
       </PageHeader>
-      <ErrorMessage error={reopen.error} />
+      <ErrorMessage error={reopen.error ?? takeOver.error} />
 
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-1">
         <dt className="text-(--ui-muted-foreground)">Öğrenci</dt>
@@ -114,6 +136,15 @@ function Result() {
             </dd>
           </div>
         ))}
+        {attempt.takeovers.map((takeover) => (
+          <div key={takeover.id} className="contents">
+            <dt className="text-(--ui-muted-foreground)">Devralındı</dt>
+            <dd className="tabular-nums">
+              {formatDateTime(takeover.createdAt)} · {takeover.userName} (önceki
+              görevli: {takeover.previousExaminerName})
+            </dd>
+          </div>
+        ))}
         {isFinished && (
           <>
             <dt className="font-semibold">Toplam</dt>
@@ -139,7 +170,7 @@ function Result() {
           {section.slots.map((slot, index) => (
             <article
               key={slot.id}
-              className="flex flex-col gap-3 border-t border-(--ui-border) pt-3"
+              className="flex flex-col gap-3 break-inside-avoid border-t border-(--ui-border) pt-3"
             >
               <h3 className="text-sm font-semibold">
                 {index + 1}. {slot.categoryName}

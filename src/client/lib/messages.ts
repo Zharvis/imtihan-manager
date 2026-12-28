@@ -9,6 +9,7 @@ const API_ERRORS: Record<ErrorCode, string> = {
   exam_not_ready: "Sınavda giderilmesi gereken eksikler var.",
   exam_not_available: "Bu sınav henüz kullanıma açılmadı.",
   student_not_in_exam: "Öğrencinin sınıfı bu sınava atanmamış.",
+  student_archived: "Öğrenci arşivlenmiş. Önce arşivden çıkarın.",
   not_your_attempt: "Bu sınavı yalnızca başlatan görevli sürdürebilir.",
   attempt_closed: "Bu sınav bitirilmiş ya da iptal edilmiş.",
   attempt_not_finished: "Yalnızca bitirilmiş bir sınav yeniden açılabilir.",
