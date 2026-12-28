@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "concurrently --kill-others-on-fail -n client,server -c cyan,magenta \"pnpm dev:client\" \"pnpm dev:server\"",
     "dev:client": "vite",
@@ -18,6 +22,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:prod": "NODE_ENV=production node dist/server/migrate.js",
+    "org:create": "tsx src/server/create-org.ts",
+    "org:create:prod": "NODE_ENV=production node dist/server/create-org.js",
     "lint": "oxlint",
     "preview": "vite preview"
   },

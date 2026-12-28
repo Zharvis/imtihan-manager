@@ -1,0 +1,24 @@
+export const baseURL = "http://localhost:3100";
+
+try {
+  process.loadEnvFile();
+} catch {
+  // CI sets the variables itself.
+}
+
+const database = new URL(process.env.DATABASE_URL!);
+// The web server's scripts inherit the suffixed URL and load this file again.
+if (!database.pathname.endsWith("_e2e")) database.pathname += "_e2e";
+
+/** Environment for the server under test, on a database of its own. */
+export const serverEnv = {
+  NODE_ENV: "production",
+  PORT: new URL(baseURL).port,
+  DATABASE_URL: database.href,
+  BETTER_AUTH_SECRET: "e2e-secret-that-is-at-least-32-characters",
+  BETTER_AUTH_URL: baseURL,
+};
+
+export const password = "e2e-password-123";
+export const owner = { email: "owner@example.com", orgs: ["Acme", "Globex"] };
+export const outsider = { email: "outsider@example.com", org: "Initech" };

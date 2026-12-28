@@ -1,11 +1,12 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { auth } from "./auth.js";
-import { pool } from "./db/index.js";
+import { db, pool } from "./db/index.js";
 import { env } from "./env.js";
 
 const app = createApp({
   auth,
+  db,
   clientDir: env.NODE_ENV === "production" ? "./dist/client" : undefined,
 });
 

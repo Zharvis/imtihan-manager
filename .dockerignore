@@ -1,0 +1,11 @@
+.git
+.env*
+.agents
+.claude
+.tanstack
+node_modules
+dist
+playwright
+playwright-report
+test-results
+tests

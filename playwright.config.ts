@@ -1,6 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-
-const baseURL = "http://localhost:5173";
+import { baseURL, serverEnv } from "./tests/e2e/config.js";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -22,9 +21,12 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm db:migrate && pnpm dev",
-    // Goes through the Vite proxy, so it is only ready once both servers are.
+    // The production build, served by Hono as it is when deployed.
+    command:
+      "pnpm build && tsx tests/e2e/reset-db.ts && node dist/server/migrate.js && node dist/server/index.js",
+    env: serverEnv,
     url: `${baseURL}/api/health`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
+    timeout: 120_000,
   },
 });

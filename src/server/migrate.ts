@@ -1,9 +1,10 @@
 // Applies ./drizzle migrations without drizzle-kit, which production doesn't install.
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { db, pool } from "./db/index.js";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { pool } from "./db/index.js";
 
 try {
-  await migrate(db, { migrationsFolder: "./drizzle" });
+  await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
   console.log("Migrations applied");
 } finally {
   await pool.end();
