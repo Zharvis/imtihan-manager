@@ -1,0 +1,355 @@
+import { afterAll, beforeAll, expect, test } from "vitest";
+import {
+  addQuestions,
+  createClient,
+  createExam,
+  startAttempt,
+  type Client,
+} from "../helpers/exam.js";
+import { createTestApp, type TestApp } from "../helpers/test-db.js";
+
+let app: TestApp;
+let admin: Client;
+let examiner: Client;
+let otherExaminer: Client;
+
+beforeAll(async () => {
+  app = await createTestApp();
+  const org = await app.createOrgWithOwner("School");
+  admin = createClient(app, org.cookie);
+  const addExaminer = async () =>
+    createClient(app, (await app.addMember(org.organizationId)).cookie);
+  examiner = await addExaminer();
+  otherExaminer = await addExaminer();
+}, 30_000);
+afterAll(() => app?.close());
+
+const planets = {
+  text: "How many planets are there?",
+  modelAnswer: "Eight",
+  criteria: [
+    { kind: "yes_no" as const, label: "Right number" },
+    {
+      kind: "count" as const,
+      label: "Lists the planets",
+      weight: 3,
+      maxCount: 8,
+    },
+  ],
+};
+
+const drawInto = async (call: Client, attemptId: string, slotId: string) =>
+  (await call("POST", `/attempts/${attemptId}/slots/${slotId}/draw`))
+    .id as string;
+
+const post = (call: Client, path: string, status = 200) =>
+  call("POST", path, undefined, status);
+
+test("scores a question by its criteria, and refuses an override", async () => {
+  const exam = await createExam(admin, [
+    { maxPoints: 4, questions: [planets] },
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const drawId = await drawInto(examiner, id, slotIds[0]!);
+  const path = `/attempts/${id}/draws/${drawId}`;
+  const attempt = await examiner("GET", `/attempts/${id}`);
+  const { draw } = attempt.sections[0].slots[0];
+  expect(draw).toMatchObject({ modelAnswer: "Eight", points: null });
+  const [number, list] = draw.criteria.map((c: { id: string }) => c.id);
+
+  expect(
+    await examiner("PATCH", path, { marks: { [number]: 1 } }),
+  ).toMatchObject({ points: null });
+  expect(
+    await examiner("PATCH", path, { marks: { [list]: 4 }, note: "Good" }),
+  ).toMatchObject({
+    marks: { [number]: 1, [list]: 4 },
+    points: 2.5,
+    note: "Good",
+  });
+
+  for (const body of [
+    { points: 4 },
+    { marks: { [list]: 9 } },
+    { marks: { [number]: 0.5 } },
+    { marks: { [exam.examId]: 1 } },
+    {},
+  ]) {
+    await examiner("PATCH", path, body, 400);
+  }
+  expect(
+    await examiner("PATCH", path, { marks: { [number]: null } }),
+  ).toMatchObject({ marks: { [list]: 4 }, points: null });
+});
+
+test("without criteria, takes half points up to the maximum", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 2.5, questions: [{}] }]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const drawId = await drawInto(examiner, id, slotIds[0]!);
+  const path = `/attempts/${id}/draws/${drawId}`;
+  for (const points of [-0.5, 0.25, 3]) {
+    await examiner("PATCH", path, { points }, 400);
+  }
+  await examiner("PATCH", path, { marks: {} }, 400);
+  for (const points of [0, 1.5, 2.5, null]) {
+    expect(await examiner("PATCH", path, { points })).toMatchObject({ points });
+  }
+});
+
+test("never repeats a question within an attempt, and says when none are left", async () => {
+  const exam = await createExam(admin, [
+    { maxPoints: 1, questions: [{}, {}, {}, {}] },
+  ]);
+  // An archived question is never drawn.
+  await admin("PUT", `/questions/${exam.questionIds[0]![3]}/archived`, {
+    archived: true,
+  });
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  let drawId = await drawInto(examiner, id, slotIds[0]!);
+  expect(
+    await post(examiner, `/attempts/${id}/slots/${slotIds[0]}/draw`, 409),
+  ).toEqual({ error: "already_drawn" });
+
+  await examiner("PATCH", `/attempts/${id}/draws/${drawId}`, { points: 1 });
+  for (let reroll = 0; reroll < 2; reroll++) {
+    const previous = drawId;
+    drawId = (await post(examiner, `/attempts/${id}/draws/${drawId}/reroll`, 201))
+      .id;
+    await post(examiner, `/attempts/${id}/draws/${previous}/reroll`, 409);
+    await examiner(
+      "PATCH",
+      `/attempts/${id}/draws/${previous}`,
+      { points: 1 },
+      409,
+    );
+  }
+  expect(
+    await post(examiner, `/attempts/${id}/draws/${drawId}/reroll`, 409),
+  ).toEqual({ error: "no_questions_left" });
+
+  const [slot] = (await examiner("GET", `/attempts/${id}`)).sections[0].slots;
+  // The failed reroll leaves the last question in place.
+  expect(slot.draw).toMatchObject({ id: drawId, status: "open" });
+  expect(slot.discardedDraws).toHaveLength(2);
+  const texts = [slot.draw, ...slot.discardedDraws].map((d) => d.questionText);
+  expect(texts.toSorted()).toEqual(["Question 1", "Question 2", "Question 3"]);
+  for (const draw of slot.discardedDraws) {
+    expect(draw).toMatchObject({ status: "rerolled", points: null });
+  }
+});
+
+test("draws at random", async () => {
+  const exam = await createExam(admin, [
+    { maxPoints: 1, questions: Array.from({ length: 5 }, () => ({})) },
+  ]);
+  const first = new Set<string>();
+  for (let run = 0; run < 25; run++) {
+    const { id, slotIds } = await startAttempt(examiner, exam);
+    await drawInto(examiner, id, slotIds[0]!);
+    const attempt = await examiner("GET", `/attempts/${id}`);
+    first.add(attempt.sections[0].slots[0].draw.questionText);
+  }
+  expect(first.size).toBeGreaterThan(1);
+});
+
+test("two slots of one category get different questions", async () => {
+  const exam = await createExam(admin, [
+    { maxPoints: 1, questions: [{}, {}] },
+  ]);
+  const { id: examId } = await admin("POST", "/exams", { title: "Twice" });
+  const slot = { categoryId: exam.categoryIds[0] };
+  await admin("PUT", `/exams/${examId}`, {
+    title: "Twice",
+    classIds: [exam.classId],
+    sections: [{ title: "Only", slots: [slot, slot] }],
+  });
+  await post(admin, `/exams/${examId}/create`);
+  const { id, slotIds } = await startAttempt(examiner, { ...exam, examId });
+  for (const slotId of slotIds) await drawInto(examiner, id, slotId);
+  const { slots } = (await examiner("GET", `/attempts/${id}`)).sections[0];
+  expect(slots[0].draw.questionText).not.toBe(slots[1].draw.questionText);
+});
+
+test("finishing needs a score in every slot, and locks the attempt", async () => {
+  const exam = await createExam(admin, [
+    { maxPoints: 4, questions: [{}] },
+    { maxPoints: 6, questions: [{}] },
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const finish = `/attempts/${id}/finish`;
+  expect(await post(examiner, finish, 409)).toEqual({
+    error: "attempt_incomplete",
+  });
+  const first = await drawInto(examiner, id, slotIds[0]!);
+  const second = await drawInto(examiner, id, slotIds[1]!);
+  await examiner("PATCH", `/attempts/${id}/draws/${first}`, { points: 3 });
+  await post(examiner, finish, 409);
+  // The failed finish must not have finalized the first draw.
+  await examiner("PATCH", `/attempts/${id}/draws/${first}`, { points: 2.5 });
+  await examiner("PATCH", `/attempts/${id}/draws/${second}`, { points: 0 });
+  await post(examiner, finish);
+
+  expect(await examiner("GET", `/attempts/${id}`)).toMatchObject({
+    status: "finished",
+    points: 2.5,
+    maxPoints: 10,
+    sections: [{ points: 2.5, maxPoints: 10 }],
+  });
+  await examiner("PATCH", `/attempts/${id}/draws/${first}`, { points: 4 }, 409);
+  await post(examiner, `/attempts/${id}/draws/${first}/reroll`, 409);
+  await post(examiner, `/attempts/${id}/cancel`, 409);
+  await post(examiner, finish, 409);
+});
+
+test("only an admin can reopen, and it's recorded", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const drawId = await drawInto(examiner, id, slotIds[0]!);
+  await examiner("PATCH", `/attempts/${id}/draws/${drawId}`, { points: 1 });
+  const reopen = `/attempts/${id}/reopen`;
+  await post(admin, reopen, 409);
+  await post(examiner, `/attempts/${id}/finish`);
+
+  expect(await post(examiner, reopen, 403)).toEqual({ error: "admin_only" });
+  await post(admin, reopen);
+  const reopened = await examiner("GET", `/attempts/${id}`);
+  expect(reopened).toMatchObject({
+    status: "in_progress",
+    finishedAt: null,
+    reopenings: [{ userName: "School owner" }],
+  });
+
+  await examiner("PATCH", `/attempts/${id}/draws/${drawId}`, { points: 2 });
+  await post(examiner, `/attempts/${id}/finish`);
+  const finished = await examiner("GET", `/attempts/${id}`);
+  expect(finished).toMatchObject({ status: "finished", points: 2 });
+  expect(finished.reopenings).toHaveLength(1);
+});
+
+test("only the examiner who started an attempt can change it", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}, {}] }]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const drawId = await drawInto(examiner, id, slotIds[0]!);
+  const actions: [string, string, unknown?][] = [
+    ["POST", `/attempts/${id}/slots/${slotIds[0]}/draw`],
+    ["POST", `/attempts/${id}/draws/${drawId}/reroll`],
+    ["PATCH", `/attempts/${id}/draws/${drawId}`, { points: 1 }],
+    ["POST", `/attempts/${id}/finish`],
+    ["POST", `/attempts/${id}/cancel`],
+  ];
+  await otherExaminer("GET", `/attempts/${id}`, undefined, 404);
+  for (const [method, path, body] of actions) {
+    await otherExaminer(method, path, body, 404);
+    // An admin sees the attempt, so 403 rather than 404.
+    await admin(method, path, body, 403);
+  }
+  await admin("GET", `/attempts/${id}`);
+
+  const ids = async (call: Client, query = "") =>
+    (await call("GET", `/attempts${query}`)).map((a: { id: string }) => a.id);
+  expect(await ids(examiner)).toContain(id);
+  expect(await ids(examiner, "?status=in_progress&mine=true")).toContain(id);
+  expect(await ids(admin)).toContain(id);
+  expect(await ids(admin, "?mine=true")).not.toContain(id);
+  expect(await ids(otherExaminer)).not.toContain(id);
+});
+
+test("a student has to be in one of the exam's classes", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const { id: classId } = await admin("POST", "/classes", { name: "Other" });
+  const { id: studentId } = await admin("POST", "/students", {
+    firstName: "Can",
+    lastName: "Demir",
+    classId,
+  });
+  expect(
+    await examiner("POST", "/attempts", { examId: exam.examId, studentId }, 409),
+  ).toEqual({ error: "student_not_in_exam" });
+  const students = await examiner("GET", `/exams/${exam.examId}/students`);
+  expect(students.map((s: { id: string }) => s.id)).toEqual([exam.studentId]);
+});
+
+test("later edits to a question don't change old results", async () => {
+  const exam = await createExam(admin, [
+    { maxPoints: 4, questions: [planets] },
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  await drawInto(examiner, id, slotIds[0]!);
+  const before = await examiner("GET", `/attempts/${id}`);
+  await admin("PUT", `/questions/${exam.questionIds[0]![0]}`, {
+    categoryId: exam.categoryIds[0],
+    text: "Changed",
+  });
+  expect(await examiner("GET", `/attempts/${id}`)).toEqual(before);
+});
+
+test("the history counts every draw as seen, but only scored ones have points", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  async function run(call: Client, points: number, end: "finish" | "cancel") {
+    const { id, slotIds } = await startAttempt(call, exam);
+    const drawId = await drawInto(call, id, slotIds[0]!);
+    await call("PATCH", `/attempts/${id}/draws/${drawId}`, { points });
+    await post(call, `/attempts/${id}/${end}`);
+    return id;
+  }
+  await run(examiner, 1, "finish");
+  await run(examiner, 4, "cancel");
+  await run(examiner, 2, "finish");
+  await run(otherExaminer, 4, "finish");
+
+  const path = `/students/${exam.studentId}`;
+  const mine = await examiner("GET", path);
+  expect(mine.attempts).toHaveLength(3);
+  expect(mine.questions).toEqual([
+    expect.objectContaining({
+      timesSeen: 3,
+      timesScored: 2,
+      averagePoints: 1.5,
+      lastPoints: 2,
+      lastMaxPoints: 4,
+    }),
+  ]);
+  const cancelled = mine.attempts.find(
+    (a: { status: string }) => a.status === "cancelled",
+  );
+  expect(cancelled.points).toBeNull();
+
+  const all = await admin("GET", path);
+  expect(all.attempts).toHaveLength(4);
+  expect(all.questions[0]).toMatchObject({
+    timesSeen: 4,
+    averagePoints: 7 / 3,
+    lastPoints: 4,
+  });
+
+  const { id: classId } = await admin("POST", "/classes", { name: "Moved" });
+  await admin("PUT", path, { firstName: "A", lastName: "B", classId });
+  expect((await examiner("GET", path)).attempts).toHaveLength(3);
+});
+
+test("a rerolled question is seen without points", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const first = await drawInto(examiner, id, slotIds[0]!);
+  await examiner("PATCH", `/attempts/${id}/draws/${first}`, { points: 4 });
+  // Added after the exam was created, so it still joins the pool.
+  await addQuestions(admin, exam.categoryIds[0]!, [{ text: "New" }]);
+  const { id: second } = await post(
+    examiner,
+    `/attempts/${id}/draws/${first}/reroll`,
+    201,
+  );
+  await examiner("PATCH", `/attempts/${id}/draws/${second}`, { points: 3 });
+  await post(examiner, `/attempts/${id}/finish`);
+  const { questions } = await examiner("GET", `/students/${exam.studentId}`);
+  expect(questions).toEqual([
+    expect.objectContaining({ text: "New", timesSeen: 1, averagePoints: 3 }),
+    expect.objectContaining({
+      text: "Question 1",
+      timesSeen: 1,
+      timesScored: 0,
+      averagePoints: null,
+      lastPoints: null,
+    }),
+  ]);
+});

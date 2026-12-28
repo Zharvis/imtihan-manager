@@ -8,6 +8,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on-first-retry",
+    actionTimeout: 10_000,
   },
   projects: [
     { name: "setup", testMatch: /.*\.setup\.ts/ },

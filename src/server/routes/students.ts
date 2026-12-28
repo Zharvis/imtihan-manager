@@ -1,0 +1,165 @@
+import { zValidator } from "@hono/zod-validator";
+import { and, desc, eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { idSchema } from "../../shared/schemas/common.js";
+import {
+  studentFilterSchema,
+  studentSchema,
+} from "../../shared/schemas/student.js";
+import type { Auth } from "../auth.js";
+import type { Database } from "../db/index.js";
+import { attempts, classes, draws, students } from "../db/schema.js";
+import { ApiError, deleteUnused, notFound } from "../errors.js";
+import {
+  requireAdmin,
+  requireTenant,
+  type TenantEnv,
+} from "../middleware/auth.js";
+import { listAttempts } from "../results.js";
+import { sortByName } from "../sort.js";
+
+export function createStudentRoutes(auth: Auth, db: Database) {
+  const ownedStudent = (id: string, organizationId: string) =>
+    and(eq(students.id, id), eq(students.organizationId, organizationId));
+
+  async function assertClass(id: string, organizationId: string) {
+    const [row] = await db
+      .select({ id: classes.id })
+      .from(classes)
+      .where(
+        and(eq(classes.id, id), eq(classes.organizationId, organizationId)),
+      );
+    if (!row) throw new ApiError(400, "invalid_reference");
+  }
+
+  return new Hono<TenantEnv>()
+    .use(requireTenant(auth, db))
+    .get(
+      "/",
+      requireAdmin,
+      zValidator("query", studentFilterSchema),
+      async (c) => {
+        const { classId } = c.req.valid("query");
+        const rows = await db
+          .select()
+          .from(students)
+          .where(
+            and(
+              eq(students.organizationId, c.get("organizationId")),
+              classId ? eq(students.classId, classId) : undefined,
+            ),
+          );
+        return c.json(
+          sortByName(rows, (row) => `${row.firstName} ${row.lastName}`),
+        );
+      },
+    )
+    // Examiners reach this page too, with only the attempts they ran.
+    .get("/:id", zValidator("param", idSchema), async (c) => {
+      const organizationId = c.get("organizationId");
+      const { id } = c.req.valid("param");
+      const [student] = await db
+        .select({
+          id: students.id,
+          firstName: students.firstName,
+          lastName: students.lastName,
+          studentNumber: students.studentNumber,
+          className: classes.name,
+        })
+        .from(students)
+        .innerJoin(classes, eq(classes.id, students.classId))
+        .where(ownedStudent(id, organizationId));
+      if (!student) throw notFound();
+
+      const visible = and(
+        eq(attempts.organizationId, organizationId),
+        eq(attempts.studentId, id),
+        c.get("isAdmin") ? undefined : eq(attempts.examinerId, c.get("userId")),
+      );
+      const [studentAttempts, studentDraws] = await Promise.all([
+        listAttempts(db, visible),
+        db
+          .select({
+            questionId: draws.questionId,
+            questionText: draws.questionText,
+            status: draws.status,
+            points: draws.points,
+            maxPoints: draws.maxPoints,
+          })
+          .from(draws)
+          .innerJoin(attempts, eq(attempts.id, draws.attemptId))
+          .where(visible)
+          .orderBy(desc(draws.drawnAt), desc(draws.id)),
+      ]);
+      return c.json({
+        ...student,
+        attempts: studentAttempts,
+        questions: summarizeQuestions(studentDraws),
+      });
+    })
+    .post("/", requireAdmin, zValidator("json", studentSchema), async (c) => {
+      const values = c.req.valid("json");
+      const organizationId = c.get("organizationId");
+      await assertClass(values.classId, organizationId);
+      const [row] = await db
+        .insert(students)
+        .values({ ...values, organizationId })
+        .returning();
+      return c.json(row!, 201);
+    })
+    .put(
+      "/:id",
+      requireAdmin,
+      zValidator("param", idSchema),
+      zValidator("json", studentSchema),
+      async (c) => {
+        const values = c.req.valid("json");
+        const organizationId = c.get("organizationId");
+        await assertClass(values.classId, organizationId);
+        const [row] = await db
+          .update(students)
+          .set(values)
+          .where(ownedStudent(c.req.valid("param").id, organizationId))
+          .returning();
+        if (!row) throw notFound();
+        return c.json(row);
+      },
+    )
+    .delete("/:id", requireAdmin, zValidator("param", idSchema), async (c) => {
+      const [row] = await deleteUnused(() =>
+        db
+          .delete(students)
+          .where(ownedStudent(c.req.valid("param").id, c.get("organizationId")))
+          .returning({ id: students.id }),
+      );
+      if (!row) throw notFound();
+      return c.json(row);
+    });
+}
+
+interface QuestionDraw {
+  questionId: string;
+  questionText: string;
+  status: string;
+  points: number | null;
+  maxPoints: number;
+}
+
+/** Takes the newest draw first. Every draw counts as seen; only scored ones have points. */
+function summarizeQuestions(rows: QuestionDraw[]) {
+  return [...Map.groupBy(rows, (row) => row.questionId).values()].map(
+    (seen) => {
+      const scored = seen.filter((draw) => draw.status === "scored");
+      const total = scored.reduce((sum, draw) => sum + (draw.points ?? 0), 0);
+      return {
+        questionId: seen[0]!.questionId,
+        text: seen[0]!.questionText,
+        timesSeen: seen.length,
+        timesScored: scored.length,
+        averagePoints: scored.length > 0 ? total / scored.length : null,
+        lastPoints: scored[0]?.points ?? null,
+        lastMaxPoints: scored[0]?.maxPoints ?? null,
+      };
+    },
+  );
+}

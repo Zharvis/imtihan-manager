@@ -22,6 +22,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:prod": "NODE_ENV=production node dist/server/migrate.js",
+    "db:seed": "tsx src/server/seed.ts",
     "org:create": "tsx src/server/create-org.ts",
     "org:create:prod": "NODE_ENV=production node dist/server/create-org.js",
     "lint": "oxlint",

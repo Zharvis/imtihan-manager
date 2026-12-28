@@ -12,8 +12,21 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedAdminRouteImport } from './routes/_authed/_admin'
 import { Route as AuthedMembersRouteImport } from './routes/_authed/members'
 import { Route as InviteInvitationIdRouteImport } from './routes/invite.$invitationId'
+import { Route as AuthedAdminCategoriesRouteImport } from './routes/_authed/_admin/categories'
+import { Route as AuthedAttemptsAttemptIdRouteImport } from './routes/_authed/attempts.$attemptId'
+import { Route as AuthedResultsIndexRouteImport } from './routes/_authed/results.index'
+import { Route as AuthedResultsAttemptIdRouteImport } from './routes/_authed/results.$attemptId'
+import { Route as AuthedStudentsStudentIdRouteImport } from './routes/_authed/students.$studentId'
+import { Route as AuthedAdminClassesIndexRouteImport } from './routes/_authed/_admin/classes.index'
+import { Route as AuthedAdminClassesClassIdRouteImport } from './routes/_authed/_admin/classes.$classId'
+import { Route as AuthedAdminExamsIndexRouteImport } from './routes/_authed/_admin/exams.index'
+import { Route as AuthedAdminExamsExamIdRouteImport } from './routes/_authed/_admin/exams.$examId'
+import { Route as AuthedAdminQuestionsIndexRouteImport } from './routes/_authed/_admin/questions.index'
+import { Route as AuthedAdminQuestionsQuestionIdRouteImport } from './routes/_authed/_admin/questions.$questionId'
+import { Route as AuthedAdminQuestionsNewRouteImport } from './routes/_authed/_admin/questions.new'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -29,6 +42,10 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedAdminRoute = AuthedAdminRouteImport.update({
+  id: '/_admin',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedMembersRoute = AuthedMembersRouteImport.update({
   id: '/members',
   path: '/members',
@@ -39,39 +56,184 @@ const InviteInvitationIdRoute = InviteInvitationIdRouteImport.update({
   path: '/invite/$invitationId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedAdminCategoriesRoute = AuthedAdminCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAttemptsAttemptIdRoute = AuthedAttemptsAttemptIdRouteImport.update({
+  id: '/attempts/$attemptId',
+  path: '/attempts/$attemptId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedResultsIndexRoute = AuthedResultsIndexRouteImport.update({
+  id: '/results/',
+  path: '/results/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedResultsAttemptIdRoute = AuthedResultsAttemptIdRouteImport.update({
+  id: '/results/$attemptId',
+  path: '/results/$attemptId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedStudentsStudentIdRoute = AuthedStudentsStudentIdRouteImport.update({
+  id: '/students/$studentId',
+  path: '/students/$studentId',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminClassesIndexRoute = AuthedAdminClassesIndexRouteImport.update({
+  id: '/classes/',
+  path: '/classes/',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminClassesClassIdRoute =
+  AuthedAdminClassesClassIdRouteImport.update({
+    id: '/classes/$classId',
+    path: '/classes/$classId',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
+const AuthedAdminExamsIndexRoute = AuthedAdminExamsIndexRouteImport.update({
+  id: '/exams/',
+  path: '/exams/',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminExamsExamIdRoute = AuthedAdminExamsExamIdRouteImport.update({
+  id: '/exams/$examId',
+  path: '/exams/$examId',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminQuestionsIndexRoute =
+  AuthedAdminQuestionsIndexRouteImport.update({
+    id: '/questions/',
+    path: '/questions/',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
+const AuthedAdminQuestionsQuestionIdRoute =
+  AuthedAdminQuestionsQuestionIdRouteImport.update({
+    id: '/questions/$questionId',
+    path: '/questions/$questionId',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
+const AuthedAdminQuestionsNewRoute = AuthedAdminQuestionsNewRouteImport.update({
+  id: '/questions/new',
+  path: '/questions/new',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
   '/members': typeof AuthedMembersRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
+  '/categories': typeof AuthedAdminCategoriesRoute
+  '/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
+  '/results/$attemptId': typeof AuthedResultsAttemptIdRoute
+  '/students/$studentId': typeof AuthedStudentsStudentIdRoute
+  '/results/': typeof AuthedResultsIndexRoute
+  '/classes/$classId': typeof AuthedAdminClassesClassIdRoute
+  '/exams/$examId': typeof AuthedAdminExamsExamIdRoute
+  '/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
+  '/questions/new': typeof AuthedAdminQuestionsNewRoute
+  '/classes/': typeof AuthedAdminClassesIndexRoute
+  '/exams/': typeof AuthedAdminExamsIndexRoute
+  '/questions/': typeof AuthedAdminQuestionsIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/': typeof AuthedIndexRoute
   '/members': typeof AuthedMembersRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
-  '/': typeof AuthedIndexRoute
+  '/categories': typeof AuthedAdminCategoriesRoute
+  '/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
+  '/results/$attemptId': typeof AuthedResultsAttemptIdRoute
+  '/students/$studentId': typeof AuthedStudentsStudentIdRoute
+  '/results': typeof AuthedResultsIndexRoute
+  '/classes/$classId': typeof AuthedAdminClassesClassIdRoute
+  '/exams/$examId': typeof AuthedAdminExamsExamIdRoute
+  '/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
+  '/questions/new': typeof AuthedAdminQuestionsNewRoute
+  '/classes': typeof AuthedAdminClassesIndexRoute
+  '/exams': typeof AuthedAdminExamsIndexRoute
+  '/questions': typeof AuthedAdminQuestionsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authed/_admin': typeof AuthedAdminRouteWithChildren
   '/_authed/members': typeof AuthedMembersRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/_admin/categories': typeof AuthedAdminCategoriesRoute
+  '/_authed/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
+  '/_authed/results/$attemptId': typeof AuthedResultsAttemptIdRoute
+  '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRoute
+  '/_authed/results/': typeof AuthedResultsIndexRoute
+  '/_authed/_admin/classes/$classId': typeof AuthedAdminClassesClassIdRoute
+  '/_authed/_admin/exams/$examId': typeof AuthedAdminExamsExamIdRoute
+  '/_authed/_admin/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
+  '/_authed/_admin/questions/new': typeof AuthedAdminQuestionsNewRoute
+  '/_authed/_admin/classes/': typeof AuthedAdminClassesIndexRoute
+  '/_authed/_admin/exams/': typeof AuthedAdminExamsIndexRoute
+  '/_authed/_admin/questions/': typeof AuthedAdminQuestionsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/members' | '/invite/$invitationId'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/members'
+    | '/invite/$invitationId'
+    | '/categories'
+    | '/attempts/$attemptId'
+    | '/results/$attemptId'
+    | '/students/$studentId'
+    | '/results/'
+    | '/classes/$classId'
+    | '/exams/$examId'
+    | '/questions/$questionId'
+    | '/questions/new'
+    | '/classes/'
+    | '/exams/'
+    | '/questions/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/members' | '/invite/$invitationId' | '/'
+  to:
+    | '/login'
+    | '/'
+    | '/members'
+    | '/invite/$invitationId'
+    | '/categories'
+    | '/attempts/$attemptId'
+    | '/results/$attemptId'
+    | '/students/$studentId'
+    | '/results'
+    | '/classes/$classId'
+    | '/exams/$examId'
+    | '/questions/$questionId'
+    | '/questions/new'
+    | '/classes'
+    | '/exams'
+    | '/questions'
   id:
     | '__root__'
     | '/_authed'
     | '/login'
+    | '/_authed/_admin'
     | '/_authed/members'
     | '/invite/$invitationId'
     | '/_authed/'
+    | '/_authed/_admin/categories'
+    | '/_authed/attempts/$attemptId'
+    | '/_authed/results/$attemptId'
+    | '/_authed/students/$studentId'
+    | '/_authed/results/'
+    | '/_authed/_admin/classes/$classId'
+    | '/_authed/_admin/exams/$examId'
+    | '/_authed/_admin/questions/$questionId'
+    | '/_authed/_admin/questions/new'
+    | '/_authed/_admin/classes/'
+    | '/_authed/_admin/exams/'
+    | '/_authed/_admin/questions/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -103,6 +265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/_admin': {
+      id: '/_authed/_admin'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthedAdminRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/members': {
       id: '/_authed/members'
       path: '/members'
@@ -117,17 +286,137 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteInvitationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/_admin/categories': {
+      id: '/_authed/_admin/categories'
+      path: '/categories'
+      fullPath: '/categories'
+      preLoaderRoute: typeof AuthedAdminCategoriesRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/attempts/$attemptId': {
+      id: '/_authed/attempts/$attemptId'
+      path: '/attempts/$attemptId'
+      fullPath: '/attempts/$attemptId'
+      preLoaderRoute: typeof AuthedAttemptsAttemptIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/results/': {
+      id: '/_authed/results/'
+      path: '/results'
+      fullPath: '/results/'
+      preLoaderRoute: typeof AuthedResultsIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/results/$attemptId': {
+      id: '/_authed/results/$attemptId'
+      path: '/results/$attemptId'
+      fullPath: '/results/$attemptId'
+      preLoaderRoute: typeof AuthedResultsAttemptIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/students/$studentId': {
+      id: '/_authed/students/$studentId'
+      path: '/students/$studentId'
+      fullPath: '/students/$studentId'
+      preLoaderRoute: typeof AuthedStudentsStudentIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/_admin/classes/': {
+      id: '/_authed/_admin/classes/'
+      path: '/classes'
+      fullPath: '/classes/'
+      preLoaderRoute: typeof AuthedAdminClassesIndexRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/_admin/classes/$classId': {
+      id: '/_authed/_admin/classes/$classId'
+      path: '/classes/$classId'
+      fullPath: '/classes/$classId'
+      preLoaderRoute: typeof AuthedAdminClassesClassIdRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/_admin/exams/': {
+      id: '/_authed/_admin/exams/'
+      path: '/exams'
+      fullPath: '/exams/'
+      preLoaderRoute: typeof AuthedAdminExamsIndexRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/_admin/exams/$examId': {
+      id: '/_authed/_admin/exams/$examId'
+      path: '/exams/$examId'
+      fullPath: '/exams/$examId'
+      preLoaderRoute: typeof AuthedAdminExamsExamIdRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/_admin/questions/': {
+      id: '/_authed/_admin/questions/'
+      path: '/questions'
+      fullPath: '/questions/'
+      preLoaderRoute: typeof AuthedAdminQuestionsIndexRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/_admin/questions/$questionId': {
+      id: '/_authed/_admin/questions/$questionId'
+      path: '/questions/$questionId'
+      fullPath: '/questions/$questionId'
+      preLoaderRoute: typeof AuthedAdminQuestionsQuestionIdRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/_admin/questions/new': {
+      id: '/_authed/_admin/questions/new'
+      path: '/questions/new'
+      fullPath: '/questions/new'
+      preLoaderRoute: typeof AuthedAdminQuestionsNewRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
   }
 }
 
+interface AuthedAdminRouteChildren {
+  AuthedAdminCategoriesRoute: typeof AuthedAdminCategoriesRoute
+  AuthedAdminClassesClassIdRoute: typeof AuthedAdminClassesClassIdRoute
+  AuthedAdminExamsExamIdRoute: typeof AuthedAdminExamsExamIdRoute
+  AuthedAdminQuestionsQuestionIdRoute: typeof AuthedAdminQuestionsQuestionIdRoute
+  AuthedAdminQuestionsNewRoute: typeof AuthedAdminQuestionsNewRoute
+  AuthedAdminClassesIndexRoute: typeof AuthedAdminClassesIndexRoute
+  AuthedAdminExamsIndexRoute: typeof AuthedAdminExamsIndexRoute
+  AuthedAdminQuestionsIndexRoute: typeof AuthedAdminQuestionsIndexRoute
+}
+
+const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
+  AuthedAdminCategoriesRoute: AuthedAdminCategoriesRoute,
+  AuthedAdminClassesClassIdRoute: AuthedAdminClassesClassIdRoute,
+  AuthedAdminExamsExamIdRoute: AuthedAdminExamsExamIdRoute,
+  AuthedAdminQuestionsQuestionIdRoute: AuthedAdminQuestionsQuestionIdRoute,
+  AuthedAdminQuestionsNewRoute: AuthedAdminQuestionsNewRoute,
+  AuthedAdminClassesIndexRoute: AuthedAdminClassesIndexRoute,
+  AuthedAdminExamsIndexRoute: AuthedAdminExamsIndexRoute,
+  AuthedAdminQuestionsIndexRoute: AuthedAdminQuestionsIndexRoute,
+}
+
+const AuthedAdminRouteWithChildren = AuthedAdminRoute._addFileChildren(
+  AuthedAdminRouteChildren,
+)
+
 interface AuthedRouteChildren {
+  AuthedAdminRoute: typeof AuthedAdminRouteWithChildren
   AuthedMembersRoute: typeof AuthedMembersRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedAttemptsAttemptIdRoute: typeof AuthedAttemptsAttemptIdRoute
+  AuthedResultsAttemptIdRoute: typeof AuthedResultsAttemptIdRoute
+  AuthedStudentsStudentIdRoute: typeof AuthedStudentsStudentIdRoute
+  AuthedResultsIndexRoute: typeof AuthedResultsIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAdminRoute: AuthedAdminRouteWithChildren,
   AuthedMembersRoute: AuthedMembersRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedAttemptsAttemptIdRoute: AuthedAttemptsAttemptIdRoute,
+  AuthedResultsAttemptIdRoute: AuthedResultsAttemptIdRoute,
+  AuthedStudentsStudentIdRoute: AuthedStudentsStudentIdRoute,
+  AuthedResultsIndexRoute: AuthedResultsIndexRoute,
 }
 
 const AuthedRouteWithChildren =

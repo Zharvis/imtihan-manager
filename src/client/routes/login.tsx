@@ -4,7 +4,7 @@ import { Button } from "@ui-sdk/react/button";
 import { z } from "zod";
 import { AuthCard } from "../components/auth-card.tsx";
 import { ErrorMessage } from "../components/error-message.tsx";
-import { PasswordField, TextField } from "../components/text-field.tsx";
+import { PasswordField, TextField } from "../components/fields.tsx";
 import { authClient } from "../lib/auth.ts";
 import { sessionQuery, unwrap } from "../lib/queries.ts";
 
@@ -39,7 +39,7 @@ function Login() {
   });
 
   return (
-    <AuthCard title="Sign in">
+    <AuthCard title="Giriş yap">
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -52,7 +52,7 @@ function Login() {
         }}
       >
         <TextField
-          label="Email"
+          label="E-posta"
           name="email"
           type="email"
           autoComplete="username"
@@ -66,11 +66,11 @@ function Login() {
           disabled={signIn.isPending}
           focusableWhenDisabled
         >
-          Sign in
+          Giriş yap
         </Button>
       </form>
       <p className="text-(--ui-muted-foreground)">
-        New here? Ask an organization owner for an invitation link.
+        Hesabınız yok mu? Kurum yöneticinizden davet bağlantısı isteyin.
       </p>
     </AuthCard>
   );

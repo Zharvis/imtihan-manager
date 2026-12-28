@@ -66,7 +66,23 @@ export async function createTestApp() {
     };
   }
 
-  return { db, close, request, signIn, createOrgWithOwner };
+  /** Adds a new user to an organization, as an examiner unless told otherwise. */
+  async function addMember(organizationId: string, role = "member") {
+    const email = `${randomUUID()}@example.com`;
+    const { user } = await setupAuth.api.signUpEmail({
+      body: { name: `${role} user`, email, password },
+    });
+    await db.insert(schema.member).values({
+      id: randomUUID(),
+      userId: user.id,
+      organizationId,
+      role,
+      createdAt: new Date(),
+    });
+    return { userId: user.id, email, cookie: await signIn(email) };
+  }
+
+  return { db, close, request, signIn, createOrgWithOwner, addMember };
 }
 
 export type TestApp = Awaited<ReturnType<typeof createTestApp>>;

@@ -23,9 +23,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'template-project',
-        short_name: 'template',
-        description: 'template-project',
+        name: 'Sözlü Sınav',
+        lang: 'tr',
+        short_name: 'Sözlü Sınav',
+        description: 'Sözlü sınav uygulaması',
         theme_color: '#863bff',
         background_color: '#ffffff',
         display: 'standalone',

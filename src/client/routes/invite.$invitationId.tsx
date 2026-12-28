@@ -1,12 +1,13 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Button } from "@ui-sdk/react/button";
 import { INVITATION_HEADER } from "../../shared/invitation.ts";
 import { AuthCard } from "../components/auth-card.tsx";
 import { ErrorMessage } from "../components/error-message.tsx";
-import { PasswordField, TextField } from "../components/text-field.tsx";
+import { PasswordField, TextField } from "../components/fields.tsx";
 import { authClient } from "../lib/auth.ts";
 import { sessionQuery, unwrap } from "../lib/queries.ts";
+import { AppLink } from "../components/app-link.tsx";
 
 export const Route = createFileRoute("/invite/$invitationId")({
   loader: ({ context }) => context.queryClient.ensureQueryData(sessionQuery),
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/invite/$invitationId")({
 function Invite() {
   const { data: session } = useSuspenseQuery(sessionQuery);
   return (
-    <AuthCard title="Join your organization">
+    <AuthCard title="Kurumunuza katılın">
       {session ? <AcceptInvite email={session.user.email} /> : <SignUp />}
     </AuthCard>
   );
@@ -37,7 +38,7 @@ function AcceptInvite({ email }: { email: string }) {
   const accept = useMutation({ mutationFn: useAcceptInvite() });
   return (
     <div className="flex flex-col gap-4">
-      <p>You're signed in as {email}.</p>
+      <p>{email} olarak giriş yaptınız.</p>
       <ErrorMessage error={accept.error} />
       <Button
         data-variant="solid"
@@ -45,7 +46,7 @@ function AcceptInvite({ email }: { email: string }) {
         focusableWhenDisabled
         onClick={() => accept.mutate()}
       >
-        Accept invitation
+        Daveti kabul et
       </Button>
     </div>
   );
@@ -90,9 +91,9 @@ function SignUp() {
           });
         }}
       >
-        <TextField label="Name" name="name" autoComplete="name" required />
+        <TextField label="Ad soyad" name="name" autoComplete="name" required />
         <TextField
-          label="Email"
+          label="E-posta"
           name="email"
           type="email"
           autoComplete="username"
@@ -106,18 +107,18 @@ function SignUp() {
           disabled={signUp.isPending}
           focusableWhenDisabled
         >
-          Create account
+          Hesap oluştur
         </Button>
       </form>
       <p>
-        Already have an account?{" "}
-        <Link
+        Hesabınız var mı?{" "}
+        <AppLink
           to="/login"
           search={{ redirect: `/invite/${invitationId}` }}
           className="underline"
         >
-          Sign in
-        </Link>
+          Giriş yap
+        </AppLink>
       </p>
     </>
   );

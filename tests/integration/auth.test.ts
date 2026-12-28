@@ -102,14 +102,14 @@ test("an invited user signs up, joins and can use the organization", async () =>
   expect(res.status).toBe(200);
   const cookie = cookieFrom(res);
 
-  expect((await app.request("GET", "/api/items", { cookie })).status).toBe(403);
+  expect((await app.request("GET", "/api/me", { cookie })).status).toBe(403);
   const accepted = await app.request(
     "POST",
     "/api/auth/organization/accept-invitation",
     { cookie, body: { invitationId } },
   );
   expect(accepted.status).toBe(200);
-  expect((await app.request("GET", "/api/items", { cookie })).status).toBe(200);
+  expect((await app.request("GET", "/api/me", { cookie })).status).toBe(200);
   expect(
     await app.db.select().from(member).where(eq(member.role, "member")),
   ).toMatchObject([{ organizationId: owner.organizationId }]);

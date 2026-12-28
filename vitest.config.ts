@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["tests/integration/**/*.test.ts"],
+    include: ["tests/{unit,integration}/**/*.test.ts"],
     exclude: ["tests/e2e/**", "node_modules/**"],
     // Set here so tests never use the values in .env. The database is PGlite.
     env: {

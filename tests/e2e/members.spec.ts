@@ -1,0 +1,89 @@
+import { expect, test } from "@playwright/test";
+import { outsider, password } from "./config.js";
+import { createInvitation, guestPage, signUp } from "./helpers.js";
+
+test("an invited examiner joins, and an invited admin can manage", async ({
+  page,
+  browser,
+}) => {
+  for (const [role, email] of [
+    ["Sınav görevlisi", "new.examiner@example.com"],
+    ["Yönetici", "new.admin@example.com"],
+  ] as const) {
+    const link = await createInvitation(page, email, role);
+    const guest = await guestPage(browser);
+    await signUp(guest, link, email);
+    await expect(
+      guest.getByRole("heading", { name: "Sınav yap" }),
+    ).toBeVisible();
+
+    await guest.getByRole("link", { name: "Üyeler" }).click();
+    const row = guest
+      .getByRole("list", { name: "Üyeler" })
+      .getByRole("listitem")
+      .filter({ hasText: email });
+    await expect(row).toContainText(role);
+
+    const isAdmin = role === "Yönetici";
+    await expect(guest.getByLabel("Davet edilecek e-posta")).toBeVisible({
+      visible: isAdmin,
+    });
+    await expect(guest.getByRole("link", { name: "Sorular" })).toBeVisible({
+      visible: isAdmin,
+    });
+    await guest.goto("/questions");
+    await expect(
+      isAdmin
+        ? guest.getByRole("heading", { name: "Sorular" })
+        : guest.getByText("Bu sayfa yalnızca yöneticilere açık."),
+    ).toBeVisible();
+    await guest.context().close();
+  }
+});
+
+test("a revoked invitation link stops working", async ({ page, browser }) => {
+  const email = "revoked@example.com";
+  const link = await createInvitation(page, email, "Sınav görevlisi");
+  await page
+    .getByRole("button", { name: `Geri al ${email} daveti` })
+    .click();
+  await expect(page.getByLabel(`Davet bağlantısı: ${email}`)).toHaveCount(0);
+
+  const guest = await guestPage(browser);
+  await signUp(guest, link, email);
+  await expect(guest.getByRole("alert")).toHaveText(
+    "Bu e-posta adresi için geçerli bir davet gerekiyor.",
+  );
+  await guest.goto("/");
+  await expect(guest).toHaveURL(/\/login/);
+  await guest.context().close();
+});
+
+test("data stays in its organization", async ({ page, browser }) => {
+  const switchOrg = async (name: string) => {
+    await page.getByRole("combobox", { name: "Kurum" }).click();
+    await page.getByRole("option", { name }).click();
+    await expect(page.getByRole("combobox", { name: "Kurum" })).toHaveText(
+      name,
+    );
+  };
+  await page.goto("/classes");
+  await page.getByRole("button", { name: "Sınıf ekle" }).click();
+  await page.getByLabel("Sınıf adı").fill("Acme sınıfı");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.getByRole("link", { name: "Acme sınıfı" })).toBeVisible();
+
+  await switchOrg("Globex");
+  await page.getByRole("link", { name: "Sınıflar" }).click();
+  await expect(page.getByText("Henüz sınıf yok.")).toBeVisible();
+  await switchOrg("Acme");
+
+  const guest = await guestPage(browser);
+  await guest.goto("/classes");
+  await guest.getByLabel("E-posta").fill(outsider.email);
+  await guest.getByRole("textbox", { name: "Parola" }).fill(password);
+  await guest.getByRole("button", { name: "Giriş yap" }).click();
+  await expect(guest).toHaveURL(/\/classes$/);
+  await expect(guest.getByText("Henüz sınıf yok.")).toBeVisible();
+  await guest.context().close();
+});

@@ -1,0 +1,213 @@
+import { randomUUID } from "node:crypto";
+import { count, eq } from "drizzle-orm";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import * as schema from "../../src/server/db/schema.js";
+import { createClient, createExam, startAttempt } from "../helpers/exam.js";
+import { createTestApp, type TestApp } from "../helpers/test-db.js";
+
+let app: TestApp;
+beforeAll(async () => {
+  app = await createTestApp();
+}, 30_000);
+afterAll(() => app?.close());
+
+async function createOrgWithExam(name: string) {
+  const owner = await app.createOrgWithOwner(name);
+  const admin = createClient(app, owner.cookie);
+  const exam = await createExam(admin, [
+    { maxPoints: 4, questions: [{}, {}, {}] },
+  ]);
+  const attempt = await startAttempt(admin, exam);
+  const { id: drawId } = await admin(
+    "POST",
+    `/attempts/${attempt.id}/slots/${attempt.slotIds[0]}/draw`,
+  );
+  return { ...owner, ...exam, admin, attempt, drawId: drawId as string };
+}
+
+type Org = Awaited<ReturnType<typeof createOrgWithExam>>;
+
+/** Every route that takes an ID, aimed at one organization's rows. */
+function routesInto(org: Org): [string, string, unknown?][] {
+  const question = `/questions/${org.questionIds[0]![0]}`;
+  const attempt = `/attempts/${org.attempt.id}`;
+  const draw = `${attempt}/draws/${org.drawId}`;
+  return [
+    ["GET", `/classes/${org.classId}`],
+    ["PUT", `/classes/${org.classId}`, { name: "x" }],
+    ["DELETE", `/classes/${org.classId}`],
+    ["GET", `/students/${org.studentId}`],
+    ["DELETE", `/students/${org.studentId}`],
+    ["PUT", `/categories/${org.categoryIds[0]}`, { name: "x", maxPoints: 1 }],
+    ["DELETE", `/categories/${org.categoryIds[0]}`],
+    ["GET", question],
+    ["PUT", `${question}/archived`, { archived: true }],
+    ["DELETE", question],
+    ["GET", `/exams/${org.examId}`],
+    ["GET", `/exams/${org.examId}/check`],
+    ["GET", `/exams/${org.examId}/students`],
+    ["PUT", `/exams/${org.examId}`, { title: "x", classIds: [], sections: [] }],
+    ["POST", `/exams/${org.examId}/create`],
+    ["DELETE", `/exams/${org.examId}`],
+    ["POST", "/attempts", { examId: org.examId, studentId: org.studentId }],
+    ["GET", attempt],
+    ["POST", `${attempt}/slots/${org.attempt.slotIds[0]}/draw`],
+    ["POST", `${draw}/reroll`],
+    ["PATCH", draw, { points: 1 }],
+    ["POST", `${attempt}/finish`],
+    ["POST", `${attempt}/cancel`],
+    ["POST", `${attempt}/reopen`],
+  ];
+}
+
+test("one organization can't read, change or delete another's rows", async () => {
+  const a = await createOrgWithExam("One");
+  const b = await createOrgWithExam("Two");
+  const before = await b.admin("GET", `/attempts/${b.attempt.id}`);
+
+  for (const [method, path, body] of routesInto(b)) {
+    await a.admin(method, path, body, 404);
+  }
+  for (const list of [
+    "/classes",
+    "/students",
+    "/categories",
+    "/questions",
+    "/exams",
+    "/attempts",
+  ]) {
+    const mine = await a.admin("GET", list);
+    const theirs = await b.admin("GET", list);
+    const theirIds = theirs.map((row: { id: string }) => row.id);
+    expect(mine.length, list).toBeGreaterThan(0);
+    for (const row of mine) expect(theirIds, list).not.toContain(row.id);
+  }
+
+  expect(await b.admin("GET", `/attempts/${b.attempt.id}`)).toEqual(before);
+  await b.admin("GET", `/questions/${b.questionIds[0]![0]}`);
+});
+
+test("rows can't point at another organization's rows", async () => {
+  const a = await createOrgWithExam("Three");
+  const b = await createOrgWithExam("Four");
+  const student = { firstName: "A", lastName: "B", classId: b.classId };
+  await a.admin("POST", "/students", student, 400);
+  await a.admin("PUT", `/students/${a.studentId}`, student, 400);
+  const question = { categoryId: b.categoryIds[0], text: "x" };
+  await a.admin("POST", "/questions", question, 400);
+  await a.admin("PUT", `/questions/${a.questionIds[0]![0]}`, question, 400);
+
+  const { id } = await a.admin("POST", "/exams", { title: "Draft" });
+  const draft = { title: "Draft", classIds: [], sections: [] };
+  await a.admin(
+    "PUT",
+    `/exams/${id}`,
+    { ...draft, classIds: [b.classId] },
+    400,
+  );
+  const sections = [{ title: "x", slots: [{ categoryId: b.categoryIds[0] }] }];
+  await a.admin("PUT", `/exams/${id}`, { ...draft, sections }, 400);
+
+  await a.admin(
+    "POST",
+    "/attempts",
+    { examId: a.examId, studentId: b.studentId },
+    404,
+  );
+  await a.admin(
+    "POST",
+    `/attempts/${a.attempt.id}/slots/${b.attempt.slotIds[0]}/draw`,
+    undefined,
+    404,
+  );
+});
+
+test("ignores an organizationId sent by the client", async () => {
+  const a = await app.createOrgWithOwner("Five");
+  const b = await app.createOrgWithOwner("Six");
+  const admin = createClient(app, a.cookie);
+  const body = { name: "Planted", organizationId: b.organizationId };
+  const created = await admin("POST", "/classes", body);
+  expect(created.organizationId).toBe(a.organizationId);
+  const updated = await admin("PUT", `/classes/${created.id}`, body);
+  expect(updated.organizationId).toBe(a.organizationId);
+});
+
+test("every route needs a session", async () => {
+  const org = await createOrgWithExam("Seven");
+  const lists: [string, string, unknown?][] = [
+    "/me",
+    "/classes",
+    "/students",
+    "/categories",
+    "/questions",
+    "/exams",
+    "/attempts",
+  ].map((path) => ["GET", path]);
+  for (const [method, path, body] of [...lists, ...routesInto(org)]) {
+    const res = await app.request(method, `/api${path}`, { body });
+    expect(res.status, `${method} ${path}`).toBe(401);
+  }
+});
+
+test("can't switch to an organization the user doesn't belong to", async () => {
+  const { cookie } = await app.createOrgWithOwner("Outsider");
+  const other = await app.createOrgWithOwner("Target");
+  const res = await app.request("POST", "/api/auth/organization/set-active", {
+    cookie,
+    body: { organizationId: other.organizationId },
+  });
+  expect(res.status).toBe(403);
+});
+
+test("a user in two organizations sees only the active one, with its role", async () => {
+  const home = await app.createOrgWithOwner("Home");
+  const away = await app.createOrgWithOwner("Away");
+  await app.db.insert(schema.member).values({
+    id: randomUUID(),
+    userId: home.userId,
+    organizationId: away.organizationId,
+    role: "member",
+    createdAt: new Date(),
+  });
+  const user = createClient(app, home.cookie);
+  await user("POST", "/classes", { name: "Home class" });
+  expect(await user("GET", "/me")).toMatchObject({ isAdmin: true });
+
+  await app.request("POST", "/api/auth/organization/set-active", {
+    cookie: home.cookie,
+    body: { organizationId: away.organizationId },
+  });
+  expect(await user("GET", "/me")).toMatchObject({ isAdmin: false });
+  await user("GET", "/classes", undefined, 403);
+});
+
+test("removing a member cuts off their existing session", async () => {
+  const user = await app.createOrgWithOwner("Leaver");
+  await app.db
+    .delete(schema.member)
+    .where(eq(schema.member.userId, user.userId));
+  await createClient(app, user.cookie)("GET", "/classes", undefined, 403);
+});
+
+test("deleting an organization deletes everything in it", async () => {
+  const org = await createOrgWithExam("Doomed");
+  await app.db
+    .delete(schema.organization)
+    .where(eq(schema.organization.id, org.organizationId));
+  for (const table of [
+    schema.classes,
+    schema.students,
+    schema.categories,
+    schema.questions,
+    schema.exams,
+    schema.attempts,
+    schema.draws,
+  ]) {
+    const [row] = await app.db
+      .select({ left: count() })
+      .from(table)
+      .where(eq(table.organizationId, org.organizationId));
+    expect(row!.left).toBe(0);
+  }
+});

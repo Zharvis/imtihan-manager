@@ -1,4 +1,22 @@
-import { hc } from "hono/client";
+import { DetailedError, hc } from "hono/client";
 import type { AppType } from "../../server/app.ts";
+import { apiErrorMessage } from "./messages.ts";
 
 export const api = hc<AppType>("/api");
+
+/** Awaits parseResponse, and rejects with a message to show. */
+export async function request<T>(response: Promise<T>): Promise<T> {
+  try {
+    return await response;
+  } catch (error) {
+    if (error instanceof DetailedError) {
+      throw new Error(
+        apiErrorMessage(error.statusCode, error.detail?.data?.error),
+        { cause: error },
+      );
+    }
+    throw new Error("Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.", {
+      cause: error,
+    });
+  }
+}

@@ -1,14 +1,17 @@
 import { and, eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
+import { isAdminRole } from "../../shared/roles.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import { member } from "../db/schema.js";
+import { ApiError } from "../errors.js";
 
 export interface TenantEnv {
   Variables: {
     userId: string;
     organizationId: string;
     role: string;
+    isAdmin: boolean;
   };
 }
 
@@ -42,6 +45,13 @@ export function requireTenant(auth: Auth, db: Database) {
     c.set("userId", session.user.id);
     c.set("organizationId", organizationId);
     c.set("role", membership.role);
+    c.set("isAdmin", isAdminRole(membership.role));
     await next();
   });
 }
+
+/** Requires an owner or admin. Goes after requireTenant. */
+export const requireAdmin = createMiddleware<TenantEnv>(async (c, next) => {
+  if (!c.get("isAdmin")) throw new ApiError(403, "admin_only");
+  await next();
+});

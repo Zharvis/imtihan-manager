@@ -1,0 +1,271 @@
+import { afterAll, beforeAll, expect, test } from "vitest";
+import {
+  addQuestions,
+  createClient,
+  createExam,
+  startAttempt,
+  type Client,
+} from "../helpers/exam.js";
+import { createTestApp, type TestApp } from "../helpers/test-db.js";
+
+let app: TestApp;
+let admin: Client;
+let examiner: Client;
+
+beforeAll(async () => {
+  app = await createTestApp();
+  const org = await app.createOrgWithOwner("School");
+  admin = createClient(app, org.cookie);
+  const member = await app.addMember(org.organizationId);
+  examiner = createClient(app, member.cookie);
+}, 30_000);
+afterAll(() => app?.close());
+
+test("examiners can't manage anything", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const question = `/questions/${exam.questionIds[0]![0]}`;
+  const student = { firstName: "A", lastName: "B", classId: exam.classId };
+  const category = { name: "x", maxPoints: 1 };
+  const body = { categoryId: exam.categoryIds[0], text: "x" };
+  const draft = { title: "x", classIds: [], sections: [] };
+  for (const [method, path, input] of [
+    ["GET", "/classes"],
+    ["POST", "/classes", { name: "x" }],
+    ["GET", `/classes/${exam.classId}`],
+    ["PUT", `/classes/${exam.classId}`, { name: "x" }],
+    ["DELETE", `/classes/${exam.classId}`],
+    ["GET", "/students"],
+    ["POST", "/students", student],
+    ["PUT", `/students/${exam.studentId}`, student],
+    ["DELETE", `/students/${exam.studentId}`],
+    ["GET", "/categories"],
+    ["POST", "/categories", category],
+    ["PUT", `/categories/${exam.categoryIds[0]}`, category],
+    ["DELETE", `/categories/${exam.categoryIds[0]}`],
+    ["GET", "/questions"],
+    ["GET", question],
+    ["POST", "/questions", body],
+    ["PUT", question, body],
+    ["PUT", `${question}/archived`, { archived: true }],
+    ["DELETE", question],
+    ["GET", `/exams/${exam.examId}`],
+    ["GET", `/exams/${exam.examId}/check`],
+    ["POST", "/exams", { title: "x" }],
+    ["PUT", `/exams/${exam.examId}`, draft],
+    ["POST", `/exams/${exam.examId}/create`],
+    ["DELETE", `/exams/${exam.examId}`],
+  ] as [string, string, unknown?][]) {
+    expect(await examiner(method, path, input, 403)).toEqual({
+      error: "admin_only",
+    });
+  }
+});
+
+test("an invited admin can manage, like the owner", async () => {
+  const org = await app.createOrgWithOwner("Admins");
+  const member = await app.addMember(org.organizationId, "admin");
+  await createClient(app, member.cookie)("POST", "/classes", { name: "10-B" });
+});
+
+test("classes sort by number, and can't be deleted with students", async () => {
+  const org = await app.createOrgWithOwner("Classes");
+  const call = createClient(app, org.cookie);
+  const ids: Record<string, string> = {};
+  for (const name of ["10-A", "9-Ç", "9-C", " 9-D "]) {
+    ids[name.trim()] = (await call("POST", "/classes", { name })).id;
+  }
+  const names = (await call("GET", "/classes")).map(
+    (row: { name: string }) => row.name,
+  );
+  expect(names).toEqual(["9-C", "9-Ç", "9-D", "10-A"]);
+
+  const student = await call("POST", "/students", {
+    firstName: "Ali",
+    lastName: "Kaya",
+    studentNumber: " ",
+    classId: ids["9-C"],
+  });
+  expect(student.studentNumber).toBeNull();
+  const path = `/classes/${ids["9-C"]}`;
+  expect(await call("DELETE", path, undefined, 409)).toEqual({
+    error: "in_use",
+  });
+  await call("DELETE", `/students/${student.id}`);
+  await call("DELETE", path);
+  await call("GET", path, undefined, 404);
+});
+
+test("rejects invalid input", async () => {
+  const { id: categoryId } = await admin("POST", "/categories", {
+    name: "Valid",
+    maxPoints: 2.5,
+  });
+  const question = { categoryId, text: "x" };
+  for (const [path, body] of [
+    ["/classes", { name: "  " }],
+    ["/categories", { name: "x", maxPoints: 0 }],
+    ["/categories", { name: "x", maxPoints: 1.25 }],
+    ["/questions", { ...question, text: " " }],
+    ["/questions", { ...question, criteria: [{ kind: "count", label: "x" }] }],
+    [
+      "/questions",
+      { ...question, criteria: [{ kind: "yes_no", label: "x", weight: 0 }] },
+    ],
+    ["/questions", { ...question, criteria: [{ kind: "nope", label: "x" }] }],
+    ["/exams", { title: "" }],
+  ] as [string, unknown][]) {
+    await admin("POST", path, body, 400);
+  }
+  await admin("GET", "/classes/not-a-uuid", undefined, 400);
+});
+
+test("keeps criteria in order and defaults their weight to 1", async () => {
+  const { id: categoryId } = await admin("POST", "/categories", {
+    name: "Criteria",
+    maxPoints: 4,
+  });
+  const [id] = await addQuestions(admin, categoryId, [
+    {
+      modelAnswer: "Eight",
+      criteria: [
+        { kind: "yes_no", label: "Right number" },
+        { kind: "count", label: "Lists the planets", weight: 3, maxCount: 8 },
+      ],
+    },
+  ]);
+  const question = await admin("GET", `/questions/${id}`);
+  expect(question).toMatchObject({
+    modelAnswer: "Eight",
+    criteria: [
+      { label: "Right number", kind: "yes_no", weight: 1, maxCount: null },
+      { label: "Lists the planets", kind: "count", weight: 3, maxCount: 8 },
+    ],
+  });
+  await admin("PUT", `/questions/${id}`, {
+    categoryId,
+    text: "Changed",
+    criteria: [{ kind: "scale", label: "Clear" }],
+  });
+  expect(await admin("GET", `/questions/${id}`)).toMatchObject({
+    text: "Changed",
+    modelAnswer: null,
+    criteria: [{ label: "Clear", kind: "scale" }],
+  });
+});
+
+test("deletes an unused question, and archives a drawn one", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 1, questions: [{}] }]);
+  const [unused] = await addQuestions(admin, exam.categoryIds[0]!, [{}]);
+  expect(await admin("DELETE", `/questions/${unused}`)).toMatchObject({
+    archived: false,
+  });
+  await admin("GET", `/questions/${unused}`, undefined, 404);
+
+  const attempt = await startAttempt(admin, exam);
+  await admin(
+    "POST",
+    `/attempts/${attempt.id}/slots/${attempt.slotIds[0]}/draw`,
+  );
+  const drawn = exam.questionIds[0]![0]!;
+  expect(await admin("DELETE", `/questions/${drawn}`)).toMatchObject({
+    archived: true,
+  });
+  const inCategory = `/questions?categoryId=${exam.categoryIds[0]}`;
+  expect(await admin("GET", inCategory)).toEqual([]);
+  expect(await admin("GET", `${inCategory}&archived=true`)).toHaveLength(1);
+
+  await admin("PUT", `/questions/${drawn}/archived`, { archived: false });
+  expect(await admin("GET", inCategory)).toHaveLength(1);
+});
+
+test("creating an exam is blocked until it's complete", async () => {
+  const { id } = await admin("POST", "/exams", { title: "Draft" });
+  const check = () => admin("GET", `/exams/${id}/check`);
+  const create = (status: number) =>
+    admin("POST", `/exams/${id}/create`, undefined, status);
+  const save = (classIds: string[], slots: (string | null)[][]) =>
+    admin("PUT", `/exams/${id}`, {
+      title: "Draft",
+      classIds,
+      sections: slots.map((categoryIds, index) => ({
+        title: `Section ${index + 1}`,
+        slots: categoryIds.map((categoryId) => ({ categoryId })),
+      })),
+    });
+
+  expect((await check()).problems).toEqual([
+    { code: "no_class" },
+    { code: "no_section" },
+  ]);
+  expect(await create(409)).toEqual({ error: "exam_not_ready" });
+
+  const { id: classId } = await admin("POST", "/classes", { name: "11-A" });
+  const { id: categoryId } = await admin("POST", "/categories", {
+    name: "Planets",
+    maxPoints: 4,
+  });
+  const [archived] = await addQuestions(admin, categoryId, [{}, {}]);
+  await admin("PUT", `/questions/${archived}/archived`, { archived: true });
+
+  // The same category in two sections needs two questions.
+  await save([classId], [[], [categoryId, null], [categoryId]]);
+  expect((await check()).problems).toEqual([
+    { code: "empty_section", section: 1 },
+    { code: "slot_without_category", section: 2, slot: 2 },
+    { code: "too_few_questions", category: "Planets", needed: 2, available: 1 },
+  ]);
+  await create(409);
+
+  await save([classId], [[categoryId]]);
+  expect(await check()).toEqual({
+    problems: [],
+    warnings: [{ code: "no_reroll_questions", category: "Planets" }],
+  });
+  await addQuestions(admin, categoryId, [{}]);
+  expect(await check()).toEqual({ problems: [], warnings: [] });
+  await create(200);
+});
+
+test("a draft is hidden from examiners, and a created exam is locked", async () => {
+  const { id: draftId } = await admin("POST", "/exams", { title: "Hidden" });
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const visible = (await examiner("GET", "/exams")).map(
+    (row: { id: string }) => row.id,
+  );
+  expect(visible).toContain(exam.examId);
+  expect(visible).not.toContain(draftId);
+  await examiner("GET", `/exams/${draftId}/students`, undefined, 404);
+  await examiner(
+    "POST",
+    "/attempts",
+    { examId: draftId, studentId: exam.studentId },
+    409,
+  );
+
+  const locked = { title: "x", classIds: [], sections: [] };
+  expect(await admin("PUT", `/exams/${exam.examId}`, locked, 409)).toEqual({
+    error: "exam_locked",
+  });
+  await admin("POST", `/exams/${exam.examId}/create`, undefined, 409);
+});
+
+test("a category's new maximum doesn't change a created exam", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  await admin("PUT", `/categories/${exam.categoryIds[0]}`, {
+    name: "Renamed",
+    maxPoints: 10,
+  });
+  const attempt = await startAttempt(examiner, exam);
+  expect(await examiner("GET", `/attempts/${attempt.id}`)).toMatchObject({
+    maxPoints: 4,
+  });
+});
+
+test("an exam that was run can't be deleted, nor its student", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  await startAttempt(examiner, exam);
+  await admin("DELETE", `/exams/${exam.examId}`, undefined, 409);
+  await admin("DELETE", `/students/${exam.studentId}`, undefined, 409);
+  const { id } = await admin("POST", "/exams", { title: "Unused" });
+  await admin("DELETE", `/exams/${id}`);
+});

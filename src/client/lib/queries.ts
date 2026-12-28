@@ -1,16 +1,17 @@
 import { queryOptions } from "@tanstack/react-query";
 import { parseResponse } from "hono/client";
-import type { ItemStatus } from "../../shared/schemas/item.ts";
-import { api } from "./api.ts";
+import type { AttemptStatus } from "../../shared/schemas/attempt.ts";
+import { api, request } from "./api.ts";
 import { authClient } from "./auth.ts";
+import { authErrorMessage } from "./messages.ts";
 
 /** Better Auth returns errors instead of throwing them, which Query needs. */
 export async function unwrap<T>(
-  request: Promise<{ data: T; error: { message?: string } | null }>,
+  request: Promise<{ data: T; error: { code?: string; status?: number } | null }>,
 ): Promise<NonNullable<T>> {
   const { data, error } = await request;
   if (error || data == null) {
-    throw new Error(error?.message || "Something went wrong. Try again.");
+    throw new Error(authErrorMessage(error?.code, error?.status), { cause: error });
   }
   return data;
 }
@@ -19,7 +20,7 @@ export const sessionQuery = queryOptions({
   queryKey: ["session"],
   queryFn: async () => {
     const { data, error } = await authClient.getSession();
-    if (error) throw new Error(error.message || "Couldn't load your session");
+    if (error) throw new Error("Oturumunuz yüklenemedi.", { cause: error });
     return data;
   },
   staleTime: 60_000,
@@ -33,13 +34,132 @@ export const organizationsQuery = queryOptions({
 
 // Tenant data is keyed by organization so switching never shows another
 // tenant's cached rows. The server takes the organization from the session.
-export const itemsKey = (organizationId: string) =>
-  ["org", organizationId, "items"] as const;
+export const orgKey = (organizationId: string) =>
+  ["org", organizationId] as const;
 
-export const itemsQuery = (organizationId: string, status?: ItemStatus) =>
+export const meQuery = (organizationId: string) =>
   queryOptions({
-    queryKey: [...itemsKey(organizationId), { status }],
-    queryFn: () => parseResponse(api.items.$get({ query: { status } })),
+    queryKey: [...orgKey(organizationId), "me"],
+    queryFn: () => request(parseResponse(api.me.$get())),
+    staleTime: 60_000,
+  });
+
+export const classesQuery = (organizationId: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "classes"],
+    queryFn: () => request(parseResponse(api.classes.$get())),
+  });
+
+export const classQuery = (organizationId: string, id: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "classes", id],
+    queryFn: () =>
+      request(parseResponse(api.classes[":id"].$get({ param: { id } }))),
+  });
+
+export const studentsQuery = (organizationId: string, classId?: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "students", { classId }],
+    queryFn: () =>
+      request(parseResponse(api.students.$get({ query: { classId } }))),
+  });
+
+export const studentQuery = (organizationId: string, id: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "students", id],
+    queryFn: () =>
+      request(parseResponse(api.students[":id"].$get({ param: { id } }))),
+  });
+
+export const categoriesQuery = (organizationId: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "categories"],
+    queryFn: () => request(parseResponse(api.categories.$get())),
+  });
+
+export const questionsQuery = (
+  organizationId: string,
+  filter: { categoryId?: string; archived: boolean },
+) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "questions", filter],
+    queryFn: () =>
+      request(
+        parseResponse(
+          api.questions.$get({
+            query: {
+              categoryId: filter.categoryId,
+              archived: filter.archived ? "true" : "false",
+            },
+          }),
+        ),
+      ),
+  });
+
+// The editors copy what they load into state, so they must not start from a
+// stale cache entry.
+export const questionQuery = (organizationId: string, id: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "questions", id],
+    queryFn: () =>
+      request(parseResponse(api.questions[":id"].$get({ param: { id } }))),
+    gcTime: 0,
+  });
+
+export const examsQuery = (organizationId: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "exams"],
+    queryFn: () => request(parseResponse(api.exams.$get())),
+  });
+
+export const examQuery = (organizationId: string, id: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "exams", id],
+    queryFn: () =>
+      request(parseResponse(api.exams[":id"].$get({ param: { id } }))),
+    gcTime: 0,
+  });
+
+export const examStudentsQuery = (organizationId: string, id: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "exams", id, "students"],
+    queryFn: () =>
+      request(parseResponse(api.exams[":id"].students.$get({ param: { id } }))),
+  });
+
+export const attemptsQuery = (
+  organizationId: string,
+  filter: { status?: AttemptStatus; mine?: boolean },
+) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "attempts", filter],
+    queryFn: () =>
+      request(
+        parseResponse(
+          api.attempts.$get({
+            query: {
+              status: filter.status,
+              mine: filter.mine ? "true" : undefined,
+            },
+          }),
+        ),
+      ),
+  });
+
+export const attemptKey = (organizationId: string, id: string) =>
+  [...orgKey(organizationId), "attempts", id] as const;
+
+const getAttempt = (id: string) =>
+  request(parseResponse(api.attempts[":id"].$get({ param: { id } })));
+export type AttemptDetail = Awaited<ReturnType<typeof getAttempt>>;
+export type AttemptDraw = NonNullable<
+  AttemptDetail["sections"][number]["slots"][number]["draw"]
+>;
+
+export const attemptQuery = (organizationId: string, id: string) =>
+  queryOptions({
+    queryKey: attemptKey(organizationId, id),
+    queryFn: () => getAttempt(id),
   });
 
 export const membersQuery = (organizationId: string) =>

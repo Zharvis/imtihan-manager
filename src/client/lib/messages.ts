@@ -1,0 +1,52 @@
+import type { ErrorCode } from "../../shared/errors.ts";
+
+const API_ERRORS: Record<ErrorCode, string> = {
+  not_found: "Kayıt bulunamadı.",
+  admin_only: "Bu işlem yalnızca yöneticilere açık.",
+  in_use: "Bu kayıt kullanıldığı için silinemez.",
+  invalid_reference: "Seçilen kayıtlardan biri artık yok. Sayfayı yenileyin.",
+  exam_locked: "Sınav oluşturulduğu için artık düzenlenemez.",
+  exam_not_ready: "Sınavda giderilmesi gereken eksikler var.",
+  exam_not_available: "Bu sınav henüz kullanıma açılmadı.",
+  student_not_in_exam: "Öğrencinin sınıfı bu sınava atanmamış.",
+  not_your_attempt: "Bu sınavı yalnızca başlatan görevli sürdürebilir.",
+  attempt_closed: "Bu sınav bitirilmiş ya da iptal edilmiş.",
+  attempt_not_finished: "Yalnızca bitirilmiş bir sınav yeniden açılabilir.",
+  attempt_incomplete: "Bitirmek için her soruya puan verin.",
+  already_drawn: "Bu sıra için zaten bir soru çekildi.",
+  draw_closed: "Bu soru değiştirilmiş. Sayfayı yenileyin.",
+  no_questions_left: "Bu kategoride çekilecek başka soru kalmadı.",
+  invalid_score: "Puan geçersiz.",
+  internal: "Bir şeyler ters gitti. Tekrar deneyin.",
+};
+
+const AUTH_ERRORS: Record<string, string> = {
+  INVALID_EMAIL_OR_PASSWORD: "E-posta ya da parola hatalı.",
+  INVITATION_REQUIRED: "Bu e-posta adresi için geçerli bir davet gerekiyor.",
+  INVITATION_NOT_FOUND: "Davet bulunamadı ya da süresi doldu.",
+  INVITATION_LIMIT_REACHED: "Bekleyen davet sayısı sınıra ulaştı.",
+  YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+    "Bu davet başka bir e-posta adresi için.",
+  USER_ALREADY_EXISTS: "Bu e-posta adresiyle bir hesap zaten var.",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
+    "Bu e-posta adresiyle bir hesap zaten var.",
+  USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: "Bu kişi zaten üye.",
+  USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: "Bu kişi zaten davet edildi.",
+  PASSWORD_TOO_SHORT: "Parola çok kısa.",
+  PASSWORD_TOO_LONG: "Parola çok uzun.",
+};
+
+export function apiErrorMessage(status: number, code: unknown) {
+  if (typeof code === "string" && code in API_ERRORS) {
+    return API_ERRORS[code as ErrorCode];
+  }
+  if (status === 400) return "Girilen bilgiler geçersiz.";
+  if (status === 401) return "Oturumunuz sona erdi. Yeniden giriş yapın.";
+  if (status === 403) return "Bu kuruma erişiminiz yok.";
+  return API_ERRORS.internal;
+}
+
+export function authErrorMessage(code?: string, status?: number) {
+  if (status === 429) return "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.";
+  return (code && AUTH_ERRORS[code]) || API_ERRORS.internal;
+}

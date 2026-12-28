@@ -1,0 +1,249 @@
+import { expect, test, type Page } from "@playwright/test";
+import { agentOwner, password } from "./config.js";
+import { guestPage } from "./helpers.js";
+
+interface Entry {
+  ref: string;
+  component: string;
+  label?: string;
+  value?: unknown;
+  confirm?: string;
+  offPage?: boolean;
+}
+
+interface Tool {
+  name: string;
+  execute: (input: object) => unknown;
+}
+
+/** Stands in for the API that a browser with a built-in agent provides. */
+async function provideModelContext(page: Page) {
+  await page.addInitScript(() => {
+    const tools = new Map<string, Tool>();
+    Object.assign(window, { agentTools: tools });
+    Object.defineProperty(document, "modelContext", {
+      value: {
+        registerTool: async (tool: Tool) => {
+          tools.set(tool.name, tool);
+        },
+      },
+    });
+  });
+}
+
+const call = <T>(page: Page, name: string, input: object = {}) =>
+  page.evaluate(
+    ([tool, args]) => {
+      const { agentTools } = window as unknown as {
+        agentTools: Map<string, Tool>;
+      };
+      return agentTools.get(tool)!.execute(args);
+    },
+    [name, input] as const,
+  ) as Promise<T>;
+
+const act = (page: Page, steps: [string, string, ...unknown[]][]) =>
+  call<{ ok: boolean; error?: { message: string } }>(page, "act", {
+    steps: steps.map(([ref, action, ...args]) => ({ ref, action, args })),
+  });
+
+async function run(page: Page, steps: [string, string, ...unknown[]][]) {
+  const result = await act(page, steps);
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+}
+
+/** The labels on the page, after checking that nothing lacks one. */
+async function readLabels(page: Page) {
+  const entries = (await call<Entry[]>(page, "snapshot")).filter(
+    ({ offPage, component }) =>
+      !offPage && component !== "more" && component !== "closed",
+  );
+  expect(entries.length).toBeGreaterThan(0);
+  const unnamed = entries.filter(({ label }) => !label);
+  expect(unnamed, page.url()).toEqual([]);
+  return entries.map(({ label }) => label);
+}
+
+test("an agent can use every page, and asks before it matters", async ({
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const page = await guestPage(browser);
+  await provideModelContext(page);
+  const heading = (name: string) =>
+    expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  const prompts: string[] = [];
+  let answer = false;
+  page.on("dialog", async (dialog) => {
+    prompts.push(dialog.message());
+    await (answer ? dialog.accept() : dialog.dismiss());
+  });
+
+  await page.goto("/login");
+  await heading("Giriş yap");
+  await readLabels(page);
+  await run(page, [
+    ["E-posta", "setValue", agentOwner.email],
+    ["Parola", "setValue", password],
+  ]);
+  expect(JSON.stringify(await call(page, "snapshot"))).not.toContain(password);
+  await run(page, [["Giriş yap", "press"]]);
+  await heading("Sınav yap");
+
+  expect(await readLabels(page)).toEqual(
+    expect.arrayContaining(["Kurum", "Sınıflar", "Sınav", "Öğrenci"]),
+  );
+  await run(page, [["Sınıflar", "press"]]);
+  await heading("Sınıflar");
+  await run(page, [["Sınıf ekle", "press"]]);
+  await readLabels(page);
+  await run(page, [
+    ["Sınıf adı", "setValue", "7-C"],
+    ["Kaydet", "press"],
+  ]);
+  await expect(page.getByRole("link", { name: "7-C" })).toBeVisible();
+  await readLabels(page);
+  await run(page, [["7-C (aç)", "press"]]);
+  await heading("7-C");
+  await run(page, [["Öğrenci ekle", "press"]]);
+  await run(page, [
+    ["Ad", "setValue", "Deniz"],
+    ["Soyad", "setValue", "Arslan"],
+    ["Kaydet", "press"],
+  ]);
+  await expect(page.getByRole("link", { name: "Deniz Arslan" })).toBeVisible();
+  await readLabels(page);
+
+  await run(page, [["Kategoriler", "press"]]);
+  await heading("Kategoriler");
+  await run(page, [["Kategori ekle", "press"]]);
+  await run(page, [
+    ["Kategori adı", "setValue", "Tarih"],
+    ["Soru başına en yüksek puan", "setValue", 2],
+    ["Kaydet", "press"],
+  ]);
+  await expect(page.getByText("soru başına 2 puan")).toBeVisible();
+  await readLabels(page);
+
+  for (const text of ["Cumhuriyet ne zaman ilan edildi?", "TBMM ne zaman açıldı?"]) {
+    await run(page, [["Sorular", "press"]]);
+    await heading("Sorular");
+    await run(page, [["Soru ekle", "press"]]);
+    await heading("Yeni soru");
+    await run(page, [["Ölçüt ekle", "press"]]);
+    await run(page, [
+      ["Kategori", "setValue", "Tarih (2 puan)"],
+      ["Soru metni", "setValue", text],
+      ["1. ölçütün adı", "setValue", "Doğru yıl"],
+    ]);
+    await readLabels(page);
+    await run(page, [["Soruyu kaydet", "press"]]);
+    await expect(page.getByRole("link", { name: text })).toBeVisible();
+  }
+  await readLabels(page);
+
+  await run(page, [["Sınavlar", "press"]]);
+  await heading("Sınavlar");
+  await run(page, [["Sınav hazırla", "press"]]);
+  await run(page, [
+    ["Sınav adı", "setValue", "Tarih sözlüsü"],
+    ["Kaydet", "press"],
+  ]);
+  await heading("Sınav taslağı");
+  await run(page, [["Bölüm ekle", "press"]]);
+  await run(page, [["Soru sırası ekle", "press"]]);
+  await run(page, [
+    ["7-C", "setChecked", true],
+    ["1. bölüm, 1. soru kategorisi", "setValue", "Tarih (2 puan, 2 soru)"],
+  ]);
+  await expect(page.getByRole("checkbox", { name: "7-C" })).toBeChecked();
+  await readLabels(page);
+
+  // Creating the exam can't be undone, so the person decides.
+  await run(page, [["Sınavı oluştur", "press"]]);
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  const confirmCreate = "Evet, oluştur";
+  const refused = await act(page, [[confirmCreate, "press"]]);
+  expect(refused.ok).toBe(false);
+  expect(prompts.at(-1)).toContain("“Tarih sözlüsü” sınavını oluşturur");
+  await expect(page.getByText("artık düzenlenemez")).toHaveCount(0);
+  if (!(await page.getByRole("alertdialog").isVisible())) {
+    await run(page, [["Sınavı oluştur", "press"]]);
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+  }
+  answer = true;
+  await run(page, [[confirmCreate, "press"]]);
+  await expect(page.getByText("artık düzenlenemez")).toBeVisible();
+
+  await run(page, [["Sınav yap", "press"]]);
+  await heading("Sınav yap");
+  await run(page, [["Sınav", "setValue", "Tarih sözlüsü"]]);
+  await expect(page.getByRole("combobox", { name: "Öğrenci" })).toBeEnabled();
+  await run(page, [["Öğrenci", "setValue", "Deniz Arslan · 7-C"]]);
+  await run(page, [["Sınavı başlat", "press"]]);
+  await heading("Deniz Arslan");
+  await run(page, [["Soru çek", "press"]]);
+  await expect(page.getByLabel("Not")).toBeVisible();
+  const asked = prompts.length;
+  // The old question takes no score while it's being replaced, and a note still
+  // waiting to be saved goes with it.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/reroll", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByLabel("Not").fill("Eski soru");
+  await run(page, [["Başka soru çek", "press"]]);
+  expect(prompts).toHaveLength(asked + 1);
+  const late = await act(page, [["Doğru yıl", "setValue", "Evet"]]);
+  await page.waitForTimeout(600);
+  release();
+  await expect(page.getByLabel("Not")).toHaveValue("");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(late.ok).toBe(false);
+  await run(page, [
+    ["Doğru yıl", "setValue", "Evet"],
+    ["Not", "setValue", "Güzel"],
+  ]);
+  await expect(page.getByText("Toplam: 2 / 2")).toBeVisible();
+  await readLabels(page);
+  await run(page, [["Sınavı bitir", "press"]]);
+  await run(page, [["Evet, bitir", "press"]]);
+  expect(prompts).toHaveLength(asked + 2);
+  await expect(page.getByText("Bitti")).toBeVisible();
+  await readLabels(page);
+
+  await run(page, [["Sonuçlar", "press"]]);
+  await heading("Sonuçlar");
+  await expect(page.getByRole("table")).toBeVisible();
+  await readLabels(page);
+
+  await run(page, [["Deniz Arslan", "press"]]);
+  await heading("Deniz Arslan");
+  await expect(
+    page.getByRole("table", { name: "Gördüğü sorular" }),
+  ).toBeVisible();
+  await readLabels(page);
+  await run(page, [["Sorular", "press"]]);
+  await heading("Sorular");
+  await run(page, [["TBMM ne zaman açıldı? (aç)", "press"]]);
+  await heading("Soruyu düzenle");
+  await expect(page.getByLabel("Soru metni")).toBeVisible();
+  await readLabels(page);
+
+  // Inviting needs a person too, and the link lets anyone in, so it's redacted.
+  await run(page, [["Üyeler", "press"]]);
+  await heading("Umbrella üyeleri");
+  await run(page, [
+    ["Davet edilecek e-posta", "setValue", "someone@example.com"],
+    ["Davet oluştur", "press"],
+  ]);
+  expect(prompts.at(-1)).toContain("kuruma davet eder");
+  await expect(
+    page.getByLabel("Davet bağlantısı: someone@example.com"),
+  ).toBeVisible();
+  await readLabels(page);
+  expect(JSON.stringify(await call(page, "snapshot"))).not.toContain("/invite/");
+  await page.context().close();
+});

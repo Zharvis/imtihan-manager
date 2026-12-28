@@ -1,0 +1,177 @@
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { parseResponse } from "hono/client";
+import { ConfirmButton } from "../../../components/confirm-button.tsx";
+import { ErrorMessage } from "../../../components/error-message.tsx";
+import {
+  SelectField,
+  TextField,
+} from "../../../components/fields.tsx";
+import { FormDialog } from "../../../components/form-dialog.tsx";
+import {
+  List,
+  ListRow,
+  ListStatus,
+  Muted,
+  PageHeader,
+} from "../../../components/page.tsx";
+import { api, request } from "../../../lib/api.ts";
+import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
+import {
+  classesQuery,
+  classQuery,
+  studentsQuery,
+} from "../../../lib/queries.ts";
+import { notBlank } from "../../../lib/validation.ts";
+import { AppLink } from "../../../components/app-link.tsx";
+
+export const Route = createFileRoute("/_authed/_admin/classes/$classId")({
+  component: ClassPage,
+});
+
+const readStudent = (data: FormData) => ({
+  firstName: String(data.get("firstName")),
+  lastName: String(data.get("lastName")),
+  studentNumber: String(data.get("studentNumber")),
+  classId: String(data.get("classId")),
+});
+
+function ClassPage() {
+  const { classId } = Route.useParams();
+  const organization = useOrganization();
+  const current = useQuery(classQuery(organization.id, classId));
+  const students = useQuery(studentsQuery(organization.id, classId));
+  const remove = useOrgMutation((id: string) =>
+    request(parseResponse(api.students[":id"].$delete({ param: { id } }))),
+  );
+
+  if (!current.data) {
+    return current.error ? (
+      <ErrorMessage error={current.error} />
+    ) : (
+      <p>Yükleniyor…</p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <AppLink to="/classes">Tüm sınıflar</AppLink>
+      <PageHeader title={current.data.name}>
+        <FormDialog
+          solid
+          trigger="Öğrenci ekle"
+          title="Yeni öğrenci"
+          onSubmit={(data) =>
+            request(
+              parseResponse(api.students.$post({ json: readStudent(data) })),
+            )
+          }
+        >
+          <StudentFields classId={classId} />
+        </FormDialog>
+      </PageHeader>
+      <ErrorMessage error={remove.error} />
+      <ListStatus query={students} empty="Bu sınıfta öğrenci yok." />
+      {students.data && students.data.length > 0 && (
+        <List label="Öğrenciler">
+          {students.data.map((student) => {
+            const name = `${student.firstName} ${student.lastName}`;
+            return (
+              <ListRow key={student.id}>
+                <span className="grow wrap-anywhere">
+                  <AppLink
+                    to="/students/$studentId"
+                    params={{ studentId: student.id }}
+                  >
+                    {name}
+                    <span className="sr-only"> (aç)</span>
+                  </AppLink>{" "}
+                  <Muted>{student.studentNumber}</Muted>
+                </span>
+                <FormDialog
+                  trigger={
+                    <>
+                      Düzenle<span className="sr-only"> {name}</span>
+                    </>
+                  }
+                  title="Öğrenciyi düzenle"
+                  onSubmit={(data) =>
+                    request(
+                      parseResponse(
+                        api.students[":id"].$put({
+                          param: { id: student.id },
+                          json: readStudent(data),
+                        }),
+                      ),
+                    )
+                  }
+                >
+                  <StudentFields classId={classId} student={student} />
+                </FormDialog>
+                <ConfirmButton
+                  title="Öğrenci silinsin mi?"
+                  description={`${name} kalıcı olarak silinir.`}
+                  confirmLabel="Evet, sil"
+                  disabled={remove.isPending}
+                  onConfirm={() => remove.mutate(student.id)}
+                >
+                  Sil<span className="sr-only"> {name}</span>
+                </ConfirmButton>
+              </ListRow>
+            );
+          })}
+        </List>
+      )}
+    </div>
+  );
+}
+
+function StudentFields({
+  classId,
+  student,
+}: {
+  classId: string;
+  student?: {
+    firstName: string;
+    lastName: string;
+    studentNumber: string | null;
+  };
+}) {
+  const organization = useOrganization();
+  const classes = useQuery(classesQuery(organization.id));
+  return (
+    <>
+      <TextField
+        label="Ad"
+        name="firstName"
+        defaultValue={student?.firstName}
+        autoComplete="off"
+        {...notBlank}
+      />
+      <TextField
+        label="Soyad"
+        name="lastName"
+        defaultValue={student?.lastName}
+        autoComplete="off"
+        {...notBlank}
+      />
+      <TextField
+        label="Öğrenci numarası (isteğe bağlı)"
+        name="studentNumber"
+        defaultValue={student?.studentNumber ?? ""}
+        autoComplete="off"
+        maxLength={50}
+      />
+      <SelectField
+        label="Sınıf"
+        name="classId"
+        items={(classes.data ?? []).map(({ id, name }) => ({
+          value: id,
+          label: name,
+        }))}
+        defaultValue={classId}
+        required
+      />
+    </>
+  );
+}

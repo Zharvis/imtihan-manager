@@ -1,0 +1,396 @@
+import { zValidator } from "@hono/zod-validator";
+import { and, eq, isNotNull } from "drizzle-orm";
+import { Hono, type Context } from "hono";
+import {
+  attemptFilterSchema,
+  drawParamSchema,
+  scoreSchema,
+  slotParamSchema,
+  startAttemptSchema,
+  type ScoreInput,
+} from "../../shared/schemas/attempt.js";
+import { idSchema } from "../../shared/schemas/common.js";
+import {
+  calculatePoints,
+  isValidManualPoints,
+  isValidMark,
+} from "../../shared/scoring.js";
+import type { Auth } from "../auth.js";
+import type { Database } from "../db/index.js";
+import {
+  attemptReopenings,
+  attempts,
+  draws,
+  examClasses,
+  examSections,
+  examSlots,
+  exams,
+  students,
+} from "../db/schema.js";
+import { ApiError, notFound } from "../errors.js";
+import {
+  requireAdmin,
+  requireTenant,
+  type TenantEnv,
+} from "../middleware/auth.js";
+import { loadCriteria, selectQuestion } from "../question-selection.js";
+import { listAttempts, loadAttempt } from "../results.js";
+
+type Attempt = typeof attempts.$inferSelect;
+type Draw = typeof draws.$inferSelect;
+
+export function createAttemptRoutes(auth: Auth, db: Database) {
+  /** Admins see every attempt in the organization, examiners the ones they ran. */
+  const visibleAttempts = (c: Context<TenantEnv>) =>
+    and(
+      eq(attempts.organizationId, c.get("organizationId")),
+      c.get("isAdmin") ? undefined : eq(attempts.examinerId, c.get("userId")),
+    );
+
+  /** Locks the attempt, so draws, scores and finishing happen one at a time. */
+  async function lockAttempt(tx: Database, c: Context<TenantEnv>, id: string) {
+    const [attempt] = await tx
+      .select()
+      .from(attempts)
+      .where(and(eq(attempts.id, id), visibleAttempts(c)))
+      .for("update");
+    if (!attempt) throw notFound();
+    return attempt;
+  }
+
+  async function lockOwnOpenAttempt(
+    tx: Database,
+    c: Context<TenantEnv>,
+    id: string,
+  ) {
+    const attempt = await lockAttempt(tx, c, id);
+    if (attempt.examinerId !== c.get("userId")) {
+      throw new ApiError(403, "not_your_attempt");
+    }
+    if (attempt.status !== "in_progress") {
+      throw new ApiError(409, "attempt_closed");
+    }
+    return attempt;
+  }
+
+  const ownedDraw = (id: string, attempt: Attempt) =>
+    and(
+      eq(draws.id, id),
+      eq(draws.attemptId, attempt.id),
+      eq(draws.organizationId, attempt.organizationId),
+    );
+
+  async function getOpenDraw(tx: Database, id: string, attempt: Attempt) {
+    const [draw] = await tx.select().from(draws).where(ownedDraw(id, attempt));
+    if (!draw) throw notFound();
+    if (draw.status !== "open") throw new ApiError(409, "draw_closed");
+    return draw;
+  }
+
+  /** Pass the draw being replaced on a reroll. */
+  async function drawQuestion(
+    tx: Database,
+    attempt: Attempt,
+    slotId: string,
+    replaced?: Draw,
+  ) {
+    const { organizationId } = attempt;
+    const [slot] = await tx
+      .select({
+        categoryId: examSlots.categoryId,
+        maxPoints: examSlots.maxPoints,
+      })
+      .from(examSlots)
+      .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
+      .where(
+        and(
+          eq(examSlots.id, slotId),
+          eq(examSlots.organizationId, organizationId),
+          eq(examSections.examId, attempt.examId),
+        ),
+      );
+    if (!slot || slot.categoryId === null || slot.maxPoints === null) {
+      throw notFound();
+    }
+
+    const question = await selectQuestion(tx, {
+      organizationId,
+      attemptId: attempt.id,
+      studentId: attempt.studentId,
+      categoryId: slot.categoryId,
+    });
+    if (!question) throw new ApiError(409, "no_questions_left");
+
+    if (replaced) {
+      await tx
+        .update(draws)
+        .set({ status: "rerolled", points: null })
+        .where(ownedDraw(replaced.id, attempt));
+    }
+    const [draw] = await tx
+      .insert(draws)
+      .values({
+        organizationId,
+        attemptId: attempt.id,
+        examId: attempt.examId,
+        slotId,
+        studentId: attempt.studentId,
+        questionId: question.id,
+        questionText: question.text,
+        modelAnswer: question.modelAnswer,
+        criteria: await loadCriteria(tx, organizationId, question.id),
+        maxPoints: slot.maxPoints,
+      })
+      .returning({ id: draws.id });
+    return draw!;
+  }
+
+  return new Hono<TenantEnv>()
+    .use(requireTenant(auth, db))
+    .get("/", zValidator("query", attemptFilterSchema), async (c) => {
+      const { status, mine } = c.req.valid("query");
+      const rows = await listAttempts(
+        db,
+        and(
+          visibleAttempts(c),
+          status ? eq(attempts.status, status) : undefined,
+          mine ? eq(attempts.examinerId, c.get("userId")) : undefined,
+        ),
+      );
+      return c.json(rows);
+    })
+    .get("/:id", zValidator("param", idSchema), async (c) => {
+      const attempt = await loadAttempt(
+        db,
+        c.get("organizationId"),
+        and(eq(attempts.id, c.req.valid("param").id), visibleAttempts(c)),
+      );
+      if (!attempt) throw notFound();
+      return c.json(attempt);
+    })
+    .post("/", zValidator("json", startAttemptSchema), async (c) => {
+      const { examId, studentId } = c.req.valid("json");
+      const organizationId = c.get("organizationId");
+      const [[exam], [student]] = await Promise.all([
+        db
+          .select({ status: exams.status })
+          .from(exams)
+          .where(
+            and(eq(exams.id, examId), eq(exams.organizationId, organizationId)),
+          ),
+        db
+          .select({ examId: examClasses.examId })
+          .from(students)
+          .leftJoin(
+            examClasses,
+            and(
+              eq(examClasses.classId, students.classId),
+              eq(examClasses.examId, examId),
+            ),
+          )
+          .where(
+            and(
+              eq(students.id, studentId),
+              eq(students.organizationId, organizationId),
+            ),
+          ),
+      ]);
+      if (!exam || !student) throw notFound();
+      if (exam.status !== "created") {
+        throw new ApiError(409, "exam_not_available");
+      }
+      if (!student.examId) throw new ApiError(409, "student_not_in_exam");
+      const [attempt] = await db
+        .insert(attempts)
+        .values({ organizationId, examId, studentId, examinerId: c.get("userId") })
+        .returning({ id: attempts.id });
+      return c.json(attempt!, 201);
+    })
+    .post(
+      "/:id/slots/:slotId/draw",
+      zValidator("param", slotParamSchema),
+      async (c) => {
+        const { id, slotId } = c.req.valid("param");
+        const draw = await db.transaction(async (tx) => {
+          const attempt = await lockOwnOpenAttempt(tx, c, id);
+          const [current] = await tx
+            .select({ id: draws.id })
+            .from(draws)
+            .where(
+              and(
+                eq(draws.attemptId, id),
+                eq(draws.organizationId, attempt.organizationId),
+                eq(draws.slotId, slotId),
+                eq(draws.status, "open"),
+              ),
+            );
+          if (current) throw new ApiError(409, "already_drawn");
+          return drawQuestion(tx, attempt, slotId);
+        });
+        return c.json(draw, 201);
+      },
+    )
+    .post(
+      "/:id/draws/:drawId/reroll",
+      zValidator("param", drawParamSchema),
+      async (c) => {
+        const { id, drawId } = c.req.valid("param");
+        const draw = await db.transaction(async (tx) => {
+          const attempt = await lockOwnOpenAttempt(tx, c, id);
+          const replaced = await getOpenDraw(tx, drawId, attempt);
+          return drawQuestion(tx, attempt, replaced.slotId, replaced);
+        });
+        return c.json(draw, 201);
+      },
+    )
+    .patch(
+      "/:id/draws/:drawId",
+      zValidator("param", drawParamSchema),
+      zValidator("json", scoreSchema),
+      async (c) => {
+        const { id, drawId } = c.req.valid("param");
+        const saved = await db.transaction(async (tx) => {
+          const attempt = await lockOwnOpenAttempt(tx, c, id);
+          const draw = await getOpenDraw(tx, drawId, attempt);
+          const [row] = await tx
+            .update(draws)
+            .set(applyScore(draw, c.req.valid("json")))
+            .where(ownedDraw(drawId, attempt))
+            .returning({
+              id: draws.id,
+              marks: draws.marks,
+              points: draws.points,
+              note: draws.note,
+            });
+          return row!;
+        });
+        return c.json(saved);
+      },
+    )
+    .post("/:id/finish", zValidator("param", idSchema), async (c) => {
+      const { id } = c.req.valid("param");
+      await db.transaction(async (tx) => {
+        const attempt = await lockOwnOpenAttempt(tx, c, id);
+        const { organizationId } = attempt;
+        const slots = await tx
+          .select({ id: examSlots.id })
+          .from(examSlots)
+          .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
+          .where(
+            and(
+              eq(examSections.examId, attempt.examId),
+              eq(examSlots.organizationId, organizationId),
+            ),
+          );
+        const scored = await tx
+          .update(draws)
+          .set({ status: "scored" })
+          .where(
+            and(
+              eq(draws.attemptId, id),
+              eq(draws.organizationId, organizationId),
+              eq(draws.status, "open"),
+              isNotNull(draws.points),
+            ),
+          )
+          .returning({ id: draws.id });
+        // Each slot has at most one open draw, so equal counts mean all are scored.
+        if (scored.length !== slots.length) {
+          throw new ApiError(409, "attempt_incomplete");
+        }
+        await tx
+          .update(attempts)
+          .set({ status: "finished", finishedAt: new Date() })
+          .where(eq(attempts.id, id));
+      });
+      return c.json({ id });
+    })
+    .post("/:id/cancel", zValidator("param", idSchema), async (c) => {
+      const { id } = c.req.valid("param");
+      await db.transaction(async (tx) => {
+        const attempt = await lockOwnOpenAttempt(tx, c, id);
+        await tx
+          .update(draws)
+          .set({ status: "cancelled", points: null })
+          .where(
+            and(
+              eq(draws.attemptId, id),
+              eq(draws.organizationId, attempt.organizationId),
+              eq(draws.status, "open"),
+            ),
+          );
+        await tx
+          .update(attempts)
+          .set({ status: "cancelled", cancelledAt: new Date() })
+          .where(eq(attempts.id, id));
+      });
+      return c.json({ id });
+    })
+    .post(
+      "/:id/reopen",
+      requireAdmin,
+      zValidator("param", idSchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        await db.transaction(async (tx) => {
+          const attempt = await lockAttempt(tx, c, id);
+          if (attempt.status !== "finished") {
+            throw new ApiError(409, "attempt_not_finished");
+          }
+          const { organizationId } = attempt;
+          await tx.insert(attemptReopenings).values({
+            organizationId,
+            attemptId: id,
+            userId: c.get("userId"),
+            finishedAt: attempt.finishedAt,
+          });
+          await tx
+            .update(draws)
+            .set({ status: "open" })
+            .where(
+              and(
+                eq(draws.attemptId, id),
+                eq(draws.organizationId, organizationId),
+                eq(draws.status, "scored"),
+              ),
+            );
+          await tx
+            .update(attempts)
+            .set({ status: "in_progress", finishedAt: null })
+            .where(eq(attempts.id, id));
+        });
+        return c.json({ id });
+      },
+    );
+}
+
+/** The draw's new marks, points and note. With criteria, points are always calculated. */
+function applyScore(draw: Draw, input: ScoreInput) {
+  const note = input.note ?? draw.note;
+  if (draw.criteria.length === 0) {
+    const points = input.points === undefined ? draw.points : input.points;
+    if (
+      input.marks !== undefined ||
+      (points !== null && !isValidManualPoints(points, draw.maxPoints))
+    ) {
+      throw new ApiError(400, "invalid_score");
+    }
+    return { points, note };
+  }
+
+  if (input.points !== undefined) throw new ApiError(400, "invalid_score");
+  const marks = { ...draw.marks };
+  for (const [criterionId, mark] of Object.entries(input.marks ?? {})) {
+    const criterion = draw.criteria.find(({ id }) => id === criterionId);
+    if (!criterion || (mark !== null && !isValidMark(criterion, mark))) {
+      throw new ApiError(400, "invalid_score");
+    }
+    if (mark === null) delete marks[criterionId];
+    else marks[criterionId] = mark;
+  }
+  return {
+    marks,
+    points: calculatePoints(draw.criteria, marks, draw.maxPoints),
+    note,
+  };
+}
