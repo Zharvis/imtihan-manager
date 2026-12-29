@@ -6,9 +6,10 @@ import { Muted, PageHeader, SectionTitle } from "../../../components/page.tsx";
 import { formatPoints } from "../../../lib/format.ts";
 import { useOrganization } from "../../../lib/organization.ts";
 import {
-  categoriesQuery,
   classesQuery,
   examQuery,
+  placesQuery,
+  questionsQuery,
 } from "../../../lib/queries.ts";
 
 export const Route = createFileRoute("/_authed/_admin/exams/$examId")({
@@ -20,19 +21,31 @@ function ExamPage() {
   const organization = useOrganization();
   const exam = useQuery(examQuery(organization.id, examId));
   const classes = useQuery(classesQuery(organization.id));
-  const categories = useQuery(categoriesQuery(organization.id));
+  const places = useQuery(placesQuery(organization.id));
+  const questions = useQuery(questionsQuery(organization.id));
 
-  if (!exam.data || !classes.data || !categories.data) {
-    const error = exam.error ?? classes.error ?? categories.error;
+  if (!exam.data || !classes.data || !places.data || !questions.data) {
+    const error = exam.error ?? classes.error ?? places.error ?? questions.error;
     return error ? <ErrorMessage error={error} /> : <p>Yükleniyor…</p>;
   }
   if (exam.data.status === "draft") {
     return (
       <ExamEditor
         key={examId}
-        exam={exam.data}
+        exam={{
+          ...exam.data,
+          sections: exam.data.sections.map((section) => ({
+            ...section,
+            slots: section.slots.map((slot) => ({
+              id: slot.id,
+              maxPoints: slot.maxPoints,
+              questionIds: slot.questions.map(({ id }) => id),
+            })),
+          })),
+        }}
         classes={classes.data}
-        categories={categories.data}
+        places={places.data}
+        questions={questions.data}
       />
     );
   }
@@ -61,11 +74,22 @@ function ExamPage() {
       {sections.map((section) => (
         <section key={section.id} className="flex flex-col gap-2">
           <SectionTitle>{section.title}</SectionTitle>
-          <ol className="list-inside list-decimal">
-            {section.slots.map((slot) => (
+          <ol className="flex flex-col gap-3">
+            {section.slots.map((slot, index) => (
               <li key={slot.id}>
-                {slot.categoryName}{" "}
-                <Muted>{formatPoints(slot.maxPoints ?? 0)} puan</Muted>
+                {index + 1}. soru{" "}
+                <Muted>
+                  {formatPoints(slot.maxPoints ?? 0)} puan ·{" "}
+                  {slot.questions.length} sorudan biri çekilir
+                </Muted>
+                <ul className="list-inside list-disc wrap-anywhere">
+                  {slot.questions.map(({ id, text, archived }) => (
+                    <li key={id}>
+                      {text}
+                      {archived && <Muted> · arşivde, çekilmez</Muted>}
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ol>

@@ -8,7 +8,7 @@ import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
 import { Table, TableCell } from "../../components/ui/table.tsx";
 import { Badge } from "../../components/ui/status.tsx";
 import { api, request } from "../../lib/api.ts";
-import { formatPoints } from "../../lib/format.ts";
+import { formatPercent, formatPoints } from "../../lib/format.ts";
 import { useOrganization, useOrgMutation } from "../../lib/organization.ts";
 import { studentQuery } from "../../lib/queries.ts";
 
@@ -77,7 +77,7 @@ function Student() {
             columns={[
               { label: "Soru" },
               { label: "Görülme", numeric: true },
-              { label: "Ortalama puan", numeric: true },
+              { label: "Ortalama", numeric: true },
               { label: "Son puan", numeric: true },
             ]}
           >
@@ -86,9 +86,9 @@ function Student() {
                 <TableCell className="min-w-48 wrap-anywhere">{question.text}</TableCell>
                 <TableCell numeric>{question.timesSeen}</TableCell>
                 <TableCell numeric>
-                  {question.averagePoints === null
+                  {question.averagePercent === null
                     ? "–"
-                    : formatPoints(question.averagePoints)}
+                    : formatPercent(question.averagePercent)}
                 </TableCell>
                 <TableCell numeric>
                   {question.lastPoints === null ||

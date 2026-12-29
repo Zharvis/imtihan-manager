@@ -152,12 +152,12 @@ test("draws at random", async () => {
   expect(first.size).toBeGreaterThan(1);
 });
 
-test("two slots of one category get different questions", async () => {
+test("two slots with the same questions get different questions", async () => {
   const exam = await createExam(admin, [
     { maxPoints: 1, questions: [{}, {}] },
   ]);
   const { id: examId } = await admin("POST", "/exams", { title: "Twice" });
-  const slot = { categoryId: exam.categoryIds[0] };
+  const slot = { maxPoints: 1, questionIds: exam.questionIds[0] };
   await admin("PUT", `/exams/${examId}`, {
     title: "Twice",
     classIds: [exam.classId],
@@ -277,7 +277,6 @@ test("later edits to a question don't change old results", async () => {
   await drawInto(examiner, id, slotIds[0]!);
   const before = await examiner("GET", `/attempts/${id}`);
   await admin("PUT", `/questions/${exam.questionIds[0]![0]}`, {
-    categoryId: exam.categoryIds[0],
     text: "Changed",
   });
   expect(await examiner("GET", `/attempts/${id}`)).toEqual(before);
@@ -304,7 +303,7 @@ test("the history counts every draw as seen, but only scored ones have points", 
     expect.objectContaining({
       timesSeen: 3,
       timesScored: 2,
-      averagePoints: 1.5,
+      averagePercent: 37.5,
       lastPoints: 2,
       lastMaxPoints: 4,
     }),
@@ -318,7 +317,7 @@ test("the history counts every draw as seen, but only scored ones have points", 
   expect(all.attempts).toHaveLength(4);
   expect(all.questions[0]).toMatchObject({
     timesSeen: 4,
-    averagePoints: 7 / 3,
+    averagePercent: expect.closeTo(175 / 3),
     lastPoints: 4,
   });
 
@@ -328,12 +327,10 @@ test("the history counts every draw as seen, but only scored ones have points", 
 });
 
 test("a rerolled question is seen without points", async () => {
-  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}, {}] }]);
   const { id, slotIds } = await startAttempt(examiner, exam);
   const first = await drawInto(examiner, id, slotIds[0]!);
   await examiner("PATCH", `/attempts/${id}/draws/${first}`, { points: 4 });
-  // Added after the exam was created, so it still joins the pool.
-  await addQuestions(admin, exam.categoryIds[0]!, [{ text: "New" }]);
   const { id: second } = await post(
     examiner,
     `/attempts/${id}/draws/${first}/reroll`,
@@ -343,12 +340,11 @@ test("a rerolled question is seen without points", async () => {
   await post(examiner, `/attempts/${id}/finish`);
   const { questions } = await examiner("GET", `/students/${exam.studentId}`);
   expect(questions).toEqual([
-    expect.objectContaining({ text: "New", timesSeen: 1, averagePoints: 3 }),
+    expect.objectContaining({ timesSeen: 1, averagePercent: 75 }),
     expect.objectContaining({
-      text: "Question 1",
       timesSeen: 1,
       timesScored: 0,
-      averagePoints: null,
+      averagePercent: null,
       lastPoints: null,
     }),
   ]);
@@ -377,4 +373,67 @@ test("an admin can take over an unfinished attempt, and it's recorded", async ()
   });
   expect(finished.takeovers).toHaveLength(1);
   expect(await post(admin, takeOver, 409)).toEqual({ error: "attempt_closed" });
+});
+
+async function createOverlap(slots: string[][]) {
+  const exam = await createExam(admin, [{ maxPoints: 1, questions: [{}] }]);
+  const names = [...new Set(slots.flat())];
+  const ids = await addQuestions(
+    admin,
+    null,
+    names.map((text) => ({ text })),
+  );
+  const { id: examId } = await admin("POST", "/exams", { title: "Overlap" });
+  await admin("PUT", `/exams/${examId}`, {
+    title: "Overlap",
+    classIds: [exam.classId],
+    sections: [
+      {
+        title: "Only",
+        slots: slots.map((picked) => ({
+          maxPoints: 1,
+          questionIds: picked.map((name) => ids[names.indexOf(name)]),
+        })),
+      },
+    ],
+  });
+  await post(admin, `/exams/${examId}/create`);
+  return { ...exam, examId, idOf: (name: string) => ids[names.indexOf(name)]! };
+}
+
+test("a draw or reroll never takes another slot's last question", async () => {
+  const exam = await createOverlap([["A", "B", "C"], ["A"], ["A", "B"]]);
+  for (let run = 0; run < 10; run++) {
+    const { id, slotIds } = await startAttempt(examiner, exam);
+    const drawId = await drawInto(examiner, id, slotIds[0]!);
+    // A and B are spare, but the other two slots need them.
+    expect(
+      await post(examiner, `/attempts/${id}/draws/${drawId}/reroll`, 409),
+    ).toEqual({ error: "no_questions_left" });
+    await drawInto(examiner, id, slotIds[2]!);
+    await drawInto(examiner, id, slotIds[1]!);
+    const { slots } = (await examiner("GET", `/attempts/${id}`)).sections[0];
+    expect(
+      slots.map((slot: any) => slot.draw.questionText),
+    ).toEqual(["C", "A", "B"]);
+  }
+});
+
+test("rerolls leave a question for a slot that is still empty", async () => {
+  const exam = await createOverlap([
+    ["A", "B"],
+    ["A", "B", "C", "D"],
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  let drawId = await drawInto(examiner, id, slotIds[1]!);
+  for (let reroll = 0; reroll < 2; reroll++) {
+    drawId = (
+      await post(examiner, `/attempts/${id}/draws/${drawId}/reroll`, 201)
+    ).id;
+  }
+  // Three of the four are drawn, and the last is for the first slot.
+  await post(examiner, `/attempts/${id}/draws/${drawId}/reroll`, 409);
+  const [first] = (await examiner("GET", `/attempts/${id}`)).sections[0].slots;
+  expect(first.draw).toBeNull();
+  await drawInto(examiner, id, slotIds[0]!);
 });

@@ -10,16 +10,23 @@ import {
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import {
-  categories,
   classes,
   examClasses,
   examSections,
   examSlots,
   exams,
+  questions,
+  slotQuestions,
   students,
 } from "../db/schema.js";
 import { ApiError, deleteUnused, notFound } from "../errors.js";
-import { checkExam, loadClassIds, loadSections } from "../exam-structure.js";
+import {
+  assertCanFill,
+  checkExam,
+  loadClassIds,
+  loadSections,
+  loadSlotQuestions,
+} from "../exam-structure.js";
 import {
   requireAdmin,
   requireTenant,
@@ -34,7 +41,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
   async function assertReferences(
     organizationId: string,
     classIds: string[],
-    categoryIds: string[],
+    questionIds: string[],
   ) {
     if (classIds.length > 0) {
       const [row] = await db
@@ -50,17 +57,17 @@ export function createExamRoutes(auth: Auth, db: Database) {
         throw new ApiError(400, "invalid_reference");
       }
     }
-    if (categoryIds.length > 0) {
+    if (questionIds.length > 0) {
       const [row] = await db
         .select({ found: count() })
-        .from(categories)
+        .from(questions)
         .where(
           and(
-            eq(categories.organizationId, organizationId),
-            inArray(categories.id, categoryIds),
+            eq(questions.organizationId, organizationId),
+            inArray(questions.id, questionIds),
           ),
         );
-      if (row!.found !== categoryIds.length) {
+      if (row!.found !== questionIds.length) {
         throw new ApiError(400, "invalid_reference");
       }
     }
@@ -148,11 +155,22 @@ export function createExamRoutes(auth: Auth, db: Database) {
         .from(exams)
         .where(ownedExam(id, organizationId));
       if (!exam) throw notFound();
-      const [classIds, sections] = await Promise.all([
+      const [classIds, sections, picked] = await Promise.all([
         loadClassIds(db, organizationId, id),
         loadSections(db, organizationId, id),
+        loadSlotQuestions(db, organizationId, id),
       ]);
-      return c.json({ ...exam, classIds, sections });
+      return c.json({
+        ...exam,
+        classIds,
+        sections: sections.map((section) => ({
+          ...section,
+          slots: section.slots.map((slot) => ({
+            ...slot,
+            questions: picked(slot.id),
+          })),
+        })),
+      });
     })
     .get(
       "/:id/check",
@@ -188,12 +206,12 @@ export function createExamRoutes(auth: Auth, db: Database) {
         const { title, classIds, sections } = c.req.valid("json");
         const { id } = c.req.valid("param");
         const organizationId = c.get("organizationId");
-        const categoryIds = new Set(
-          sections
-            .flatMap(({ slots }) => slots.map((slot) => slot.categoryId))
-            .filter((categoryId) => categoryId !== null),
+        const questionIds = new Set(
+          sections.flatMap(({ slots }) =>
+            slots.flatMap((slot) => slot.questionIds),
+          ),
         );
-        await assertReferences(organizationId, classIds, [...categoryIds]);
+        await assertReferences(organizationId, classIds, [...questionIds]);
 
         await db.transaction(async (tx) => {
           await lockDraft(tx, id, organizationId);
@@ -238,15 +256,25 @@ export function createExamRoutes(auth: Auth, db: Database) {
                 title: section.title,
               })
               .returning({ id: examSections.id });
-            if (section.slots.length > 0) {
-              await tx.insert(examSlots).values(
-                section.slots.map(({ categoryId }, slotPosition) => ({
+            for (const [slotPosition, slot] of section.slots.entries()) {
+              const [slotRow] = await tx
+                .insert(examSlots)
+                .values({
                   organizationId,
                   sectionId: row!.id,
                   position: slotPosition,
-                  categoryId,
-                })),
-              );
+                  maxPoints: slot.maxPoints,
+                })
+                .returning({ id: examSlots.id });
+              if (slot.questionIds.length > 0) {
+                await tx.insert(slotQuestions).values(
+                  slot.questionIds.map((questionId) => ({
+                    organizationId,
+                    slotId: slotRow!.id,
+                    questionId,
+                  })),
+                );
+              }
             }
           }
         });
@@ -265,21 +293,6 @@ export function createExamRoutes(auth: Auth, db: Database) {
           await lockDraft(tx, id, organizationId);
           const { problems } = await checkExam(tx, organizationId, id);
           if (problems.length > 0) throw new ApiError(409, "exam_not_ready");
-          const sectionIds = tx
-            .select({ id: examSections.id })
-            .from(examSections)
-            .where(eq(examSections.examId, id));
-          await tx
-            .update(examSlots)
-            .set({ maxPoints: categories.maxPoints })
-            .from(categories)
-            .where(
-              and(
-                eq(categories.id, examSlots.categoryId),
-                eq(examSlots.organizationId, organizationId),
-                inArray(examSlots.sectionId, sectionIds),
-              ),
-            );
           await tx
             .update(exams)
             .set({ status: "created" })
@@ -294,12 +307,27 @@ export function createExamRoutes(auth: Auth, db: Database) {
       zValidator("param", idSchema),
       zValidator("json", archiveSchema),
       async (c) => {
-        const [row] = await db
-          .update(exams)
-          .set({ archivedAt: c.req.valid("json").archived ? new Date() : null })
-          .where(ownedExam(c.req.valid("param").id, c.get("organizationId")))
-          .returning({ id: exams.id, archivedAt: exams.archivedAt });
-        if (!row) throw notFound();
+        const { id } = c.req.valid("param");
+        const { archived } = c.req.valid("json");
+        const organizationId = c.get("organizationId");
+        const row = await db.transaction(async (tx) => {
+          const [updated] = await tx
+            .update(exams)
+            .set({ archivedAt: archived ? new Date() : null })
+            .where(ownedExam(id, organizationId))
+            .returning({
+              id: exams.id,
+              archivedAt: exams.archivedAt,
+              status: exams.status,
+            });
+          if (!updated) throw notFound();
+          // Questions can be archived freely while the exam is.
+          if (!archived && updated.status === "created") {
+            const error = new ApiError(409, "exam_cannot_fill");
+            await assertCanFill(tx, organizationId, id, error);
+          }
+          return { id: updated.id, archivedAt: updated.archivedAt };
+        });
         return c.json(row);
       },
     )

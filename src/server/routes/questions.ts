@@ -1,16 +1,25 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import type { z } from "zod";
 import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
+  moveQuestionsSchema,
   questionFilterSchema,
   questionSchema,
 } from "../../shared/schemas/question.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
-import { categories, criteria, questions } from "../db/schema.js";
+import {
+  criteria,
+  examSections,
+  examSlots,
+  places,
+  questions,
+  slotQuestions,
+} from "../db/schema.js";
 import { ApiError, isForeignKeyViolation, notFound } from "../errors.js";
+import { assertCanFill, lockExamsWithQuestion } from "../exam-structure.js";
 import {
   requireAdmin,
   requireTenant,
@@ -24,17 +33,68 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
   const ownedQuestion = (id: string, organizationId: string) =>
     and(eq(questions.id, id), eq(questions.organizationId, organizationId));
 
-  async function assertCategory(id: string, organizationId: string) {
+  async function assertPlace(id: string | null, organizationId: string) {
+    if (id === null) return;
     const [row] = await db
-      .select({ id: categories.id })
-      .from(categories)
-      .where(
-        and(
-          eq(categories.id, id),
-          eq(categories.organizationId, organizationId),
-        ),
-      );
+      .select({ id: places.id })
+      .from(places)
+      .where(and(eq(places.id, id), eq(places.organizationId, organizationId)));
     if (!row) throw new ApiError(400, "invalid_reference");
+  }
+
+  /** Refuses when a created exam that is still in use couldn't do without it. */
+  async function archiveQuestion(
+    tx: Database,
+    id: string,
+    organizationId: string,
+  ) {
+    const usedBy = await lockExamsWithQuestion(tx, organizationId, id);
+    const [row] = await tx
+      .update(questions)
+      .set({ archivedAt: new Date() })
+      .where(ownedQuestion(id, organizationId))
+      .returning({ id: questions.id, archivedAt: questions.archivedAt });
+    if (!row) throw notFound();
+    for (const exam of usedBy) {
+      if (exam.status !== "created" || exam.archivedAt) continue;
+      const error = new ApiError(409, "question_needed", exam.title);
+      await assertCanFill(tx, organizationId, exam.id, error);
+    }
+    return row;
+  }
+
+  /** Also takes it out of drafts. Fails if a created exam uses it. */
+  async function deleteQuestion(
+    tx: Database,
+    id: string,
+    organizationId: string,
+  ) {
+    const usedBy = await lockExamsWithQuestion(tx, organizationId, id);
+    const draftIds = usedBy
+      .filter(({ status }) => status === "draft")
+      .map((exam) => exam.id);
+    if (draftIds.length > 0) {
+      const draftSlots = tx
+        .select({ id: examSlots.id })
+        .from(examSlots)
+        .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
+        .where(inArray(examSections.examId, draftIds));
+      await tx
+        .delete(slotQuestions)
+        .where(
+          and(
+            eq(slotQuestions.questionId, id),
+            eq(slotQuestions.organizationId, organizationId),
+            inArray(slotQuestions.slotId, draftSlots),
+          ),
+        );
+    }
+    const [row] = await tx
+      .delete(questions)
+      .where(ownedQuestion(id, organizationId))
+      .returning({ id: questions.id });
+    if (!row) throw notFound();
+    return row;
   }
 
   async function insertCriteria(
@@ -60,27 +120,25 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
   return new Hono<TenantEnv>()
     .use(requireTenant(auth, db), requireAdmin)
     .get("/", zValidator("query", questionFilterSchema), async (c) => {
-      const { categoryId, archived } = c.req.valid("query");
+      const { archived } = c.req.valid("query");
       const rows = await db
         .select({
           id: questions.id,
           text: questions.text,
-          categoryId: questions.categoryId,
-          categoryName: categories.name,
+          placeId: questions.placeId,
+          type: questions.type,
           archivedAt: questions.archivedAt,
         })
         .from(questions)
-        .innerJoin(categories, eq(categories.id, questions.categoryId))
         .where(
           and(
             eq(questions.organizationId, c.get("organizationId")),
-            categoryId ? eq(questions.categoryId, categoryId) : undefined,
             archived === "true"
               ? isNotNull(questions.archivedAt)
               : isNull(questions.archivedAt),
           ),
         )
-        .orderBy(asc(categories.name), desc(questions.createdAt), questions.id);
+        .orderBy(desc(questions.createdAt), questions.id);
       return c.json(rows);
     })
     .get("/:id", zValidator("param", idSchema), async (c) => {
@@ -96,10 +154,31 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
         criteria: await loadCriteria(db, organizationId, id),
       });
     })
+    .post("/move", zValidator("json", moveQuestionsSchema), async (c) => {
+      const { ids, placeId } = c.req.valid("json");
+      const organizationId = c.get("organizationId");
+      await assertPlace(placeId, organizationId);
+      await db.transaction(async (tx) => {
+        const moved = await tx
+          .update(questions)
+          .set({ placeId })
+          .where(
+            and(
+              inArray(questions.id, ids),
+              eq(questions.organizationId, organizationId),
+            ),
+          )
+          .returning({ id: questions.id });
+        if (moved.length !== ids.length) {
+          throw new ApiError(400, "invalid_reference");
+        }
+      });
+      return c.json({ moved: ids.length });
+    })
     .post("/", zValidator("json", questionSchema), async (c) => {
       const { criteria: input, ...values } = c.req.valid("json");
       const organizationId = c.get("organizationId");
-      await assertCategory(values.categoryId, organizationId);
+      await assertPlace(values.placeId, organizationId);
       const id = await db.transaction(async (tx) => {
         const [row] = await tx
           .insert(questions)
@@ -118,7 +197,7 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
         const { criteria: input, ...values } = c.req.valid("json");
         const { id } = c.req.valid("param");
         const organizationId = c.get("organizationId");
-        await assertCategory(values.categoryId, organizationId);
+        await assertPlace(values.placeId, organizationId);
         await db.transaction(async (tx) => {
           const [row] = await tx
             .update(questions)
@@ -144,39 +223,35 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
       zValidator("param", idSchema),
       zValidator("json", archiveSchema),
       async (c) => {
+        const { id } = c.req.valid("param");
+        const organizationId = c.get("organizationId");
+        if (c.req.valid("json").archived) {
+          return c.json(
+            await db.transaction((tx) =>
+              archiveQuestion(tx, id, organizationId),
+            ),
+          );
+        }
         const [row] = await db
           .update(questions)
-          .set({ archivedAt: c.req.valid("json").archived ? new Date() : null })
-          .where(
-            ownedQuestion(c.req.valid("param").id, c.get("organizationId")),
-          )
+          .set({ archivedAt: null })
+          .where(ownedQuestion(id, organizationId))
           .returning({ id: questions.id, archivedAt: questions.archivedAt });
         if (!row) throw notFound();
         return c.json(row);
       },
     )
-    // A question that was ever drawn is archived instead, so history stays complete.
+    // A question in a created exam is archived instead, so history stays complete.
     .delete("/:id", zValidator("param", idSchema), async (c) => {
-      const owned = ownedQuestion(
-        c.req.valid("param").id,
-        c.get("organizationId"),
-      );
+      const { id } = c.req.valid("param");
+      const organizationId = c.get("organizationId");
       try {
-        const [row] = await db
-          .delete(questions)
-          .where(owned)
-          .returning({ id: questions.id });
-        if (!row) throw notFound();
-        return c.json({ id: row.id, archived: false });
+        await db.transaction((tx) => deleteQuestion(tx, id, organizationId));
+        return c.json({ id, archived: false });
       } catch (error) {
         if (!isForeignKeyViolation(error)) throw error;
       }
-      const [row] = await db
-        .update(questions)
-        .set({ archivedAt: new Date() })
-        .where(owned)
-        .returning({ id: questions.id });
-      if (!row) throw notFound();
-      return c.json({ id: row.id, archived: true });
+      await db.transaction((tx) => archiveQuestion(tx, id, organizationId));
+      return c.json({ id, archived: true });
     });
 }

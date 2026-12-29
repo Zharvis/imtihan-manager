@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
+  check,
   doublePrecision,
   index,
   integer,
@@ -13,6 +15,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { ATTEMPT_STATUSES, DRAW_STATUSES } from "../../shared/schemas/attempt.js";
 import { EXAM_STATUSES } from "../../shared/schemas/exam.js";
+import { PLACE_LEVELS } from "../../shared/schemas/place.js";
+import { QUESTION_TYPES } from "../../shared/schemas/question.js";
 import {
   CRITERION_KINDS,
   type Criterion,
@@ -64,16 +68,28 @@ export const students = pgTable(
   ],
 );
 
-export const categories = pgTable(
-  "categories",
+// The tree questions are sorted into: fields, their courses, their topics.
+export const places = pgTable(
+  "places",
   {
     id: id(),
     organizationId: organizationId(),
+    level: text("level", { enum: PLACE_LEVELS }).notNull(),
+    parentId: uuid("parent_id").references((): AnyPgColumn => places.id),
     name: text("name").notNull(),
-    maxPoints: doublePrecision("max_points").notNull(),
     createdAt: createdAt(),
   },
-  (table) => [index("categories_organizationId_idx").on(table.organizationId)],
+  (table) => [
+    index("places_organizationId_idx").on(table.organizationId),
+    uniqueIndex("places_parentId_name_idx").on(table.parentId, table.name),
+    uniqueIndex("places_organizationId_name_field_idx")
+      .on(table.organizationId, table.name)
+      .where(sql`${table.parentId} is null`),
+    check(
+      "places_level_parent_check",
+      sql`(${table.level} = 'field') = (${table.parentId} is null)`,
+    ),
+  ],
 );
 
 export const questions = pgTable(
@@ -81,9 +97,9 @@ export const questions = pgTable(
   {
     id: id(),
     organizationId: organizationId(),
-    categoryId: uuid("category_id")
-      .notNull()
-      .references(() => categories.id),
+    // A field, course or topic. Null while uncategorized.
+    placeId: uuid("place_id").references(() => places.id),
+    type: text("type", { enum: QUESTION_TYPES }).notNull().default("basic"),
     text: text("text").notNull(),
     modelAnswer: text("model_answer"),
     archivedAt: timestamp("archived_at"),
@@ -91,7 +107,7 @@ export const questions = pgTable(
   },
   (table) => [
     index("questions_organizationId_idx").on(table.organizationId),
-    index("questions_categoryId_idx").on(table.categoryId),
+    index("questions_placeId_idx").on(table.placeId),
   ],
 );
 
@@ -172,15 +188,31 @@ export const examSlots = pgTable(
       .notNull()
       .references(() => examSections.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
-    categoryId: uuid("category_id").references(() => categories.id),
-    // Copied from the category when the exam is created, so its total stays the
-    // same for every student. Null in a draft.
+    // Null in a draft until someone sets it.
     maxPoints: doublePrecision("max_points"),
   },
   (table) => [
     index("exam_slots_organizationId_idx").on(table.organizationId),
     index("exam_slots_sectionId_idx").on(table.sectionId),
-    index("exam_slots_categoryId_idx").on(table.categoryId),
+  ],
+);
+
+// The questions picked for a slot, which each student's is drawn from.
+export const slotQuestions = pgTable(
+  "slot_questions",
+  {
+    organizationId: organizationId(),
+    slotId: uuid("slot_id")
+      .notNull()
+      .references(() => examSlots.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.slotId, table.questionId] }),
+    index("slot_questions_organizationId_idx").on(table.organizationId),
+    index("slot_questions_questionId_idx").on(table.questionId),
   ],
 );
 

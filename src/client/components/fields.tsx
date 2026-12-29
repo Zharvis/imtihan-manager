@@ -103,6 +103,8 @@ interface NumberFieldProps {
   min: number;
   max: number;
   step: number;
+  /** True unless told otherwise. */
+  required?: boolean;
   defaultValue?: number;
   value?: number | null;
   onValueChange?: (value: number | null) => void;

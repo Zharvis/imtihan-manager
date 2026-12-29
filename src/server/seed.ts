@@ -8,12 +8,12 @@ import { createAuth } from "./auth.js";
 import { db, pool } from "./db/index.js";
 import {
   attempts,
-  categories,
   classes,
   draws,
   exams,
   member,
   organization,
+  places,
   questions,
   students,
   user,
@@ -47,12 +47,12 @@ const CLASSES: Record<string, [string, string, string | null][]> = {
   ],
 };
 
-type Question = Omit<QuestionInput, "categoryId">;
-const CATEGORIES: { name: string; maxPoints: number; questions: Question[] }[] =
+type Question = Omit<QuestionInput, "placeId">;
+/** Each topic, with the field and course it belongs to. */
+const TOPICS: { path: [string, string, string]; questions: Question[] }[] =
   [
     {
-      name: "Gezegenler",
-      maxPoints: 4,
+      path: ["Fen Bilimleri", "Astronomi", "Gezegenler"],
       questions: [
         {
           text: "Güneş Sistemi'nde kaç gezegen vardır? Adlarını sayın.",
@@ -85,8 +85,7 @@ const CATEGORIES: { name: string; maxPoints: number; questions: Question[] }[] =
       ],
     },
     {
-      name: "Canlılar",
-      maxPoints: 3,
+      path: ["Fen Bilimleri", "Biyoloji", "Canlılar"],
       questions: [
         {
           text: "Fotosentez için neler gerekir?",
@@ -104,8 +103,7 @@ const CATEGORIES: { name: string; maxPoints: number; questions: Question[] }[] =
     },
     {
       // As many questions as the draft below needs, so creating it warns.
-      name: "Kuvvet",
-      maxPoints: 2.5,
+      path: ["Fen Bilimleri", "Fizik", "Kuvvet"],
       questions: [{ text: "Sürtünme kuvveti nedir? Günlük hayattan örnek verin." }],
     },
   ];
@@ -187,17 +185,17 @@ async function clear(organizationId: string) {
       attempts,
       exams,
       questions,
-      categories,
       students,
       classes,
     ]) {
       await tx.delete(table).where(eq(table.organizationId, organizationId));
     }
+    await tx.delete(places).where(eq(places.organizationId, organizationId));
   });
 }
 
 async function hasData(organizationId: string) {
-  for (const table of [classes, categories, exams]) {
+  for (const table of [classes, places, questions, exams]) {
     const [row] = await db
       .select({ id: table.id })
       .from(table)
@@ -311,17 +309,33 @@ async function seed() {
     }
   }
 
-  const categoryIds: string[] = [];
-  for (const { questions: rows, ...category } of CATEGORIES) {
-    const { id: categoryId } = await admin("POST", "/categories", category);
-    categoryIds.push(categoryId);
-    for (const question of rows) {
-      await admin("POST", "/questions", { ...question, categoryId });
-    }
+  const placeIds = new Map<string, string>();
+  async function ensurePlace(path: string[]): Promise<string | null> {
+    if (path.length === 0) return null;
+    const key = path.join("/");
+    const existing = placeIds.get(key);
+    if (existing) return existing;
+    const parentId = await ensurePlace(path.slice(0, -1));
+    const name = path.at(-1);
+    const { id } = await admin("POST", "/places", { name, parentId });
+    placeIds.set(key, id);
+    return id;
   }
-  const [planets, life, force] = categoryIds as [string, string, string];
+  const questionIds: string[][] = [];
+  for (const { path, questions: rows } of TOPICS) {
+    const placeId = await ensurePlace(path);
+    const ids: string[] = [];
+    for (const question of rows) {
+      ids.push((await admin("POST", "/questions", { ...question, placeId })).id);
+    }
+    questionIds.push(ids);
+  }
+  const [planets, life, force] = questionIds as [string[], string[], string[]];
+  await admin("POST", "/questions", {
+    text: "En sevdiğiniz bilim insanı kim? Neden?",
+  });
   const archived = await admin("POST", "/questions", {
-    categoryId: planets,
+    placeId: placeIds.get(TOPICS[0]!.path.join("/")),
     text: "Plüton bir gezegen midir?",
   });
   await admin("PUT", `/questions/${archived.id}/archived`, { archived: true });
@@ -329,26 +343,35 @@ async function seed() {
   const saveExam = async (
     title: string,
     examClasses: string[],
-    sections: { title: string; categories: (string | null)[] }[],
+    sections: {
+      title: string;
+      slots: { maxPoints: number; questionIds: string[] }[];
+    }[],
   ) => {
     const { id } = await admin("POST", "/exams", { title });
     await admin("PUT", `/exams/${id}`, {
       title,
       classIds: examClasses,
-      sections: sections.map((section) => ({
-        title: section.title,
-        slots: section.categories.map((categoryId) => ({ categoryId })),
-      })),
+      sections,
     });
     return id;
   };
   const examId = await saveExam("Fen Bilimleri 1. Sözlü", classIds, [
-    { title: "Uzay", categories: [planets, planets] },
-    { title: "Yaşam", categories: [life] },
+    {
+      title: "Uzay",
+      slots: [
+        { maxPoints: 4, questionIds: planets },
+        { maxPoints: 4, questionIds: planets },
+      ],
+    },
+    { title: "Yaşam", slots: [{ maxPoints: 3, questionIds: life }] },
   ]);
   await admin("POST", `/exams/${examId}/create`);
   await saveExam("Fen Bilimleri 2. Sözlü", classIds.slice(0, 1), [
-    { title: "Kuvvet ve hareket", categories: [force] },
+    {
+      title: "Kuvvet ve hareket",
+      slots: [{ maxPoints: 2.5, questionIds: force }],
+    },
   ]);
 
   async function start(call: Client, studentIndex: number) {

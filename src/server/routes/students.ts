@@ -7,6 +7,7 @@ import {
   studentFilterSchema,
   studentSchema,
 } from "../../shared/schemas/student.js";
+import { percentage } from "../../shared/scoring.js";
 import type { Auth } from "../auth.js";
 import { addStudent, addStudents } from "../add-students.js";
 import type { Database } from "../db/index.js";
@@ -206,13 +207,17 @@ function summarizeQuestions(rows: QuestionDraw[]) {
   return [...Map.groupBy(rows, (row) => row.questionId).values()].map(
     (seen) => {
       const scored = seen.filter((draw) => draw.status === "scored");
-      const total = scored.reduce((sum, draw) => sum + (draw.points ?? 0), 0);
+      // The same question can be worth different points in different exams.
+      const total = scored.reduce(
+        (sum, draw) => sum + percentage(draw.points ?? 0, draw.maxPoints),
+        0,
+      );
       return {
         questionId: seen[0]!.questionId,
         text: seen[0]!.questionText,
         timesSeen: seen.length,
         timesScored: scored.length,
-        averagePoints: scored.length > 0 ? total / scored.length : null,
+        averagePercent: scored.length > 0 ? total / scored.length : null,
         lastPoints: scored[0]?.points ?? null,
         lastMaxPoints: scored[0]?.maxPoints ?? null,
       };

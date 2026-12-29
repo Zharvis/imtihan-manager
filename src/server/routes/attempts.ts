@@ -97,10 +97,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
   ) {
     const { organizationId } = attempt;
     const [slot] = await tx
-      .select({
-        categoryId: examSlots.categoryId,
-        maxPoints: examSlots.maxPoints,
-      })
+      .select({ maxPoints: examSlots.maxPoints })
       .from(examSlots)
       .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
       .where(
@@ -110,15 +107,15 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           eq(examSections.examId, attempt.examId),
         ),
       );
-    if (!slot || slot.categoryId === null || slot.maxPoints === null) {
-      throw notFound();
-    }
+    if (!slot || slot.maxPoints === null) throw notFound();
 
     const question = await selectQuestion(tx, {
       organizationId,
       attemptId: attempt.id,
+      examId: attempt.examId,
       studentId: attempt.studentId,
-      categoryId: slot.categoryId,
+      slotId,
+      isReroll: replaced !== undefined,
     });
     if (!question) throw new ApiError(409, "no_questions_left");
 
