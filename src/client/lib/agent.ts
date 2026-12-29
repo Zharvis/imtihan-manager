@@ -1,5 +1,6 @@
 import { createAgent, registerTools } from "@ui-sdk/react/agent";
 
+// Development only: main.tsx doesn't load this file in production builds.
 // Lets an agent read the page's controls and use them. Steps on a control with
 // data-agent-confirm wait for the person. This is the browser's own prompt
 // because an agent can't press its buttons, as it could in a dialog of ours.
