@@ -46,12 +46,12 @@ Read `DESIGN.md` before building or changing UI. It defines the colors, type, sp
 
 Before building UI, follow the `ui-sdk` skill in `.agents/skills/ui-sdk` and read `node_modules/@ui-sdk/react/docs/llms.txt`, then the page for each component you use. Use it through `src/client/components/ui/`, and wrap a missing component there first. Style with Tailwind and the tokens in `DESIGN.md`.
 
-An agent built into the browser can use the app through the bridge in `src/client/lib/agent.ts`, with the signed-in user's access. Keep new UI usable for it:
+In development, an agent built into the browser can use the app through the bridge in `src/client/lib/agent.ts`, with the signed-in user's access. Production builds leave the bridge out. Keep new UI usable for it:
 
 - Use controls from `components/ui/` with a name, and `AppLink` or `ButtonLink` rather than a bare `Link`, which agents can't see.
 - Put `data-agent-confirm` with a Turkish sentence on anything that can't be undone or gives someone access. The person is then asked first.
 - Put `data-agent-secret` on values that must not be read, like invitation links.
-- Extend `tests/e2e/agent.spec.ts` with each new page.
+- Extend `tests/e2e/agent.spec.ts` with each new page, and run it with `pnpm test:e2e:agent`. CI doesn't run it, so cover the page's own behavior in another spec.
 
 ## Before finishing
 

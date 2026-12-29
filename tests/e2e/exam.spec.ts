@@ -98,8 +98,28 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
     "Bu kategoride çekilecek başka soru kalmadı.",
   );
   await addQuestion(page, "En büyük gezegen hangisi?");
-  await examiner.getByRole("button", { name: "Başka soru çek" }).click();
+  // The old question takes no score while it's being replaced, and a note still
+  // waiting to be saved goes with it.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await examiner.route("**/reroll", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const note = examiner.getByLabel("Not");
+  await note.fill("Eski soru");
+  // Not a real click, which would leave the note and save it first.
+  await examiner
+    .getByRole("button", { name: "Başka soru çek" })
+    .dispatchEvent("click");
+  await expect(examiner.locator("[inert]").getByLabel("Not")).toBeVisible();
+  await examiner.waitForTimeout(600);
+  release();
   await expect(examiner.getByText("En büyük gezegen hangisi?")).toBeVisible();
+  await expect(examiner.locator("[inert]")).toHaveCount(0);
+  await expect(note).toHaveValue("");
+  await expect(examiner.getByRole("alert")).toHaveCount(0);
+  await examiner.unroute("**/reroll");
   // Manual points, up to the category's 4.
   await examiner.getByRole("radio", { name: "3,5", exact: true }).click();
   await expect(examiner.getByText("Toplam: 3,5 / 4")).toBeVisible();
