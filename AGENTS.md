@@ -56,6 +56,15 @@ In development, an agent built into the browser can use the app through the brid
 
 ## Before finishing
 
+Raise `version` in `package.json` once per pull request that changes the deployed app, without being asked. The footer shows it, so people can tell which version is deployed.
+
+- Patch (1.0.1): fixes, dependency updates and internal changes.
+- Minor (1.1.0): new or changed behavior that users notice.
+- Major (2.0.0): only when the user asks for it.
+- No change: only docs, tests or CI changed.
+
+Compare with `main` first: if it has moved on, raise the version from there.
+
 These must pass:
 
 ```bash

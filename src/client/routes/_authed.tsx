@@ -125,6 +125,9 @@ function AuthedLayout() {
           </p>
         )}
       </main>
+      <footer className="text-center text-xs print:hidden">
+        <Muted>Sürüm {import.meta.env.VITE_APP_VERSION}</Muted>
+      </footer>
     </div>
   );
 }
