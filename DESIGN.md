@@ -199,7 +199,7 @@ Don't use weights below 400 or above 700.
 
 ## Icons
 
-Most buttons need only text. For the rest, use Lucide shapes as inline SVG in `currentColor`: 16px, stroke width 2, with square line ends to match the icons ui-sdk draws. An icon-only button needs an `aria-label`. No icon package is installed.
+Most buttons need only text. For the rest, use Lucide shapes as inline SVG in `currentColor`: 16px, stroke width 2, with square line ends to match the icons ui-sdk draws. An icon-only button needs an `aria-label`. They are in `ui/icons.tsx`. No icon package is installed.
 
 ## Components
 
@@ -232,10 +232,10 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 ## Quirks
 
 - **Dark isn't light inverted.** In dark, raised surfaces get lighter, because shadows barely show.
-- **The theme follows the system.** There is no switch. Check every UI change in both themes.
+- **Light is the default.** The picker in the footer switches to dark or to the system's theme, and the browser remembers it. `public/theme.js` applies it before the first paint. Check every UI change in both themes.
 - **`--ui-primary-foreground` must stay set.** ui-sdk's default is `--ui-background`, which would put dark text on blue in the dark theme.
 - **The solid button's hover is overridden** with `--app-primary-hover` in `ui/styles.ts`. In light, ui-sdk fades it towards the background, which makes white text too hard to read.
-- **Keep `color-scheme: light dark` in the rule that sets the tokens**, since the build may rewrite `light-dark()`.
+- **Switch themes only with `color-scheme` on `:root`**, as `styles.css` does. `light-dark()` follows it, also where the build rewrites it. Don't use Tailwind's `dark:`, which follows the system.
 - **No `uppercase` class.** Sentence case is the rule, and Turkish capitals go wrong easily: `i` becomes `İ`, `ı` becomes `I`.
 - **Turkish text is long.** Let labels wrap, and don't give text buttons a fixed width.
 - **Numbers are Turkish**: `7,5` and `%75`. Use `src/client/lib/format.ts`.
