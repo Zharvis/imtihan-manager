@@ -54,6 +54,14 @@ In development, an agent built into the browser can use the app through the brid
 - Put `data-agent-secret` on values that must not be read, like invitation links.
 - Extend `tests/e2e/agent.spec.ts` with each new page, and run it with `pnpm test:e2e:agent`. CI doesn't run it, so cover the page's own behavior in another spec.
 
+## Commits
+
+Write commit messages and pull request titles as [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `type(optional scope): description`. A pull request is squashed into one commit, and its title becomes the message on `main`.
+
+- Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`.
+- Start the description with a lowercase imperative verb and say what changes for the user or developer: `feat: let admins create password reset links`.
+- Mark a breaking change with `!` before the colon and a `BREAKING CHANGE:` footer that says what to do about it. The version still follows the rules below.
+
 ## Before finishing
 
 Raise `version` in `package.json` once per pull request that changes the deployed app, without being asked. The footer shows it, so people can tell which version is deployed.
