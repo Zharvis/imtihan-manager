@@ -117,6 +117,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [
     ["Ad", "setValue", "Deniz"],
     ["Soyad", "setValue", "Arslan"],
+    ["Öğrenci numarası (isteğe bağlı)", "setValue", "12"],
     ["Kaydet", "press"],
   ]);
   await expect(page.getByRole("link", { name: "Deniz Arslan" })).toBeVisible();
@@ -125,10 +126,10 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["Öğrenci listesi yapıştır", "press"]]);
   await heading("Toplu öğrenci ekle");
   const list = "Öğrenci listesi";
-  await run(page, [[list, "setValue", "Ece\tKurt\t41\nEfe"]]);
+  await run(page, [[list, "setValue", "Ece\tKurt\t\t41\nEfe"]]);
   await expect(page.getByText("2. satır (Soyad eksik)")).toBeVisible();
   await expect(page.getByRole("button", { name: "2 öğrenciyi ekle" })).toBeDisabled();
-  await run(page, [[list, "setValue", "Ece\tKurt\t41\nEfe\tAk\t\t7-D"]]);
+  await run(page, [[list, "setValue", "Ece\tKurt\t\t41\nEfe\tAk\t7-D"]]);
   await expect(page.getByText("yeni oluşturulacak: 7-D")).toBeVisible();
   await readLabels(page);
   await run(page, [["2 öğrenciyi ekle", "press"]]);
@@ -204,7 +205,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await heading("Sınav yap");
   await run(page, [["Sınav", "setValue", "Tarih sözlüsü"]]);
   await expect(page.getByRole("combobox", { name: "Öğrenci" })).toBeEnabled();
-  await run(page, [["Öğrenci", "setValue", "Deniz Arslan · 7-C"]]);
+  await run(page, [["Öğrenci", "setValue", "Deniz Arslan · 7-C · 12"]]);
   await run(page, [["Sınavı başlat", "press"]]);
   await heading("Deniz Arslan");
   await run(page, [["Soru çek", "press"]]);

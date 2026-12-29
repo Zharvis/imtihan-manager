@@ -46,8 +46,8 @@ const readHeader = (cells: string[]) => {
 function defaultColumns(cells: string[]): Column[] {
   const joinedName = !cells[1] || /\d/.test(cells[1]);
   return joinedName && /\s/.test(cells[0] ?? "")
-    ? ["fullName", "studentNumber", "className"]
-    : ["firstName", "lastName", "studentNumber", "className"];
+    ? ["fullName", "className", "studentNumber"]
+    : ["firstName", "lastName", "className", "studentNumber"];
 }
 
 /** Reads rows copied from a spreadsheet, or typed with commas or semicolons. */

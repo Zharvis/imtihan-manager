@@ -39,13 +39,20 @@ function FieldErrors({ pattern }: { pattern?: string }) {
 
 interface TextFieldProps extends InputProps {
   label: string;
+  description?: string;
 }
 
-export function TextField({ label, name, ...props }: TextFieldProps) {
+export function TextField({
+  label,
+  description,
+  name,
+  ...props
+}: TextFieldProps) {
   return (
     <Field name={name}>
       <FieldLabel>{label}</FieldLabel>
       <Input {...props} />
+      {description && <FieldDescription>{description}</FieldDescription>}
       <FieldErrors />
     </Field>
   );

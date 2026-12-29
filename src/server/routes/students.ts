@@ -8,7 +8,7 @@ import {
   studentSchema,
 } from "../../shared/schemas/student.js";
 import type { Auth } from "../auth.js";
-import { addStudents } from "../bulk-students.js";
+import { addStudent, addStudents } from "../add-students.js";
 import type { Database } from "../db/index.js";
 import { attempts, classes, draws, students } from "../db/schema.js";
 import { ApiError, deleteUnused, notFound } from "../errors.js";
@@ -107,11 +107,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
       const values = c.req.valid("json");
       const organizationId = c.get("organizationId");
       await assertClass(values.classId, organizationId);
-      const [row] = await db
-        .insert(students)
-        .values({ ...values, organizationId })
-        .returning();
-      return c.json(row!, 201);
+      return c.json(await addStudent(db, organizationId, values), 201);
     })
     .post(
       "/bulk",

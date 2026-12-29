@@ -13,10 +13,10 @@ test("students are added by pasting a list", async ({ page }) => {
 
   const list = page.getByLabel("Öğrenci listesi");
   const add = page.getByRole("button", { name: "2 öğrenciyi ekle" });
-  await list.fill("Ece\tKurt\t41\nEfe");
+  await list.fill("Ece\tKurt\t\t41\nEfe");
   await expect(page.getByText("2. satır (Soyad eksik)")).toBeVisible();
   await expect(add).toBeDisabled();
-  await list.fill("Ece\tKurt\t41\nEfe\tAk\t\t7-D");
+  await list.fill("Ece\tKurt\t\t41\nEfe\tAk\t7-D");
   await expect(page.getByText("yeni oluşturulacak: 7-D")).toBeVisible();
   await add.click();
   await expect(page.getByText("2 öğrenci eklendi.")).toBeVisible();

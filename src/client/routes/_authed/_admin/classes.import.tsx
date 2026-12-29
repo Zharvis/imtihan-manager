@@ -10,7 +10,7 @@ import {
 } from "../../../../shared/schemas/student.ts";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { SelectField, TextareaField } from "../../../components/fields.tsx";
-import { PageHeader } from "../../../components/page.tsx";
+import { Muted, PageHeader } from "../../../components/page.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Message } from "../../../components/ui/status.tsx";
@@ -98,7 +98,7 @@ function ImportStudents() {
         />
         <TextareaField
           label="Öğrenci listesi"
-          description="Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Sütun sırası: ad, soyad, numara (isteğe bağlı), sınıf. Sıra farklıysa başlık satırını da kopyalayın. Elle yazarken sütunları virgülle ayırın."
+          description="Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Sütun sırası: ad, soyad, sınıf, numara (isteğe bağlı). Numarası olmayan öğrencilere 4 karakterlik bir numara verilir. Sıra farklıysa başlık satırını da kopyalayın. Elle yazarken sütunları virgülle ayırın."
           rows={8}
           value={text}
           readOnly={save.isPending}
@@ -157,8 +157,8 @@ function ImportStudents() {
             { label: "Satır", numeric: true },
             { label: "Ad" },
             { label: "Soyad" },
-            { label: "Numara" },
             { label: "Sınıf" },
+            { label: "Numara" },
           ]}
         >
           {rows.map((row) => (
@@ -166,8 +166,10 @@ function ImportStudents() {
               <TableCell numeric>{row.line}</TableCell>
               <TableCell>{row.firstName}</TableCell>
               <TableCell>{row.lastName}</TableCell>
-              <TableCell>{row.studentNumber}</TableCell>
               <TableCell>{row.className || selected?.name}</TableCell>
+              <TableCell>
+                {row.studentNumber || <Muted>Otomatik</Muted>}
+              </TableCell>
             </tr>
           ))}
         </Table>
