@@ -11,7 +11,11 @@ export async function request<T>(response: Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof DetailedError) {
       throw new Error(
-        apiErrorMessage(error.statusCode, error.detail?.data?.error),
+        apiErrorMessage(
+          error.statusCode,
+          error.detail?.data?.error,
+          error.detail?.data?.detail,
+        ),
         { cause: error },
       );
     }

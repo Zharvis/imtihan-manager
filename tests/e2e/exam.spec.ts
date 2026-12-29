@@ -4,7 +4,7 @@ import { choose, createInvitation, guestPage, signUp } from "./helpers.js";
 
 async function addQuestion(page: Page, text: string, criteria = false) {
   await page.goto("/questions/new");
-  await choose(page, "Kategori", "Gezegenler");
+  await choose(page, "Alan, ders ya da konu", "Fen › Astronomi");
   await page.getByLabel("Soru metni").fill(text);
   if (criteria) {
     await page.getByLabel("Örnek cevap").fill("Sekiz");
@@ -15,8 +15,8 @@ async function addQuestion(page: Page, text: string, criteria = false) {
     await choose(page, "2. ölçütün türü", "Sayım");
     await page.getByLabel("2. ölçütün toplam sayısı").fill("8");
     await page.getByLabel("2. ölçütün ağırlığı").fill("3");
-    await expect(page.getByText("1. ölçüt · 1 puan")).toBeVisible();
-    await expect(page.getByText("2. ölçüt · 3 puan")).toBeVisible();
+    await expect(page.getByText("1. ölçüt · %25")).toBeVisible();
+    await expect(page.getByText("2. ölçüt · %75")).toBeVisible();
   }
   await page.getByRole("button", { name: "Soruyu kaydet" }).click();
   await expect(page.getByRole("link", { name: text })).toBeVisible();
@@ -41,17 +41,16 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await page.getByRole("button", { name: "Kaydet" }).click();
   await expect(page.getByRole("link", { name: "Ayşe Yılmaz" })).toBeVisible();
 
-  await page.goto("/categories");
-  await page.getByRole("button", { name: "Kategori ekle" }).click();
-  await page.getByLabel("Kategori adı").fill("Gezegenler");
-  const maxPoints = page.getByLabel("Soru başına en yüksek puan");
-  await maxPoints.fill("");
-  await maxPoints.pressSequentially("2.5");
-  await maxPoints.blur();
-  await expect(maxPoints).toHaveValue("2,5");
-  await maxPoints.fill("4");
+  await page.goto("/questions");
+  await page.getByRole("button", { name: "Alan ekle" }).click();
+  await page.getByLabel("Alan adı").fill("Fen");
   await page.getByRole("button", { name: "Kaydet" }).click();
-  await expect(page.getByText("soru başına 4 puan · 0 etkin soru")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("treeitem", { name: "Fen" }).click();
+  await page.getByRole("button", { name: "Ders ekle Fen" }).click();
+  await page.getByLabel("Ders adı").fill("Astronomi");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await addQuestion(page, "Kaç gezegen var?", true);
 
@@ -71,15 +70,63 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await page.getByRole("checkbox", { name: "9-A" }).click();
   await page.getByRole("button", { name: "Bölüm ekle" }).click();
   await page.getByRole("button", { name: "Soru sırası ekle" }).click();
-  await choose(page, "1. bölüm, 1. soru kategorisi", "Gezegenler");
+  await create.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "1. bölümün 1. sorusu için puan girin.",
+  );
+  await page.getByRole("button", { name: "Soru seç 1. bölüm, 1. soru" }).click();
+  await page.getByLabel("Soru ara").fill("gezegen");
+  // Searching doesn't send the exam's form.
+  await page.getByLabel("Soru ara").press("Enter");
+  await page.getByRole("checkbox", { name: "Kaç gezegen var?" }).click();
+  await expect(page.getByText("1 soru seçili")).toBeVisible();
+  await page.getByRole("button", { name: "Tamam" }).click();
+  const points = page.getByLabel("1. bölüm, 1. soru puanı");
+  await points.pressSequentially("2.5");
+  await points.blur();
+  await expect(points).toHaveValue("2,5");
+  await points.fill("4");
+  await points.blur();
+  await expect(page.getByText("Toplam 4 puan")).toBeVisible();
+
+  // A copy shares the questions, so one of them can't be filled.
+  await page.getByRole("button", { name: "Çoğalt" }).click();
+  await expect(page.getByText("Toplam 8 puan")).toBeVisible();
+  await create.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "toplam 1 farklı soru seçilmiş, en az 2 gerekiyor",
+  );
+  await page.getByRole("button", { name: "Kaldır 1. bölüm, 2. soru" }).click();
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByText("Taslak kaydedildi.")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("checkbox", { name: "9-A" })).toBeChecked();
   await create.click();
-  await expect(page.getByRole("alertdialog")).toContainText("yedek soru yok");
+  await expect(page.getByRole("alertdialog")).toContainText("Yedek soru yok");
+  await page.getByRole("button", { name: "Vazgeç" }).click();
+  await addQuestion(page, "En büyük gezegen hangisi?");
+  await page.goto("/exams");
+  await page.getByRole("link", { name: "Fen sözlüsü" }).click();
+  await page.getByRole("button", { name: "Soru seç 1. bölüm, 1. soru" }).click();
+  await page.getByRole("treeitem", { name: "Fen" }).click();
+  await page.getByRole("button", { name: "Listelenenlerin hepsini seç" }).click();
+  await expect(page.getByText("2 soru seçili").last()).toBeVisible();
+  await page.getByRole("button", { name: "Tamam" }).click();
+  await create.click();
+  await expect(page.getByRole("alertdialog")).not.toContainText("Yedek");
   await page.getByRole("button", { name: "Evet, oluştur" }).click();
   await expect(page.getByText("artık düzenlenemez")).toBeVisible();
+
+  // With one question archived, the other is sure to be drawn first.
+  const spare = "En büyük gezegen hangisi?";
+  await page.goto("/questions");
+  await page.getByRole("button", { name: `Arşivle ${spare}` }).click();
+  await expect(page.getByRole("link", { name: spare })).toHaveCount(0);
+  // The exam can't do without the last one.
+  await page.getByRole("button", { name: "Arşivle Kaç gezegen var?" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "“Fen sözlüsü” sınavının soruları yetmiyor",
+  );
 
   // An examiner runs it.
   const email = "examiner@example.com";
@@ -95,9 +142,11 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
 
   await examiner.getByRole("button", { name: "Başka soru çek" }).click();
   await expect(examiner.getByRole("alert")).toHaveText(
-    "Bu kategoride çekilecek başka soru kalmadı.",
+    "Bu sıra için çekilecek başka soru kalmadı.",
   );
-  await addQuestion(page, "En büyük gezegen hangisi?");
+  await page.goto("/questions?archived=true");
+  await page.getByRole("button", { name: `Arşivden çıkar ${spare}` }).click();
+  await expect(page.getByText("Arşivde soru yok.")).toBeVisible();
   // The old question takes no score while it's being replaced, and a note still
   // waiting to be saved goes with it.
   let release = () => {};
@@ -120,7 +169,7 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await expect(note).toHaveValue("");
   await expect(examiner.getByRole("alert")).toHaveCount(0);
   await examiner.unroute("**/reroll");
-  // Manual points, up to the category's 4.
+  // Manual points, up to the slot's 4.
   await examiner.getByRole("radio", { name: "3,5", exact: true }).click();
   await expect(examiner.getByText("Toplam: 3,5 / 4")).toBeVisible();
   await expect(examiner.getByText("Kaydedildi")).toBeVisible();

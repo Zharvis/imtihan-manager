@@ -16,7 +16,6 @@ import { Route as AuthedAdminRouteImport } from './routes/_authed/_admin'
 import { Route as AuthedMembersRouteImport } from './routes/_authed/members'
 import { Route as InviteInvitationIdRouteImport } from './routes/invite.$invitationId'
 import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
-import { Route as AuthedAdminCategoriesRouteImport } from './routes/_authed/_admin/categories'
 import { Route as AuthedAttemptsAttemptIdRouteImport } from './routes/_authed/attempts.$attemptId'
 import { Route as AuthedResultsIndexRouteImport } from './routes/_authed/results.index'
 import { Route as AuthedResultsAttemptIdRouteImport } from './routes/_authed/results.$attemptId'
@@ -62,11 +61,6 @@ const ResetPasswordTokenRoute = ResetPasswordTokenRouteImport.update({
   id: '/reset-password/$token',
   path: '/reset-password/$token',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AuthedAdminCategoriesRoute = AuthedAdminCategoriesRouteImport.update({
-  id: '/categories',
-  path: '/categories',
-  getParentRoute: () => AuthedAdminRoute,
 } as any)
 const AuthedAttemptsAttemptIdRoute = AuthedAttemptsAttemptIdRouteImport.update({
   id: '/attempts/$attemptId',
@@ -139,7 +133,6 @@ export interface FileRoutesByFullPath {
   '/members': typeof AuthedMembersRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
-  '/categories': typeof AuthedAdminCategoriesRoute
   '/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
   '/results/$attemptId': typeof AuthedResultsAttemptIdRoute
   '/students/$studentId': typeof AuthedStudentsStudentIdRoute
@@ -159,7 +152,6 @@ export interface FileRoutesByTo {
   '/members': typeof AuthedMembersRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
-  '/categories': typeof AuthedAdminCategoriesRoute
   '/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
   '/results/$attemptId': typeof AuthedResultsAttemptIdRoute
   '/students/$studentId': typeof AuthedStudentsStudentIdRoute
@@ -182,7 +174,6 @@ export interface FileRoutesById {
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/_authed/': typeof AuthedIndexRoute
-  '/_authed/_admin/categories': typeof AuthedAdminCategoriesRoute
   '/_authed/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
   '/_authed/results/$attemptId': typeof AuthedResultsAttemptIdRoute
   '/_authed/students/$studentId': typeof AuthedStudentsStudentIdRoute
@@ -204,7 +195,6 @@ export interface FileRouteTypes {
     | '/members'
     | '/invite/$invitationId'
     | '/reset-password/$token'
-    | '/categories'
     | '/attempts/$attemptId'
     | '/results/$attemptId'
     | '/students/$studentId'
@@ -224,7 +214,6 @@ export interface FileRouteTypes {
     | '/members'
     | '/invite/$invitationId'
     | '/reset-password/$token'
-    | '/categories'
     | '/attempts/$attemptId'
     | '/results/$attemptId'
     | '/students/$studentId'
@@ -246,7 +235,6 @@ export interface FileRouteTypes {
     | '/invite/$invitationId'
     | '/reset-password/$token'
     | '/_authed/'
-    | '/_authed/_admin/categories'
     | '/_authed/attempts/$attemptId'
     | '/_authed/results/$attemptId'
     | '/_authed/students/$studentId'
@@ -318,13 +306,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/reset-password/$token'
       preLoaderRoute: typeof ResetPasswordTokenRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_authed/_admin/categories': {
-      id: '/_authed/_admin/categories'
-      path: '/categories'
-      fullPath: '/categories'
-      preLoaderRoute: typeof AuthedAdminCategoriesRouteImport
-      parentRoute: typeof AuthedAdminRoute
     }
     '/_authed/attempts/$attemptId': {
       id: '/_authed/attempts/$attemptId'
@@ -414,7 +395,6 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedAdminRouteChildren {
-  AuthedAdminCategoriesRoute: typeof AuthedAdminCategoriesRoute
   AuthedAdminClassesClassIdRoute: typeof AuthedAdminClassesClassIdRoute
   AuthedAdminClassesImportRoute: typeof AuthedAdminClassesImportRoute
   AuthedAdminExamsExamIdRoute: typeof AuthedAdminExamsExamIdRoute
@@ -426,7 +406,6 @@ interface AuthedAdminRouteChildren {
 }
 
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
-  AuthedAdminCategoriesRoute: AuthedAdminCategoriesRoute,
   AuthedAdminClassesClassIdRoute: AuthedAdminClassesClassIdRoute,
   AuthedAdminClassesImportRoute: AuthedAdminClassesImportRoute,
   AuthedAdminExamsExamIdRoute: AuthedAdminExamsExamIdRoute,

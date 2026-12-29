@@ -5,19 +5,19 @@ import { QuestionEditor } from "../../../components/question-editor.tsx";
 
 export const Route = createFileRoute("/_authed/_admin/questions/new")({
   validateSearch: z.object({
-    category: z.uuid().optional().catch(undefined),
+    place: z.uuid().optional().catch(undefined),
   }),
   component: NewQuestion,
 });
 
 function NewQuestion() {
-  const { category } = Route.useSearch();
+  const { place } = Route.useSearch();
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Yeni soru" />
       <QuestionEditor
         question={{
-          categoryId: category ?? null,
+          placeId: place ?? null,
           text: "",
           modelAnswer: null,
           criteria: [],

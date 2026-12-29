@@ -160,7 +160,6 @@ export async function loadAttempt(
       const slotDraws = attemptDraws.filter((draw) => draw.slotId === slot.id);
       return {
         id: slot.id,
-        categoryName: slot.categoryName ?? "",
         maxPoints: slot.maxPoints ?? 0,
         draw: slotDraws.find((draw) => isCurrent(draw.status)) ?? null,
         discardedDraws: slotDraws.filter((draw) => !isCurrent(draw.status)),

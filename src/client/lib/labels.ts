@@ -3,7 +3,8 @@ import type {
   AttemptStatus,
   DrawStatus,
 } from "../../shared/schemas/attempt.ts";
-import type { ExamProblem } from "../../shared/schemas/exam.ts";
+import type { ExamProblem, SlotPosition } from "../../shared/schemas/exam.ts";
+import type { PlaceLevel } from "../../shared/schemas/place.ts";
 import { SCALE_STEPS, type CriterionKind } from "../../shared/scoring.ts";
 
 export const ATTEMPT_STATUS_LABELS: Record<AttemptStatus, string> = {
@@ -25,6 +26,36 @@ export const CRITERION_KIND_OPTIONS: { value: CriterionKind; label: string }[] =
     { value: "count", label: "Sayım" },
     { value: "scale", label: "Ölçek" },
   ];
+
+export const PLACE_LABELS: Record<
+  PlaceLevel,
+  Record<"add" | "create" | "edit" | "name" | "parent" | "confirmDelete", string>
+> = {
+  field: {
+    add: "Alan ekle",
+    create: "Yeni alan",
+    edit: "Alanı düzenle",
+    name: "Alan adı",
+    parent: "",
+    confirmDelete: "Alan silinsin mi?",
+  },
+  course: {
+    add: "Ders ekle",
+    create: "Yeni ders",
+    edit: "Dersi düzenle",
+    name: "Ders adı",
+    parent: "Bağlı olduğu alan",
+    confirmDelete: "Ders silinsin mi?",
+  },
+  topic: {
+    add: "Konu ekle",
+    create: "Yeni konu",
+    edit: "Konuyu düzenle",
+    name: "Konu adı",
+    parent: "Bağlı olduğu ders",
+    confirmDelete: "Konu silinsin mi?",
+  },
+};
 
 export const INVITE_ROLE_OPTIONS: { value: InviteRole; label: string }[] = [
   { value: "member", label: "Sınav görevlisi" },
@@ -60,6 +91,14 @@ export function markOptions(criterion: {
   }
 }
 
+const list = new Intl.ListFormat("tr");
+
+/** Like "1. bölümün 2. sorusu ve 2. bölümün 1. sorusu". */
+export const slotList = (slots: SlotPosition[]) =>
+  list.format(
+    slots.map(({ section, slot }) => `${section}. bölümün ${slot}. sorusu`),
+  );
+
 export function examProblemText(problem: ExamProblem) {
   switch (problem.code) {
     case "no_class":
@@ -68,9 +107,11 @@ export function examProblemText(problem: ExamProblem) {
       return "En az bir bölüm ekleyin.";
     case "empty_section":
       return `${problem.section}. bölümde soru yok.`;
-    case "slot_without_category":
-      return `${problem.section}. bölümün ${problem.slot}. sorusunda kategori seçilmemiş.`;
+    case "slot_without_points":
+      return `${slotList([problem])} için puan girin.`;
+    case "slot_without_questions":
+      return `${slotList([problem])} için etkin soru seçilmemiş.`;
     case "too_few_questions":
-      return `“${problem.category}” kategorisinde ${problem.needed} soru gerekiyor, ${problem.available} etkin soru var.`;
+      return `${slotList(problem.slots)} için toplam ${problem.available} farklı soru seçilmiş, en az ${problem.slots.length} gerekiyor.`;
   }
 }

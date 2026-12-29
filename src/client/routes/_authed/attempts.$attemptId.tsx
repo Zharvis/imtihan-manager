@@ -288,7 +288,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
             <h2 className="w-full text-sm font-semibold">{section.title}</h2>
             {section.slots.map(({ id }) => {
               const position = slots.findIndex((other) => other.id === id);
-              const { categoryName, maxPoints, draw } = slots[position]!;
+              const { maxPoints, draw } = slots[position]!;
               return (
                 <Button
                   key={id}
@@ -296,7 +296,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
                   className="tabular-nums"
                   onClick={() => setIndex(position)}
                 >
-                  {position + 1}. {categoryName} (
+                  {position + 1}. soru (
                   {draw && draw.points !== null
                     ? `${formatPoints(draw.points)}/${formatPoints(maxPoints)}`
                     : draw
@@ -312,9 +312,9 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
 
       <Card aria-labelledby="slot-title" className="flex flex-col gap-6">
         <SectionTitle id="slot-title">
-          {index + 1}. {slot.categoryName}{" "}
+          {slot.sectionTitle} · {index + 1}. soru{" "}
           <Muted className="text-sm font-normal">
-            · {slot.sectionTitle} · en çok {formatPoints(slot.maxPoints)} puan
+            · {formatPoints(slot.maxPoints)} puan
           </Muted>
         </SectionTitle>
         {slot.draw ? (

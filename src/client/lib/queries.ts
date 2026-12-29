@@ -83,26 +83,21 @@ export const studentQuery = (organizationId: string, id: string) =>
       request(parseResponse(api.students[":id"].$get({ param: { id } }))),
   });
 
-export const categoriesQuery = (organizationId: string) =>
+export const placesQuery = (organizationId: string) =>
   queryOptions({
-    queryKey: [...orgKey(organizationId), "categories"],
-    queryFn: () => request(parseResponse(api.categories.$get())),
+    queryKey: [...orgKey(organizationId), "places"],
+    queryFn: () => request(parseResponse(api.places.$get())),
   });
 
-export const questionsQuery = (
-  organizationId: string,
-  filter: { categoryId?: string; archived: boolean },
-) =>
+/** The whole bank, active or archived. The pages filter it themselves. */
+export const questionsQuery = (organizationId: string, archived = false) =>
   queryOptions({
-    queryKey: [...orgKey(organizationId), "questions", filter],
+    queryKey: [...orgKey(organizationId), "questions", { archived }],
     queryFn: () =>
       request(
         parseResponse(
           api.questions.$get({
-            query: {
-              categoryId: filter.categoryId,
-              archived: filter.archived ? "true" : "false",
-            },
+            query: { archived: archived ? "true" : "false" },
           }),
         ),
       ),

@@ -140,16 +140,27 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["7-C (aç)", "press"]]);
   await expect(page.getByRole("link", { name: "Ece Kurt" })).toBeVisible();
 
-  await run(page, [["Kategoriler", "press"]]);
-  await heading("Kategoriler");
-  await run(page, [["Kategori ekle", "press"]]);
+  await run(page, [["Sorular", "press"]]);
+  await heading("Sorular");
+  await run(page, [["Alan ekle", "press"]]);
   await run(page, [
-    ["Kategori adı", "setValue", "Tarih"],
-    ["Soru başına en yüksek puan", "setValue", 2],
+    ["Alan adı", "setValue", "Tarih"],
     ["Kaydet", "press"],
   ]);
-  await expect(page.getByText("soru başına 2 puan")).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: "Tarih" })).toBeVisible();
+  const tree = "Alanlar, dersler ve konular";
+  await run(page, [[tree, "setValue", "Tarih 0 soru"]]);
+  await expect(page.getByText("Henüz soru yok.")).toBeVisible();
   await readLabels(page);
+  await run(page, [["Ders ekle Tarih", "press"]]);
+  await run(page, [
+    ["Ders adı", "setValue", "Yakın çağ"],
+    ["Kaydet", "press"],
+  ]);
+  await expect(page.getByRole("treeitem", { name: "Tarih" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
 
   for (const text of ["Cumhuriyet ne zaman ilan edildi?", "TBMM ne zaman açıldı?"]) {
     await run(page, [["Sorular", "press"]]);
@@ -158,7 +169,7 @@ test("an agent can use every page, and asks before it matters", async ({
     await heading("Yeni soru");
     await run(page, [["Ölçüt ekle", "press"]]);
     await run(page, [
-      ["Kategori", "setValue", "Tarih (2 puan)"],
+      ["Alan, ders ya da konu", "setValue", "Tarih › Yakın çağ"],
       ["Soru metni", "setValue", text],
       ["1. ölçütün adı", "setValue", "Doğru yıl"],
     ]);
@@ -180,8 +191,18 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["Soru sırası ekle", "press"]]);
   await run(page, [
     ["7-C", "setChecked", true],
-    ["1. bölüm, 1. soru kategorisi", "setValue", "Tarih (2 puan, 2 soru)"],
+    ["1. bölüm, 1. soru puanı", "setValue", 2],
+    ["Soru seç 1. bölüm, 1. soru", "press"],
   ]);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await readLabels(page);
+  await run(page, [
+    ["Cumhuriyet ne zaman ilan edildi?", "setChecked", true],
+    ["TBMM ne zaman açıldı?", "setChecked", true],
+    ["Tamam", "press"],
+  ]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("2 soru seçili")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "7-C" })).toBeChecked();
   await readLabels(page);
 

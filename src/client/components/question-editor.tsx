@@ -5,11 +5,12 @@ import { useState } from "react";
 import type { QuestionInput } from "../../shared/schemas/question.ts";
 import { criterionPoints, type CriterionKind } from "../../shared/scoring.ts";
 import { api, request } from "../lib/api.ts";
-import { formatPoints } from "../lib/format.ts";
+import { formatPercent } from "../lib/format.ts";
 import { CRITERION_KIND_OPTIONS } from "../lib/labels.ts";
 import { moveItem } from "../lib/list.ts";
 import { useOrganization, useOrgMutation } from "../lib/organization.ts";
-import { categoriesQuery } from "../lib/queries.ts";
+import { placesQuery } from "../lib/queries.ts";
+import { UNCATEGORIZED } from "../lib/places.ts";
 import { notBlank } from "../lib/validation.ts";
 import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
@@ -22,8 +23,8 @@ import {
 import { MoveButtons } from "./move-buttons.tsx";
 import { FieldLegend, FieldSet } from "./ui/field.tsx";
 import { Muted, SectionTitle } from "./page.tsx";
+import { PlaceSelect } from "./question-browser.tsx";
 import { Button } from "./ui/button.tsx";
-import { AppLink } from "./ui/app-link.tsx";
 
 interface CriterionDraft {
   id: string;
@@ -37,7 +38,7 @@ interface QuestionEditorProps {
   question: {
     /** Missing for a new question. */
     id?: string;
-    categoryId: string | null;
+    placeId: string | null;
     text: string;
     modelAnswer: string | null;
     criteria: CriterionDraft[];
@@ -50,8 +51,8 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
   const organization = useOrganization();
   const navigate = useNavigate();
   const unsavedRef = useUnsavedChanges();
-  const categories = useQuery(categoriesQuery(organization.id));
-  const [categoryId, setCategoryId] = useState(question.categoryId);
+  const places = useQuery(placesQuery(organization.id));
+  const [placeId, setPlaceId] = useState(question.placeId);
   const [text, setText] = useState(question.text);
   const [modelAnswer, setModelAnswer] = useState(question.modelAnswer ?? "");
   const [criteria, setCriteria] = useState(question.criteria);
@@ -64,9 +65,6 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
     );
   });
 
-  const maxPoints = categories.data?.find(
-    ({ id }) => id === categoryId,
-  )?.maxPoints;
   const weights = criteria.map(({ weight }) => weight ?? 0);
 
   function changeCriteria(next: CriterionDraft[]) {
@@ -85,9 +83,8 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!categoryId) return;
         const json: QuestionInput = {
-          categoryId,
+          placeId,
           text,
           modelAnswer,
           criteria: criteria.map(({ label, kind, weight, maxCount }) => {
@@ -102,30 +99,20 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
             unsavedRef.current = false;
             return navigate({
               to: "/questions",
-              search: { category: categoryId },
+              search: { place: placeId ?? UNCATEGORIZED },
             });
           },
         });
       }}
     >
-      <ErrorMessage error={categories.error} />
-      {categories.data?.length === 0 && (
-        <p>
-          Önce bir <AppLink to="/categories">kategori ekleyin</AppLink>.
-        </p>
-      )}
-      <SelectField
-        label="Kategori"
-        items={(categories.data ?? []).map((category) => ({
-          value: category.id,
-          label: `${category.name} (${formatPoints(category.maxPoints)} puan)`,
-        }))}
-        value={categoryId}
+      <ErrorMessage error={places.error} />
+      <PlaceSelect
+        places={places.data ?? []}
+        value={placeId}
         onValueChange={(value) => {
           unsavedRef.current = true;
-          setCategoryId(value);
+          setPlaceId(value);
         }}
-        required
       />
       <TextareaField
         label="Soru metni"
@@ -150,7 +137,8 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
       <section className="flex flex-col gap-4">
         <SectionTitle>Ölçütler (isteğe bağlı)</SectionTitle>
         <Muted>
-          Ölçüt eklerseniz puan işaretlerden hesaplanır. Eklemezseniz görevli
+          Ölçüt eklerseniz puan işaretlerden hesaplanır. Yüzdeler, sınavda
+          soruya verilen puandan alınan payı gösterir. Eklemezseniz görevli
           puanı kendisi verir.
         </Muted>
         {criteria.map((criterion, index) => {
@@ -159,8 +147,7 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
             <FieldSet key={criterion.id} card>
               <FieldLegend>
                 {position}. ölçüt
-                {maxPoints !== undefined &&
-                  ` · ${formatPoints(criterionPoints(criterion.weight ?? 0, weights, maxPoints))} puan`}
+                {` · ${formatPercent(criterionPoints(criterion.weight ?? 0, weights, 100))}`}
               </FieldLegend>
               <TextField
                 label={`${position}. ölçütün adı`}

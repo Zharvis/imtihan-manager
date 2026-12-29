@@ -39,7 +39,6 @@ const EXAMINER_LINKS = [
 const ADMIN_LINKS = [
   { to: "/exams", label: "Sınavlar" },
   { to: "/questions", label: "Sorular" },
-  { to: "/categories", label: "Kategoriler" },
   { to: "/classes", label: "Sınıflar" },
 ] as const;
 

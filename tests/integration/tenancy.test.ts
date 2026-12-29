@@ -53,8 +53,8 @@ function routesInto(org: Org): [string, string, unknown?][] {
     ["PUT", `/students/${org.studentId}/archived`, { archived: true }],
     ["POST", `/students/${org.studentId}/erase`],
     ["DELETE", `/students/${org.studentId}`],
-    ["PUT", `/categories/${org.categoryIds[0]}`, { name: "x", maxPoints: 1 }],
-    ["DELETE", `/categories/${org.categoryIds[0]}`],
+    ["PUT", `/places/${org.placeIds[0]}`, { name: "x", parentId: null }],
+    ["DELETE", `/places/${org.placeIds[0]}`],
     ["GET", question],
     ["PUT", `${question}/archived`, { archived: true }],
     ["DELETE", question],
@@ -88,7 +88,7 @@ test("one organization can't read, change or delete another's rows", async () =>
   for (const list of [
     "/classes",
     "/students",
-    "/categories",
+    "/places",
     "/questions",
     "/exams",
     "/attempts",
@@ -116,9 +116,24 @@ test("rows can't point at another organization's rows", async () => {
     { classId: b.classId, students: [{ firstName: "A", lastName: "B" }] },
     400,
   );
-  const question = { categoryId: b.categoryIds[0], text: "x" };
+  const question = { placeId: b.placeIds[0], text: "x" };
   await a.admin("POST", "/questions", question, 400);
   await a.admin("PUT", `/questions/${a.questionIds[0]![0]}`, question, 400);
+
+  const mine = a.questionIds[0]!;
+  const theirs = b.questionIds[0]!;
+  for (const move of [
+    { ids: mine, placeId: b.placeIds[0] },
+    { ids: [mine[0], theirs[0]], placeId: null },
+  ]) {
+    await a.admin("POST", "/questions/move", move, 400);
+  }
+  expect((await a.admin("GET", `/questions/${mine[0]}`)).placeId).toBe(
+    a.placeIds[0],
+  );
+  const under = { name: "x", parentId: b.placeIds[0] };
+  await a.admin("POST", "/places", under, 400);
+  await a.admin("PUT", `/places/${a.placeIds[0]}`, under, 400);
 
   const { id } = await a.admin("POST", "/exams", { title: "Draft" });
   const draft = { title: "Draft", classIds: [], sections: [] };
@@ -128,7 +143,8 @@ test("rows can't point at another organization's rows", async () => {
     { ...draft, classIds: [b.classId] },
     400,
   );
-  const sections = [{ title: "x", slots: [{ categoryId: b.categoryIds[0] }] }];
+  const slots = [{ maxPoints: 1, questionIds: [theirs[0]] }];
+  const sections = [{ title: "x", slots }];
   await a.admin("PUT", `/exams/${id}`, { ...draft, sections }, 400);
 
   await a.admin(
@@ -177,7 +193,7 @@ test("every route needs a session", async () => {
     "/me",
     "/classes",
     "/students",
-    "/categories",
+    "/places",
     "/questions",
     "/exams",
     "/attempts",
@@ -237,9 +253,10 @@ test("deleting an organization deletes everything in it", async () => {
   for (const table of [
     schema.classes,
     schema.students,
-    schema.categories,
+    schema.places,
     schema.questions,
     schema.exams,
+    schema.slotQuestions,
     schema.attempts,
     schema.draws,
   ]) {

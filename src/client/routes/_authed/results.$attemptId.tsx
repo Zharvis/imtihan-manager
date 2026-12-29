@@ -173,7 +173,10 @@ function Result() {
               className="flex flex-col gap-3 break-inside-avoid border-t border-(--ui-border) pt-3"
             >
               <h3 className="text-sm font-semibold">
-                {index + 1}. {slot.categoryName}
+                {index + 1}. soru{" "}
+                <Muted className="font-normal">
+                  · {formatPoints(slot.maxPoints)} puan
+                </Muted>
               </h3>
               {slot.draw && <DrawResult draw={slot.draw} />}
               {slot.discardedDraws.map((draw) => (

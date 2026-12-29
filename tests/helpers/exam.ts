@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import type { QuestionInput } from "../../src/shared/schemas/question.js";
 import type { TestApp } from "./test-db.js";
@@ -21,13 +22,13 @@ export type Client = ReturnType<typeof createClient>;
 
 export async function addQuestions(
   admin: Client,
-  categoryId: string,
+  placeId: string | null,
   questions: Partial<QuestionInput>[],
 ) {
   const ids: string[] = [];
   for (const [index, question] of questions.entries()) {
     const { id } = await admin("POST", "/questions", {
-      categoryId,
+      placeId,
       text: `Question ${index + 1}`,
       ...question,
     });
@@ -36,7 +37,7 @@ export async function addQuestions(
   return ids;
 }
 
-/** A created exam with one class, one student and a slot for each category given. */
+/** A created exam with one class, one student and a slot for each entry given. */
 export async function createExam(
   admin: Client,
   slots: { maxPoints: number; questions: Partial<QuestionInput>[] }[],
@@ -47,14 +48,14 @@ export async function createExam(
     lastName: "Yılmaz",
     classId,
   });
-  const categoryIds: string[] = [];
+  const placeIds: string[] = [];
   const questionIds: string[][] = [];
-  for (const [index, slot] of slots.entries()) {
-    const { id } = await admin("POST", "/categories", {
-      name: `Category ${index + 1}`,
-      maxPoints: slot.maxPoints,
+  for (const slot of slots) {
+    const { id } = await admin("POST", "/places", {
+      name: `Field ${randomUUID()}`,
+      parentId: null,
     });
-    categoryIds.push(id);
+    placeIds.push(id);
     questionIds.push(await addQuestions(admin, id, slot.questions));
   }
   const { id: examId } = await admin("POST", "/exams", { title: "Oral" });
@@ -64,12 +65,15 @@ export async function createExam(
     sections: [
       {
         title: "Part 1",
-        slots: categoryIds.map((categoryId) => ({ categoryId })),
+        slots: slots.map(({ maxPoints }, index) => ({
+          maxPoints,
+          questionIds: questionIds[index],
+        })),
       },
     ],
   });
   await admin("POST", `/exams/${examId}/create`, undefined, 200);
-  return { classId, studentId, categoryIds, questionIds, examId };
+  return { classId, studentId, placeIds, questionIds, examId };
 }
 
 export async function startAttempt(

@@ -8,6 +8,11 @@ const API_ERRORS: Record<ErrorCode, string> = {
   exam_locked: "Sınav oluşturulduğu için artık düzenlenemez.",
   exam_not_ready: "Sınavda giderilmesi gereken eksikler var.",
   exam_not_available: "Bu sınav henüz kullanıma açılmadı.",
+  exam_cannot_fill:
+    "Sınavın bazı sıralarına yetecek etkin soru kalmamış. Önce arşivlenen sorularını geri alın.",
+  question_needed:
+    "Bu soru olmadan oluşturulmuş bir sınavın soruları yetmiyor. Önce o sınavı arşivleyin.",
+  place_name_taken: "Aynı yerde bu adda bir kayıt zaten var.",
   student_not_in_exam: "Öğrencinin sınıfı bu sınava atanmamış.",
   student_archived: "Öğrenci arşivlenmiş. Önce arşivden çıkarın.",
   not_your_attempt: "Bu sınavı yalnızca başlatan görevli sürdürebilir.",
@@ -16,7 +21,7 @@ const API_ERRORS: Record<ErrorCode, string> = {
   attempt_incomplete: "Bitirmek için her soruya puan verin.",
   already_drawn: "Bu sıra için zaten bir soru çekildi.",
   draw_closed: "Bu soru değiştirilmiş. Sayfayı yenileyin.",
-  no_questions_left: "Bu kategoride çekilecek başka soru kalmadı.",
+  no_questions_left: "Bu sıra için çekilecek başka soru kalmadı.",
   invalid_score: "Puan geçersiz.",
   reset_not_allowed: "Bu hesabın parolası buradan sıfırlanamaz.",
   member_elsewhere:
@@ -47,7 +52,15 @@ const AUTH_ERRORS: Record<string, string> = {
   PASSWORD_TOO_LONG: "Parola çok uzun.",
 };
 
-export function apiErrorMessage(status: number, code: unknown) {
+/** `detail` is a name the server adds for some codes. */
+export function apiErrorMessage(
+  status: number,
+  code: unknown,
+  detail?: unknown,
+) {
+  if (code === "question_needed" && typeof detail === "string") {
+    return `Bu soru olmadan “${detail}” sınavının soruları yetmiyor. Önce sınavı arşivleyin.`;
+  }
   if (typeof code === "string" && code in API_ERRORS) {
     return API_ERRORS[code as ErrorCode];
   }

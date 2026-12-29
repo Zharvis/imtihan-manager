@@ -8,11 +8,11 @@ import type { Database } from "./db/index.js";
 import { ApiError } from "./errors.js";
 import { reportError } from "./report-error.js";
 import { createAttemptRoutes } from "./routes/attempts.js";
-import { createCategoryRoutes } from "./routes/categories.js";
 import { createClassRoutes } from "./routes/classes.js";
 import { createExamRoutes } from "./routes/exams.js";
 import { createMeRoutes } from "./routes/me.js";
 import { createMemberRoutes } from "./routes/members.js";
+import { createPlaceRoutes } from "./routes/places.js";
 import { createQuestionRoutes } from "./routes/questions.js";
 import { createStudentRoutes } from "./routes/students.js";
 
@@ -42,7 +42,7 @@ function createApiRoutes(auth: Auth, db: Database) {
     .route("/members", createMemberRoutes(auth, db))
     .route("/classes", createClassRoutes(auth, db))
     .route("/students", createStudentRoutes(auth, db))
-    .route("/categories", createCategoryRoutes(auth, db))
+    .route("/places", createPlaceRoutes(auth, db))
     .route("/questions", createQuestionRoutes(auth, db))
     .route("/exams", createExamRoutes(auth, db))
     .route("/attempts", createAttemptRoutes(auth, db));
@@ -55,7 +55,7 @@ export function createApp({ auth, db, clientDir }: AppOptions) {
 
   app.onError((error, c) => {
     if (error instanceof ApiError) {
-      return c.json({ error: error.code }, error.status);
+      return c.json({ error: error.code, detail: error.detail }, error.status);
     }
     if (error instanceof HTTPException) return error.getResponse();
     reportError(error, `${c.req.method} ${c.req.path}`);
