@@ -1,4 +1,7 @@
 # Local development database, matching DATABASE_URL in .env.example.
+# Fixed, so the data volume keeps its name if the folder is renamed.
+name: sifahi-imtihan
+
 services:
   db:
     image: postgres:18-alpine
