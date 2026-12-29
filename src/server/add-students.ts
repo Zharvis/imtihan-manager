@@ -1,14 +1,55 @@
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { nameKey } from "../shared/names.js";
-import type { bulkStudentsSchema } from "../shared/schemas/student.js";
+import type { bulkStudentsSchema, studentSchema } from "../shared/schemas/student.js";
 import type { Database } from "./db/index.js";
 import { classes, organization, students } from "./db/schema.js";
 import { ApiError } from "./errors.js";
+import { generateStudentNumber } from "./student-number.js";
+
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+const lockOrganization = (tx: Transaction, organizationId: string) =>
+  tx
+    .select({ id: organization.id })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .for("no key update");
+
+/** Adds one student, with a generated number if they have none. */
+export function addStudent(
+  db: Database,
+  organizationId: string,
+  values: z.output<typeof studentSchema>,
+) {
+  return db.transaction(async (tx) => {
+    // One at a time, or a generated number could be taken by another student.
+    await lockOrganization(tx, organizationId);
+    let { studentNumber } = values;
+    if (!studentNumber) {
+      const existing = await tx
+        .select({ studentNumber: students.studentNumber })
+        .from(students)
+        .where(eq(students.organizationId, organizationId));
+      studentNumber = generateStudentNumber(takenNumbers(existing));
+    }
+    const [row] = await tx
+      .insert(students)
+      .values({ ...values, studentNumber, organizationId })
+      .returning();
+    return row!;
+  });
+}
+
+const takenNumbers = (rows: { studentNumber: string | null }[]) =>
+  new Set(
+    rows.flatMap(({ studentNumber }) => studentNumber?.toUpperCase() ?? []),
+  );
 
 /**
  * Adds a list of students, and the classes it names that don't exist yet.
  * Skips students who are already there, so a list can be added again.
+ * Students without a number get a generated one.
  */
 export function addStudents(
   db: Database,
@@ -17,11 +58,7 @@ export function addStudents(
 ) {
   return db.transaction(async (tx) => {
     // One list at a time, or two could create the same class or students.
-    await tx
-      .select({ id: organization.id })
-      .from(organization)
-      .where(eq(organization.id, organizationId))
-      .for("no key update");
+    await lockOrganization(tx, organizationId);
 
     const classRows = await tx
       .select({ id: classes.id, name: classes.name })
@@ -76,9 +113,11 @@ export function addStudents(
       for (const { id, name } of created) classIds.set(nameKey(name), id);
     }
     if (added.length > 0) {
+      const taken = takenNumbers([...existing, ...added]);
       await tx.insert(students).values(
         added.map(({ className, ...row }) => ({
           ...row,
+          studentNumber: row.studentNumber ?? generateStudentNumber(taken),
           organizationId,
           classId: className
             ? classIds.get(nameKey(className))!

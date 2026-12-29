@@ -10,8 +10,8 @@ Built on this template: your facility is one organization. The interface is Turk
 - Nobody can delete an organization from the app.
 
 ## Classes, students and questions
-- A student has a first name, last name, optional student number and one class.
-- Students can be added in bulk by pasting rows from a spreadsheet, up to 1000 at a time. A class column puts them in classes, creating missing ones. Students already there are skipped: the same number and name, or without a number the same name in the same class.
+- A student has a first name, last name, student number and one class. A student added without a number gets a generated one of 4 letters and digits that no other student in the organization has. Numbers typed by hand aren't checked for duplicates.
+- Students can be added in bulk by pasting rows from a spreadsheet, up to 1000 at a time. The columns are first name, last name, class and number, unless a header row says otherwise. A class column puts them in classes, creating missing ones. Students already there are skipped: the same number and name, or without a number in the list the same name in the same class.
 - A student who left can be archived: they can't be examined, but their results stay. An admin can also erase a student for good, with all their attempts, scores and notes.
 - A category has a name and one maximum score shared by all its questions, so every student's exam has the same total.
 - A question has a category, text, optional model answer and optional criteria. Used questions are archived, not deleted, so the history stays complete.

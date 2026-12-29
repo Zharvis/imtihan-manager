@@ -175,7 +175,8 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await page.getByRole("button", { name: "CSV indir" }).click();
   const csv = await readFile(await (await download).path(), "utf8");
   expect(csv).toContain("\uFEFFTarih;Öğrenci;");
-  expect(csv).toContain(";Ayşe Yılmaz;;9-A;Fen sözlüsü;");
+  // Added without a number, so the app made one.
+  expect(csv).toMatch(/;Ayşe Yılmaz;[A-Z\d]{4};9-A;Fen sözlüsü;/);
 
   // An archived exam leaves the examiner's list, and comes back.
   await page.getByRole("link", { name: "Sınavlar" }).click();

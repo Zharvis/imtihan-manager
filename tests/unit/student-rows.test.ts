@@ -17,8 +17,8 @@ test("reads columns in the default order, with any separator", () => {
   ];
   for (const separator of ["\t", ";", ","]) {
     const text = [
-      ["Ayşe Nur", "Yılmaz", "12", "9-A"],
-      ["Ali", ' "Kaya" ', "", "9-B"],
+      ["Ayşe Nur", "Yılmaz", "9-A", "12"],
+      ["Ali", ' "Kaya" ', "9-B"],
     ]
       .map((cells) => cells.join(separator))
       .join("\r\n");
@@ -36,15 +36,16 @@ test("follows a header row and ignores columns it doesn't know", () => {
 });
 
 test("splits full names at the last word", () => {
-  expect(read("Ayşe Nur Yılmaz\nAli Kaya, 12, 9-A")).toEqual([
+  expect(read("Ayşe Nur Yılmaz\nAli Kaya, 9-A, 12\nCan Er, 9-B")).toEqual([
     ["Ayşe Nur", "Yılmaz", "", "", null],
     ["Ali", "Kaya", "12", "9-A", null],
+    ["Can", "Er", "", "9-B", null],
   ]);
 });
 
 test("reports what's wrong with a row, by its line in the text", () => {
   const rows = parseStudentRows(
-    `\nAli\n,Kaya\nAli,Kaya\n${"x".repeat(201)},Kaya,,9-A`,
+    `\nAli\n,Kaya\nAli,Kaya\n${"x".repeat(201)},Kaya,9-A`,
     true,
   );
   expect(rows.map(({ line, problem }) => [line, problem])).toEqual([

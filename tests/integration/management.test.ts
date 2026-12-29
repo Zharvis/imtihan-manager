@@ -68,6 +68,8 @@ test("an invited admin can manage, like the owner", async () => {
   await createClient(app, member.cookie)("POST", "/classes", { name: "10-B" });
 });
 
+const generatedNumber = /^(?=.*\d)(?=.*[A-Z])[A-Z\d]{4}$/;
+
 test("classes sort by number, and can't be deleted with students", async () => {
   const org = await app.createOrgWithOwner("Classes");
   const call = createClient(app, org.cookie);
@@ -86,7 +88,7 @@ test("classes sort by number, and can't be deleted with students", async () => {
     studentNumber: " ",
     classId: ids["9-C"],
   });
-  expect(student.studentNumber).toBeNull();
+  expect(student.studentNumber).toMatch(generatedNumber);
   const path = `/classes/${ids["9-C"]}`;
   expect(await call("DELETE", path, undefined, 409)).toEqual({
     error: "in_use",
@@ -121,6 +123,15 @@ test("adds students in bulk, with their classes, and skips known ones", async ()
     { name: "9-I", studentCount: 2 },
     { name: "10-A", studentCount: 1 },
   ]);
+  // Students without a number get their own; a given number is kept.
+  const numbers: string[] = (await call("GET", "/students")).map(
+    (row: { studentNumber: string }) => row.studentNumber,
+  );
+  expect(new Set(numbers).size).toBe(3);
+  expect(numbers).toContain("12");
+  for (const number of numbers.filter((value) => value !== "12")) {
+    expect(number).toMatch(generatedNumber);
+  }
 
   expect(await call("POST", "/students/bulk", body)).toMatchObject({
     added: 0,

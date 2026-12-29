@@ -194,6 +194,9 @@ function StudentFields({
       <TextField
         label="Öğrenci numarası (isteğe bağlı)"
         name="studentNumber"
+        description={
+          student ? undefined : "Boş bırakırsanız 4 karakterlik bir numara verilir."
+        }
         defaultValue={student?.studentNumber ?? ""}
         autoComplete="off"
         maxLength={50}
