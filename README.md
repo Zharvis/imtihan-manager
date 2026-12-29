@@ -1,6 +1,6 @@
-# Oral exam app
+# sifahi-imtihan
 
-Teachers prepare oral exams from a question bank, draw random questions for each student, score the answers and see the history. [SPEC.md](./SPEC.md) describes how it works. Built with React, TanStack Router and Query, Hono, Drizzle, Better Auth and Postgres, and deployed as one container. Conventions are in [AGENTS.md](./AGENTS.md).
+An oral exam app: teachers prepare oral exams from a question bank, draw random questions for each student, score the answers and see the history. [SPEC.md](./SPEC.md) describes how it works. Built with React, TanStack Router and Query, Hono, Drizzle, Better Auth and Postgres, and deployed as one container. Conventions are in [AGENTS.md](./AGENTS.md).
 
 ## Local development
 
