@@ -18,6 +18,9 @@ const API_ERRORS: Record<ErrorCode, string> = {
   draw_closed: "Bu soru değiştirilmiş. Sayfayı yenileyin.",
   no_questions_left: "Bu kategoride çekilecek başka soru kalmadı.",
   invalid_score: "Puan geçersiz.",
+  reset_not_allowed: "Bu hesabın parolası buradan sıfırlanamaz.",
+  member_elsewhere:
+    "Bu kişi başka bir kurumun da üyesi. Parolasını yalnızca sistem yöneticisi sıfırlayabilir.",
   internal: "Bir şeyler ters gitti. Tekrar deneyin.",
 };
 
@@ -38,6 +41,8 @@ const AUTH_ERRORS: Record<string, string> = {
     "Bu üyenin rolünü değiştirme yetkiniz yok.",
   YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
     "Bu üyeyi çıkarma yetkiniz yok.",
+  INVALID_TOKEN:
+    "Bağlantı geçersiz ya da süresi dolmuş. Yöneticinizden yeni bir bağlantı isteyin.",
   PASSWORD_TOO_SHORT: "Parola çok kısa.",
   PASSWORD_TOO_LONG: "Parola çok uzun.",
 };

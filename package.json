@@ -26,6 +26,8 @@
     "db:seed": "tsx src/server/seed.ts",
     "org:create": "tsx src/server/create-org.ts",
     "org:create:prod": "NODE_ENV=production node dist/server/create-org.js",
+    "password:reset": "tsx src/server/reset-password.ts",
+    "password:reset:prod": "NODE_ENV=production node dist/server/reset-password.js",
     "lint": "oxlint",
     "preview": "vite preview"
   },

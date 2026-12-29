@@ -15,6 +15,7 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAdminRouteImport } from './routes/_authed/_admin'
 import { Route as AuthedMembersRouteImport } from './routes/_authed/members'
 import { Route as InviteInvitationIdRouteImport } from './routes/invite.$invitationId'
+import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
 import { Route as AuthedAdminCategoriesRouteImport } from './routes/_authed/_admin/categories'
 import { Route as AuthedAttemptsAttemptIdRouteImport } from './routes/_authed/attempts.$attemptId'
 import { Route as AuthedResultsIndexRouteImport } from './routes/_authed/results.index'
@@ -55,6 +56,11 @@ const AuthedMembersRoute = AuthedMembersRouteImport.update({
 const InviteInvitationIdRoute = InviteInvitationIdRouteImport.update({
   id: '/invite/$invitationId',
   path: '/invite/$invitationId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordTokenRoute = ResetPasswordTokenRouteImport.update({
+  id: '/reset-password/$token',
+  path: '/reset-password/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedAdminCategoriesRoute = AuthedAdminCategoriesRouteImport.update({
@@ -132,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/members': typeof AuthedMembersRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/categories': typeof AuthedAdminCategoriesRoute
   '/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
   '/results/$attemptId': typeof AuthedResultsAttemptIdRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthedIndexRoute
   '/members': typeof AuthedMembersRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/categories': typeof AuthedAdminCategoriesRoute
   '/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
   '/results/$attemptId': typeof AuthedResultsAttemptIdRoute
@@ -172,6 +180,7 @@ export interface FileRoutesById {
   '/_authed/_admin': typeof AuthedAdminRouteWithChildren
   '/_authed/members': typeof AuthedMembersRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/_admin/categories': typeof AuthedAdminCategoriesRoute
   '/_authed/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/members'
     | '/invite/$invitationId'
+    | '/reset-password/$token'
     | '/categories'
     | '/attempts/$attemptId'
     | '/results/$attemptId'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/'
     | '/members'
     | '/invite/$invitationId'
+    | '/reset-password/$token'
     | '/categories'
     | '/attempts/$attemptId'
     | '/results/$attemptId'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/_authed/_admin'
     | '/_authed/members'
     | '/invite/$invitationId'
+    | '/reset-password/$token'
     | '/_authed/'
     | '/_authed/_admin/categories'
     | '/_authed/attempts/$attemptId'
@@ -253,6 +265,7 @@ export interface RootRouteChildren {
   AuthedRoute: typeof AuthedRouteWithChildren
   LoginRoute: typeof LoginRoute
   InviteInvitationIdRoute: typeof InviteInvitationIdRoute
+  ResetPasswordTokenRoute: typeof ResetPasswordTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -297,6 +310,13 @@ declare module '@tanstack/react-router' {
       path: '/invite/$invitationId'
       fullPath: '/invite/$invitationId'
       preLoaderRoute: typeof InviteInvitationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password/$token': {
+      id: '/reset-password/$token'
+      path: '/reset-password/$token'
+      fullPath: '/reset-password/$token'
+      preLoaderRoute: typeof ResetPasswordTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authed/_admin/categories': {
@@ -448,6 +468,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthedRoute: AuthedRouteWithChildren,
   LoginRoute: LoginRoute,
   InviteInvitationIdRoute: InviteInvitationIdRoute,
+  ResetPasswordTokenRoute: ResetPasswordTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

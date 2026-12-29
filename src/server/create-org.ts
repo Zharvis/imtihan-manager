@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createAuth } from "./auth.js";
 import { db, pool } from "./db/index.js";
 import { user } from "./db/schema.js";
+import { revokeResetTokens } from "./password-reset.js";
 
 const inputSchema = z.object({
   ORG_NAME: z.string().trim().min(1),
@@ -43,6 +44,8 @@ async function createOrg() {
   await auth.api.createOrganization({
     body: { name: ORG_NAME, slug: ORG_SLUG, userId: owner.id },
   });
+  // One made by an admin of another organization must not open this one.
+  await revokeResetTokens(db, owner.id);
   console.log(`Created ${ORG_NAME} (${ORG_SLUG}), owned by ${OWNER_EMAIL}`);
 }
 

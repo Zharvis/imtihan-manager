@@ -17,6 +17,8 @@ export const ERROR_CODES = [
   "draw_closed",
   "no_questions_left",
   "invalid_score",
+  "reset_not_allowed",
+  "member_elsewhere",
   "internal",
 ] as const;
 
