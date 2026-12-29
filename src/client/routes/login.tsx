@@ -72,6 +72,10 @@ function Login() {
       <Muted>
         Hesabınız yok mu? Kurum yöneticinizden davet bağlantısı isteyin.
       </Muted>
+      <Muted>
+        Parolanızı mı unuttunuz? Yöneticinizden parola sıfırlama bağlantısı
+        isteyin.
+      </Muted>
     </AuthCard>
   );
 }

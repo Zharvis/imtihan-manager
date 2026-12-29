@@ -21,6 +21,12 @@ After changing `src/server/db/schema.ts`, run `pnpm db:generate` and `pnpm db:mi
 
 Sign-up is by invitation only. `org:create` creates an organization and its owner; leave out `OWNER_PASSWORD` to give an existing user another organization. Owners and admins invite people on the Members page, as an examiner or an admin, and send them the link themselves, since no email provider is set up. They also change roles and remove people there.
 
+Someone who forgets their password asks an admin, who creates a reset link on the Members page and sends it to them. It works once, for 24 hours, and signs the person out everywhere else. The page refuses owners and people who belong to another organization too, because the link gives access to the whole account. For them, run this in the container's terminal (locally, `pnpm password:reset`) and send them the link it prints:
+
+```bash
+USER_EMAIL=person@example.com node dist/server/reset-password.js
+```
+
 ## Tests
 
 - `pnpm test`: unit and integration tests on in-memory PGlite; needs no services.

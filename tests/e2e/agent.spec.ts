@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { agentOwner, password } from "./config.js";
-import { guestPage } from "./helpers.js";
+import { guestPage, signUp } from "./helpers.js";
 
 interface Entry {
   ref: string;
@@ -30,6 +30,14 @@ async function provideModelContext(page: Page) {
     });
   });
 }
+
+/** After a page load, which drops the tools until the app offers them again. */
+const bridgeReady = (page: Page) =>
+  page.waitForFunction(() =>
+    (window as unknown as { agentTools: Map<string, Tool> }).agentTools.has(
+      "act",
+    ),
+  );
 
 const call = <T>(page: Page, name: string, input: object = {}) =>
   page.evaluate(
@@ -262,5 +270,40 @@ test("an agent can use every page, and asks before it matters", async ({
   ).toBeVisible();
   await readLabels(page);
   expect(JSON.stringify(await call(page, "snapshot"))).not.toContain("/invite/");
+
+  const link = await page
+    .getByLabel("Davet bağlantısı: someone@example.com")
+    .inputValue();
+  const guest = await guestPage(browser);
+  await signUp(guest, link, "someone@example.com");
+  await expect(guest.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
+  await guest.context().close();
+  await page.reload();
+  await bridgeReady(page);
+  await expect(
+    page.getByRole("button", { name: "Parola sıfırla someone@example.com" }),
+  ).toBeVisible();
+  await run(page, [["Parola sıfırla someone@example.com", "press"]]);
+  await run(page, [["Evet, bağlantı oluştur", "press"]]);
+  expect(prompts.at(-1)).toContain("tek kullanımlık bir bağlantı");
+  const resetField = page.getByLabel(
+    "Parola sıfırlama bağlantısı: someone@example.com",
+  );
+  await expect(resetField).toBeVisible();
+  await readLabels(page);
+  expect(JSON.stringify(await call(page, "snapshot"))).not.toContain(
+    "/reset-password/",
+  );
+
+  await page.goto(await resetField.inputValue());
+  await heading("Yeni parola belirleyin");
+  await bridgeReady(page);
+  await readLabels(page);
+  await run(page, [
+    ["Parola", "setValue", "set-by-an-agent"],
+    ["Parolayı kaydet", "press"],
+  ]);
+  await heading("Parolanız değişti");
+  await readLabels(page);
   await page.context().close();
 });

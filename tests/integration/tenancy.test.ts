@@ -22,7 +22,19 @@ async function createOrgWithExam(name: string) {
     "POST",
     `/attempts/${attempt.id}/slots/${attempt.slotIds[0]}/draw`,
   );
-  return { ...owner, ...exam, admin, attempt, drawId: drawId as string };
+  const { userId } = await app.addMember(owner.organizationId);
+  const [examiner] = await app.db
+    .select({ id: schema.member.id })
+    .from(schema.member)
+    .where(eq(schema.member.userId, userId));
+  return {
+    ...owner,
+    ...exam,
+    admin,
+    attempt,
+    drawId: drawId as string,
+    memberId: examiner!.id,
+  };
 }
 
 type Org = Awaited<ReturnType<typeof createOrgWithExam>>;
@@ -33,6 +45,7 @@ function routesInto(org: Org): [string, string, unknown?][] {
   const attempt = `/attempts/${org.attempt.id}`;
   const draw = `${attempt}/draws/${org.drawId}`;
   return [
+    ["POST", `/members/${org.memberId}/password-reset`],
     ["GET", `/classes/${org.classId}`],
     ["PUT", `/classes/${org.classId}`, { name: "x" }],
     ["DELETE", `/classes/${org.classId}`],

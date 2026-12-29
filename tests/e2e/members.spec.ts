@@ -75,6 +75,44 @@ test("an admin changes a member's role, then removes them", async ({
   await guest.context().close();
 });
 
+test("a member who forgot their password gets back in with a link", async ({
+  page,
+  browser,
+}) => {
+  const email = "forgetful@example.com";
+  const invitation = await createInvitation(page, email, "Sınav görevlisi");
+  const guest = await guestPage(browser);
+  await signUp(guest, invitation, email);
+  await expect(guest.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: `Parola sıfırla ${email}` }).click();
+  await page.getByRole("button", { name: "Evet, bağlantı oluştur" }).click();
+  const link = await page
+    .getByLabel(`Parola sıfırlama bağlantısı: ${email}`)
+    .inputValue();
+
+  const newPassword = "forgetful-no-more";
+  const setPassword = async () => {
+    await guest.goto(link);
+    await guest.getByRole("textbox", { name: "Parola" }).fill(newPassword);
+    await guest.getByRole("button", { name: "Parolayı kaydet" }).click();
+  };
+  await setPassword();
+  await expect(
+    guest.getByRole("heading", { name: "Parolanız değişti" }),
+  ).toBeVisible();
+  await guest.getByRole("link", { name: "Giriş yap" }).click();
+  await guest.getByLabel("E-posta").fill(email);
+  await guest.getByRole("textbox", { name: "Parola" }).fill(newPassword);
+  await guest.getByRole("button", { name: "Giriş yap" }).click();
+  await expect(guest.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
+
+  await setPassword();
+  await expect(guest.getByRole("alert")).toContainText("Bağlantı geçersiz");
+  await guest.context().close();
+});
+
 test("a revoked invitation link stops working", async ({ page, browser }) => {
   const email = "revoked@example.com";
   const link = await createInvitation(page, email, "Sınav görevlisi");

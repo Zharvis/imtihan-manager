@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { parseResponse } from "hono/client";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { SelectField, TextField } from "../../components/fields.tsx";
@@ -7,7 +8,12 @@ import { Button } from "../../components/ui/button.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
 import { List, ListRow } from "../../components/ui/list.tsx";
 import { INVITE_ROLE_OPTIONS, roleLabel } from "../../lib/labels.ts";
-import { isAdminRole, type InviteRole } from "../../../shared/roles.ts";
+import {
+  isAdminRole,
+  isOwnerRole,
+  type InviteRole,
+} from "../../../shared/roles.ts";
+import { api, request } from "../../lib/api.ts";
 import { authClient } from "../../lib/auth.ts";
 import { useOrganization } from "../../lib/organization.ts";
 import { membersQuery, unwrap } from "../../lib/queries.ts";
@@ -17,6 +23,8 @@ export const Route = createFileRoute("/_authed/members")({
 });
 
 const inviteUrl = (id: string) => `${window.location.origin}/invite/${id}`;
+const resetUrl = (token: string) =>
+  `${window.location.origin}/reset-password/${token}`;
 
 function Members() {
   const { queryClient } = Route.useRouteContext();
@@ -62,6 +70,17 @@ function Members() {
     onSettled: refresh,
   });
 
+  const resetPassword = useMutation({
+    mutationFn: ({ memberId }: { memberId: string; email: string }) =>
+      request(
+        parseResponse(
+          api.members[":id"]["password-reset"].$post({
+            param: { id: memberId },
+          }),
+        ),
+      ),
+  });
+
   const pending =
     members.data?.invitations.filter(
       (invitation) =>
@@ -73,8 +92,41 @@ function Members() {
     <div className="flex flex-col gap-6">
       <PageHeader title={`${organization.name} üyeleri`} />
       <ErrorMessage
-        error={members.error ?? changeRole.error ?? remove.error}
+        error={
+          members.error ??
+          changeRole.error ??
+          remove.error ??
+          resetPassword.error
+        }
       />
+      {resetPassword.data && (
+        <section className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="grow" data-agent-secret>
+              <TextField
+                label={`Parola sıfırlama bağlantısı: ${resetPassword.variables.email}`}
+                name="password-reset"
+                value={resetUrl(resetPassword.data.token)}
+                readOnly
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </div>
+            <Button
+              onClick={() =>
+                navigator.clipboard.writeText(
+                  resetUrl(resetPassword.data.token),
+                )
+              }
+            >
+              Sıfırlama bağlantısını kopyala
+            </Button>
+          </div>
+          <Muted>
+            Bağlantıyı yalnızca bu kişiye iletin. Bir kez kullanılabilir, 24 saat
+            geçerlidir ve bu sayfadan ayrılınca yeniden gösterilmez.
+          </Muted>
+        </section>
+      )}
       {members.isPending && <p>Yükleniyor…</p>}
       {members.data && (
         <List label="Üyeler">
@@ -83,7 +135,7 @@ function Members() {
             const canManage =
               organization.isAdmin &&
               userId !== organization.userId &&
-              !role.split(",").includes("owner");
+              !isOwnerRole(role);
             return (
               <ListRow key={id}>
                 <span className="grow wrap-anywhere">
@@ -111,6 +163,18 @@ function Members() {
                     >
                       {isAdmin ? "Görevli yap" : "Yönetici yap"}
                       <span className="sr-only"> {user.email}</span>
+                    </ConfirmButton>
+                    <ConfirmButton
+                      destructive={false}
+                      title="Parola sıfırlansın mı?"
+                      description={`${user.name} (${user.email}) için tek kullanımlık bir bağlantı oluşturulur. Bağlantıyı açan kişi yeni parolayı belirler ve hesaba girebilir. Önceki sıfırlama bağlantısı geçersiz olur.`}
+                      confirmLabel="Evet, bağlantı oluştur"
+                      disabled={resetPassword.isPending}
+                      onConfirm={() =>
+                        resetPassword.mutate({ memberId: id, email: user.email })
+                      }
+                    >
+                      Parola sıfırla<span className="sr-only"> {user.email}</span>
                     </ConfirmButton>
                     <ConfirmButton
                       title="Üye çıkarılsın mı?"

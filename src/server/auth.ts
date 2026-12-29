@@ -7,6 +7,7 @@ import { INVITATION_HEADER } from "../shared/invitation.js";
 import { db, type Database } from "./db/index.js";
 import * as schema from "./db/schema.js";
 import { env } from "./env.js";
+import { revokeResetTokens } from "./password-reset.js";
 
 interface AuthOptions {
   /** Skips the invitation check. Only for trusted code such as create-org.ts. */
@@ -45,7 +46,12 @@ export function createAuth(
     }),
     emailAndPassword: {
       enabled: true,
+      // Links come from an admin or reset-password.ts. Without sendResetPassword,
+      // nobody can request one through the API.
+      revokeSessionsOnPasswordReset: true,
     },
+    // So a database backup holds no usable reset links.
+    verification: { storeIdentifier: "hashed" },
     // Organizations are created with `pnpm org:create`, not by users.
     plugins: [
       organization({
@@ -53,6 +59,11 @@ export function createAuth(
         // It would take every exam and result along.
         disableOrganizationDeletion: true,
         invitationExpiresIn: 7 * 24 * 60 * 60,
+        organizationHooks: {
+          // A link made by one organization's admin must not open the next one.
+          afterAcceptInvitation: ({ user }) =>
+            revokeResetTokens(database, user.id),
+        },
       }),
     ],
     trustedOrigins: [env.BETTER_AUTH_URL],
