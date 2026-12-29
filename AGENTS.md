@@ -82,3 +82,17 @@ pnpm build
 ```
 
 Also run `pnpm lint`, and `pnpm test:e2e` after changing auth, routing or UI (it needs `pnpm db:up`).
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are tracked in GitHub Issues on `Zharvis/sifahi-imtihan`, using the `gh` CLI. The repo is public, so issues are too. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed. See `docs/agents/domain.md`.
