@@ -61,6 +61,10 @@ It restores the file into a throwaway Docker container and prints the row counts
 
 Erasing a student doesn't reach into older backups. They're gone once those backups expire, so don't keep backups longer than you need. After restoring one, erase again anyone who was erased since.
 
+## Privacy
+
+[docs/datenschutz.md](./docs/datenschutz.md) is a draft, in German, of what to agree with a school before entering real data.
+
 ## Monitoring
 
 - `GET /api/ready` answers 200 when the app and its database work, and 503 when the database doesn't. Point an uptime monitor at it.
