@@ -11,7 +11,7 @@ const linkClass = cva(
       variant: {
         text: "[font:inherit] text-(--app-link) underline decoration-current/40 hover:decoration-current",
         brand: "font-semibold text-(--ui-foreground) no-underline",
-        nav: "py-1 font-normal text-(--ui-muted-foreground) no-underline hover:text-(--ui-foreground) aria-[current=page]:font-medium aria-[current=page]:text-(--ui-foreground)",
+        nav: "inline-flex min-h-11 items-center rounded-none border-y-2 border-transparent font-medium whitespace-nowrap text-(--ui-muted-foreground) no-underline -outline-offset-2 hover:text-(--ui-foreground) aria-[current=page]:border-b-(--ui-primary) aria-[current=page]:font-semibold aria-[current=page]:text-(--app-link) lg:min-h-16",
       },
     },
     defaultVariants: { variant: "text" },

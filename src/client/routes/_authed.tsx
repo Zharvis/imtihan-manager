@@ -6,12 +6,11 @@ import {
   redirect,
   useRouter,
 } from "@tanstack/react-router";
+import { AppHeader } from "../components/app-header.tsx";
 import { ErrorMessage } from "../components/error-message.tsx";
-import { Button } from "../components/ui/button.tsx";
 import { Muted } from "../components/page.tsx";
 import { LegalLinks } from "../components/legal-page.tsx";
 import { ThemePicker } from "../components/theme-picker.tsx";
-import { OrgSwitcher } from "../components/org-switcher.tsx";
 import { authClient } from "../lib/auth.ts";
 import {
   meQuery,
@@ -20,7 +19,6 @@ import {
   unwrap,
 } from "../lib/queries.ts";
 import { OrganizationContext } from "../lib/organization.ts";
-import { AppLink } from "../components/ui/app-link.tsx";
 
 export const Route = createFileRoute("/_authed")({
   beforeLoad: async ({ context, location }) => {
@@ -32,17 +30,6 @@ export const Route = createFileRoute("/_authed")({
     context.queryClient.ensureQueryData(organizationsQuery),
   component: AuthedLayout,
 });
-
-const EXAMINER_LINKS = [
-  { to: "/", label: "Sınav yap" },
-  { to: "/results", label: "Sonuçlar" },
-] as const;
-
-const ADMIN_LINKS = [
-  { to: "/exams", label: "Sınavlar" },
-  { to: "/questions", label: "Sorular" },
-  { to: "/classes", label: "Sınıflar" },
-] as const;
 
 function AuthedLayout() {
   const router = useRouter();
@@ -69,45 +56,17 @@ function AuthedLayout() {
   if (!session) return <Navigate to="/login" />;
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8 p-4 sm:p-6">
-      <header className="flex flex-wrap items-center gap-4 print:hidden">
-        <AppLink to="/" variant="brand">
-          Imtihan Manager
-        </AppLink>
-        <OrgSwitcher
-          organizations={organizations}
-          activeId={active?.id ?? null}
-        />
-        <Muted className="wrap-anywhere sm:ms-auto">{session.user.email}</Muted>
-        <Button
-          disabled={signOut.isPending}
-          onClick={() => signOut.mutate()}
-        >
-          Çıkış yap
-        </Button>
+    <div className="flex min-h-svh flex-col">
+      <AppHeader
+        organizations={organizations}
+        activeId={active?.id ?? null}
+        email={session.user.email}
+        isAdmin={me.data?.isAdmin ?? false}
+        onSignOut={() => signOut.mutateAsync()}
+      />
+      {/* A page asks for more room with data-wide. */}
+      <main className="mx-auto w-full max-w-5xl grow p-4 has-data-wide:max-w-6xl sm:p-6 lg:py-8">
         <ErrorMessage error={signOut.error} />
-        <nav
-          aria-label="Ana menü"
-          className="flex basis-full flex-wrap gap-x-4 gap-y-2"
-        >
-          {[...EXAMINER_LINKS, ...(me.data?.isAdmin ? ADMIN_LINKS : [])].map(
-            ({ to, label }) => (
-              <AppLink
-                key={to}
-                to={to}
-                activeOptions={{ exact: to === "/", includeSearch: false }}
-                variant="nav"
-              >
-                {label}
-              </AppLink>
-            ),
-          )}
-          <AppLink to="/members" variant="nav">
-            Üyeler
-          </AppLink>
-        </nav>
-      </header>
-      <main>
         {active ? (
           <>
             <ErrorMessage error={me.error} />
@@ -129,7 +88,7 @@ function AuthedLayout() {
           </p>
         )}
       </main>
-      <footer className="flex flex-wrap items-center justify-center gap-4 text-xs print:hidden">
+      <footer className="flex flex-wrap items-center justify-center gap-4 p-4 text-xs sm:p-6 print:hidden">
         <ThemePicker />
         <Muted>Sürüm {import.meta.env.VITE_APP_VERSION}</Muted>
         <LegalLinks />

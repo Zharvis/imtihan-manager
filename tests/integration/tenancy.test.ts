@@ -107,6 +107,7 @@ test("one organization can't read, change or delete another's rows", async () =>
     "/questions",
     "/question-sets",
     "/exams",
+    "/exams/progress",
     "/attempts",
   ]) {
     const mine = await a.admin("GET", list);
@@ -116,6 +117,7 @@ test("one organization can't read, change or delete another's rows", async () =>
     for (const row of mine) expect(theirIds, list).not.toContain(row.id);
   }
 
+  expect(await a.admin("GET", `/attempts?examId=${b.examId}`)).toEqual([]);
   expect(await b.admin("GET", `/attempts/${b.attempt.id}`)).toEqual(before);
   await b.admin("GET", `/questions/${b.questionIds[0]![0]}`);
   await b.admin("GET", `/question-sets/${b.setId}`);

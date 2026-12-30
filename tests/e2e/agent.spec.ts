@@ -121,7 +121,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await heading("Sınav yap");
 
   expect(await readLabels(page)).toEqual(
-    expect.arrayContaining(["Kurum", "Sınıflar", "Sınav", "Öğrenci"]),
+    expect.arrayContaining(["Kurum", "Sınıflar", "Hesap"]),
   );
   await run(page, [["Sınıflar", "press"]]);
   await heading("Sınıflar");
@@ -362,10 +362,14 @@ test("an agent can use every page, and asks before it matters", async ({
 
   await run(page, [["Sınav yap", "press"]]);
   await heading("Sınav yap");
-  await run(page, [["Sınav", "setValue", "Tarih sözlüsü"]]);
-  await expect(page.getByRole("combobox", { name: "Öğrenci" })).toBeEnabled();
-  await run(page, [["Öğrenci", "setValue", "Deniz Arslan · 7-C · 12"]]);
-  await run(page, [["Sınavı başlat", "press"]]);
+  // The only exam is picked by itself, and the class is sorted by name.
+  await expect(page.getByRole("heading", { name: "Tarih sözlüsü" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Başlat Ece Kurt" }),
+  ).toBeVisible();
+  await readLabels(page);
+  await run(page, [["Sonrakine geç", "press"]]);
+  await run(page, [["Başlat Deniz Arslan", "press"]]);
   await heading("Deniz Arslan");
   await expect(page.getByLabel("Not")).toBeVisible();
   const asked = prompts.length;

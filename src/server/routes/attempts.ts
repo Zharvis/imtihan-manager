@@ -272,13 +272,14 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
   return new Hono<TenantEnv>()
     .use(requireTenant(auth, db))
     .get("/", zValidator("query", attemptFilterSchema), async (c) => {
-      const { status, mine } = c.req.valid("query");
+      const { status, mine, examId } = c.req.valid("query");
       const rows = await listAttempts(
         db,
         and(
           visibleAttempts(c),
           status ? eq(attempts.status, status) : undefined,
           mine ? eq(attempts.examinerId, c.get("userId")) : undefined,
+          examId ? eq(attempts.examId, examId) : undefined,
         ),
       );
       return c.json(rows);

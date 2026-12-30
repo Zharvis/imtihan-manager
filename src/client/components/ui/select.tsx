@@ -8,18 +8,23 @@ import {
   SelectTrigger as TriggerPrimitive,
   SelectValue,
 } from "@ui-sdk/react/select";
+import type { ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { fieldClass, popupMotion, type PartProps } from "./styles.ts";
 
 export { Select, SelectItem, SelectList };
 
+/** Shows the value, unless it's given a text of its own. */
 export function SelectTrigger({
   className,
+  children = <SelectValue className="min-w-0 truncate" />,
   ...props
-}: Omit<PartProps<typeof TriggerPrimitive>, "children">) {
+}: Omit<PartProps<typeof TriggerPrimitive>, "children"> & {
+  children?: ReactNode;
+}) {
   return (
-    <TriggerPrimitive className={cn(fieldClass, className)} {...props}>
-      <SelectValue />
+    <TriggerPrimitive className={cn(fieldClass, "[&>svg]:shrink-0", className)} {...props}>
+      {children}
     </TriggerPrimitive>
   );
 }

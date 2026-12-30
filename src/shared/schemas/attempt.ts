@@ -24,6 +24,7 @@ export const startAttemptSchema = z.object({
 export const attemptFilterSchema = z.object({
   status: z.enum(ATTEMPT_STATUSES).optional(),
   mine: z.literal("true").optional(),
+  examId: z.uuid().optional(),
 });
 
 export const slotParamSchema = z.object({ id: z.uuid(), slotId: z.uuid() });

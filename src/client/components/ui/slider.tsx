@@ -27,10 +27,10 @@ export function Slider({
     <Primitive thumbAlignment="edge" className={cn(className)} {...props}>
       <SliderControl className="h-8 cursor-pointer">
         <SliderTrack className="bg-(--ui-input)">
-          <SliderIndicator />
+          <SliderIndicator className="bg-(--ui-foreground)" />
           <SliderThumb
             aria-label={label}
-            className="size-5 border-2 outline-offset-2 has-focus-visible:outline-2 has-focus-visible:outline-(--ui-ring)"
+            className="size-5 border-2 border-(--ui-foreground) outline-offset-2 has-focus-visible:outline-2 has-focus-visible:outline-(--ui-ring)"
           />
         </SliderTrack>
       </SliderControl>

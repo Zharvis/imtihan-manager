@@ -175,8 +175,6 @@ test("a question set goes from the bank or a list to a result", async ({
 
   // Starting the exam draws a set, which fills both slots.
   await page.getByRole("link", { name: "Sınav yap" }).click();
-  await choose(page, "Sınav", "Din sözlüsü");
-  await choose(page, "Öğrenci", "Ayşe Yılmaz");
   await page.getByRole("button", { name: "Sınavı başlat" }).click();
   await expect(page.getByText("setin 1/2. sorusu")).toBeVisible();
   const first = page.getByText(/^(İhlas|Felak|Nas)'ı okuyun$/);

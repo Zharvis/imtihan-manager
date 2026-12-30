@@ -1,16 +1,23 @@
 import type { ReactNode } from "react";
+import { cn } from "./cn.ts";
 
 export function List({
   label,
+  flush,
   children,
 }: {
   label: string;
+  /** Under something that already ends in a line. */
+  flush?: boolean;
   children: ReactNode;
 }) {
   return (
     <ul
       aria-label={label}
-      className="divide-y divide-(--ui-border) border-y border-(--ui-border)"
+      className={cn(
+        "divide-y divide-(--ui-border) border-b border-(--ui-border)",
+        !flush && "border-t",
+      )}
     >
       {children}
     </ul>

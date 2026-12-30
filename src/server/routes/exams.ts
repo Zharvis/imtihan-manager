@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
@@ -11,6 +11,7 @@ import { isFixed, isLinked } from "../../shared/slot-kinds.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import {
+  attempts,
   classes,
   examClasses,
   examSections,
@@ -123,6 +124,44 @@ export function createExamRoutes(auth: Auth, db: Database) {
               : isNull(exams.archivedAt),
           ),
         )
+        .orderBy(desc(exams.createdAt), desc(exams.id));
+      return c.json(rows);
+    })
+    // How many of each exam's current students have finished it, whoever ran it.
+    .get("/progress", requireAdmin, async (c) => {
+      const organizationId = c.get("organizationId");
+      const rows = await db
+        .select({
+          id: exams.id,
+          title: exams.title,
+          students: countDistinct(students.id),
+          finished: countDistinct(attempts.studentId),
+        })
+        .from(exams)
+        .leftJoin(examClasses, eq(examClasses.examId, exams.id))
+        .leftJoin(
+          students,
+          and(
+            eq(students.classId, examClasses.classId),
+            isNull(students.archivedAt),
+          ),
+        )
+        .leftJoin(
+          attempts,
+          and(
+            eq(attempts.examId, exams.id),
+            eq(attempts.studentId, students.id),
+            eq(attempts.status, "finished"),
+          ),
+        )
+        .where(
+          and(
+            eq(exams.organizationId, organizationId),
+            eq(exams.status, "created"),
+            isNull(exams.archivedAt),
+          ),
+        )
+        .groupBy(exams.id)
         .orderBy(desc(exams.createdAt), desc(exams.id));
       return c.json(rows);
     })

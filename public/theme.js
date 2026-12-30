@@ -4,7 +4,7 @@ window.applyTheme = (theme) => {
   if (theme !== "dark" && theme !== "system") theme = "light";
   document.documentElement.dataset.theme = theme;
   // Two tags, for a light and a dark system.
-  const colors = { light: "#fafafa", dark: "#0a0a0a" };
+  const colors = { light: "#ffffff", dark: "#171717" };
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
     const system = meta.media.includes("dark") ? "dark" : "light";
     meta.content = colors[theme === "system" ? system : theme];

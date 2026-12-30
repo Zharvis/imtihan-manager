@@ -135,8 +135,6 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   const link = await createInvitation(page, email, "Sınav görevlisi");
   const examiner = await guestPage(browser);
   await signUp(examiner, link, email);
-  await choose(examiner, "Sınav", "Fen sözlüsü");
-  await choose(examiner, "Öğrenci", "Ayşe Yılmaz");
   await examiner.getByRole("button", { name: "Sınavı başlat" }).click();
   await expect(examiner.getByText("Kaç gezegen var?")).toBeVisible();
   await expect(examiner.getByText("Sekiz")).toBeVisible();
@@ -259,9 +257,11 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
 
 async function addSecondAttempt(examiner: Page) {
   await examiner.getByRole("link", { name: "Sınav yap" }).click();
-  await choose(examiner, "Sınav", "Fen sözlüsü");
-  await choose(examiner, "Öğrenci", "Ayşe Yılmaz");
-  await examiner.getByRole("button", { name: "Sınavı başlat" }).click();
+  await expect(examiner.getByText("Bekleyen öğrenci kalmadı")).toBeVisible();
+  await examiner.getByRole("tab", { name: "Tamamlananlar 1" }).click();
+  await examiner
+    .getByRole("button", { name: "Tekrar sınav yap Ayşe Yılmaz" })
+    .click();
   await expect(examiner.getByLabel("Not")).toBeVisible();
   const planets = examiner.getByText("Kaç gezegen var?");
   if (!(await planets.isVisible())) {
@@ -286,6 +286,7 @@ async function addSecondAttempt(examiner: Page) {
   await examiner.getByRole("link", { name: "Sınav yap" }).click();
 
   await examiner.reload();
+  await examiner.getByRole("tab", { name: "Devam edenler 1" }).click();
   await examiner.getByRole("link", { name: "Devam et" }).click();
   await expect(examiner.getByText("Toplam: 2,5 / 4")).toBeVisible();
   await expect(examiner.getByLabel("Not")).toHaveValue("Neptün'ü unuttu");

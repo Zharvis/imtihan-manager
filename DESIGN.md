@@ -8,7 +8,7 @@ The tokens live in `src/client/styles.css` and the components in `src/client/com
 
 A clean, modern SaaS tool: calm, precise and quick.
 
-- **Neutral first.** Screens are black, white and gray. Color means something: an action, a selection or a status. It is never decoration.
+- **Neutral first.** White panels on a faintly green off-white, with black and gray text. One deep green marks the main action, where you are and progress. Color is never decoration.
 - **The student is in the room.** An examiner listens, reads and scores at the same time, so the exam screen shows the question and the score, and little else.
 - **Dense, not cramped.** Text is 14px and controls are 32px high. Space separates groups before lines do, and lines before boxes.
 - **Flat.** Borders separate surfaces. Shadows are only for things that float.
@@ -21,7 +21,7 @@ Avoid gradients, glass effects, glows, colored shadows, illustrations, emoji and
 Rules:
 
 1. Write every color in `oklch()`. No hex, `rgb()` or `hsl()`. Where CSS can't be used, such as the `theme-color` meta tag, use the closest hex.
-2. Neutrals have zero chroma in both themes: `oklch(L 0 0)`. Tailwind's `neutral` is untinted; never use `gray`, `slate`, `zinc` or `stone`, or its newer tinted grays.
+2. Neutrals have zero chroma in both themes: `oklch(L 0 0)`. The one exception is `--app-canvas` in light, which is faintly green. Tailwind's `neutral` is untinted; never use `gray`, `slate`, `zinc` or `stone`, or its newer tinted grays.
 3. Components use semantic tokens, never a palette step or a literal color. If no token fits, add one here first.
 4. Every token has a light and a dark value, written with `light-dark()`.
 
@@ -45,18 +45,31 @@ Rules:
 
 ```css
 @theme {
-  /* Blue: main actions, selection, links, focus, information */
-  --color-accent-50: oklch(0.97 0.014 260);
-  --color-accent-100: oklch(0.935 0.03 260);
-  --color-accent-200: oklch(0.885 0.056 260);
-  --color-accent-300: oklch(0.81 0.095 260);
-  --color-accent-400: oklch(0.71 0.15 260);
-  --color-accent-500: oklch(0.63 0.195 260);
-  --color-accent-600: oklch(0.555 0.215 260);
-  --color-accent-700: oklch(0.49 0.2 260);
-  --color-accent-800: oklch(0.43 0.17 260);
-  --color-accent-900: oklch(0.37 0.14 260);
-  --color-accent-950: oklch(0.28 0.09 260);
+  /* Teal green: main actions, selection, links, focus, progress */
+  --color-accent-50: oklch(0.975 0.012 178);
+  --color-accent-100: oklch(0.945 0.028 178);
+  --color-accent-200: oklch(0.895 0.048 178);
+  --color-accent-300: oklch(0.83 0.072 178);
+  --color-accent-400: oklch(0.75 0.095 178);
+  --color-accent-500: oklch(0.55 0.095 178);
+  --color-accent-600: oklch(0.475 0.083 178);
+  --color-accent-700: oklch(0.41 0.072 178);
+  --color-accent-800: oklch(0.36 0.062 178);
+  --color-accent-900: oklch(0.31 0.052 178);
+  --color-accent-950: oklch(0.24 0.038 178);
+
+  /* Blue: information, an exam in progress */
+  --color-info-50: oklch(0.97 0.014 260);
+  --color-info-100: oklch(0.935 0.03 260);
+  --color-info-200: oklch(0.885 0.056 260);
+  --color-info-300: oklch(0.81 0.095 260);
+  --color-info-400: oklch(0.71 0.15 260);
+  --color-info-500: oklch(0.63 0.195 260);
+  --color-info-600: oklch(0.555 0.215 260);
+  --color-info-700: oklch(0.49 0.2 260);
+  --color-info-800: oklch(0.43 0.17 260);
+  --color-info-900: oklch(0.37 0.14 260);
+  --color-info-950: oklch(0.28 0.09 260);
 
   /* Red: errors and destructive actions */
   --color-danger-50: oklch(0.97 0.013 27);
@@ -105,15 +118,15 @@ Rules:
 
 | Token                     | Light                | Dark                  | Use                                          |
 | ------------------------- | -------------------- | --------------------- | -------------------------------------------- |
-| `--app-canvas`            | neutral-50           | neutral-950           | The page behind everything                   |
+| `--app-canvas`            | `oklch(0.982 0.003 165)` | neutral-950       | The page behind everything                   |
 | `--ui-background`         | white                | neutral-900           | Cards, fields, buttons, popups               |
 | `--ui-muted`              | neutral-100          | neutral-800           | Hover and quiet fills                        |
 | `--ui-foreground`         | neutral-950          | neutral-50            | Text                                         |
 | `--ui-muted-foreground`   | neutral-600          | neutral-400           | Secondary text, hints, placeholders          |
 | `--ui-border`             | neutral-200          | `oklch(1 0 0 / 0.12)` | Dividers, card and popup edges               |
 | `--ui-input`              | `oklch(0.62 0 0)`    | `oklch(0.56 0 0)`     | Edges of controls                            |
-| `--ui-primary`            | accent-600           | accent-600            | Main button, checked and selected fills      |
-| `--app-primary-hover`     | accent-700           | accent-700            | Main button on hover                         |
+| `--ui-primary`            | accent-600           | accent-500            | Main button, checked boxes, progress, the current tab |
+| `--app-primary-hover`     | accent-700           | accent-600            | Main button on hover                         |
 | `--ui-primary-foreground` | white                | white                 | Text and icons on primary                    |
 | `--app-link`              | accent-700           | accent-400            | Links in text                                |
 | `--ui-ring`               | accent-600           | accent-400            | Focus outline                                |
@@ -121,7 +134,7 @@ Rules:
 | `--ui-destructive`        | danger-700           | danger-400            | Error text, invalid fields, destructive buttons |
 | `--ui-overlay`            | `oklch(0 0 0 / 0.4)` | `oklch(0 0 0 / 0.6)`  | Behind a dialog                              |
 
-Status messages and badges use a set of three, where `<status>` is `info` (accent), `danger`, `warning` or `success`:
+Status messages and badges use a set of three, where `<status>` is `info`, `danger`, `warning` or `success`:
 
 | Token                    | Light | Dark | Use           |
 | ------------------------ | ----- | ---- | ------------- |
@@ -133,13 +146,14 @@ Status messages and badges use a set of three, where `<status>` is `info` (accen
 
 | Color   | Use for                                                                 | Don't use for                          |
 | ------- | ----------------------------------------------------------------------- | -------------------------------------- |
-| Accent  | The main action, the selected score, an exam in progress                | Headings, large areas, decoration      |
+| Accent  | The main action, the current page or tab, links, progress bars          | Scores, headings, large areas, decoration |
+| Info    | An exam in progress, information                                        | Actions, links                         |
 | Danger  | A failed save, an invalid field, deleting, cancelling an exam           | Low scores, cancelled or replaced rows |
 | Warning | Something to look at before going on, like questions not yet scored     | Errors                                 |
 | Success | A finished exam, a scored question                                      | High scores, every routine save        |
-| Neutral | Everything else, including cancelled exams and replaced questions       |                                        |
+| Neutral | Everything else, including the selected score, cancelled exams and replaced questions |                                        |
 
-**Points are never red or green.** The app records a score; it doesn't judge the student, who may see the screen.
+**Points are never red or green.** The app records a score; it doesn't judge the student, who may see the screen. The accent is green, so a selected score is filled with `--ui-foreground` instead.
 
 Color never carries meaning alone: pair it with text or an icon.
 
@@ -147,8 +161,8 @@ Color never carries meaning alone: pair it with text or an icon.
 
 Text needs 4.5:1 and control edges, focus outlines and state fills need 3:1, in both themes. The pairs above meet this on the surfaces they're meant for. Check again when you change a value, and note:
 
-- White text needs accent-600 or darker. Accent-500 is too light.
-- Accent-600 is too dark for text on dark surfaces, and only just passes on `--ui-muted` in light. That is why `--app-link` exists.
+- White text needs accent-500 or darker. Accent-400 is too light.
+- Accent-600 is too dark for text and fills on dark surfaces. That is why `--ui-primary` is a step lighter there, and why `--app-link` exists.
 
 ## Typography
 
@@ -173,6 +187,7 @@ Don't use weights below 400 or above 700.
 
 | Role                    | Class       | Size / line height | Weight |
 | ----------------------- | ----------- | ------------------ | ------ |
+| The next student's name | `text-3xl`, `text-4xl` from `lg` | 30 / 36px, 36 / 40px | 600 |
 | Page title (`h1`)       | `text-2xl`  | 24 / 32px          | 600    |
 | The question being asked | `text-xl`  | 20 / 28px          | 400    |
 | Section title (`h2`), dialog title | `text-lg`   | 18 / 28px          | 600    |
@@ -188,7 +203,7 @@ Don't use weights below 400 or above 700.
 ## Space, shape and depth
 
 - **Spacing** is in 4px steps. Use 8px (`gap-2`) within a group, 16px (`gap-4`) between fields and inside cards, 24px (`gap-6`) between sections and 32px (`gap-8`) between the header and the page.
-- **Page width** is `max-w-5xl`, centered, with 16px side padding, or 24px from `sm`. Sign-in pages use `max-w-sm`.
+- **Page width** is `max-w-5xl`, centered, with 16px side padding, or 24px from `sm`. The main page asks for `max-w-6xl` with `data-wide`, because it has two columns. The header spans the window. Sign-in pages use `max-w-sm`.
 - **Corners**: `--ui-radius` is 6px, for controls. Cards and dialogs use 1.5 times that, 9px. Only badges, avatars and switches are fully round.
 - **Depth**: page, then card (background and border), then popup (background, border and `--ui-shadow`). Shadows are neutral. Never put a card inside a card.
 
@@ -213,21 +228,32 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - **Forms** use the labelled fields in `src/client/components/fields.tsx`, which put the wrappers together with labels and Turkish errors.
 
 - **Buttons.** At most one solid button (`variant="solid"`) per view: the main action. Others keep the default outline. `destructive` is for the button that confirms a destructive action; the button that opens the confirmation stays outlined. Labels are verbs: "Sınavı bitir".
+- **Button sizes.** `default` is 32px high. `row` is 36px, or 44px on touch screens, for the action in a list row. `large` is 48px, only for the main page's next student.
+- **Header.** White, with the menu beside the name. Below `lg` the menu is a second row that scrolls sideways. The current page has a 2px green line under it. "Hesap" holds the email and signing out.
+- **Tabs.** For parts of one list, with the count in the label. The current tab has a 2px green line under it. A list below takes `flush`, so there aren't two lines.
+- **Progress.** A thin bar with both numbers above it, like "8 / 14". Only for how much is done, never for points.
 - **Button order.** In dialogs, "Vazgeç" then the action, aligned right.
 - **Forms.** One column, except for two fields that form one range, such as a lowest and highest number, which sit side by side while there is room. Label above the field, hint or error below it. Mark the optional fields, not the required ones.
 - **Tables and lists.** Horizontal lines only, no zebra stripes. Prefer them to a grid of cards. Wide tables scroll inside their own container.
 - **Badges.** Status only, with the status tokens and `text-xs`.
-- **Selection.** Hover uses `--ui-muted`. Selected must be clearer than hover: a primary fill, a full outline or a heavier weight, never a stripe on one edge.
+- **Selection.** Hover uses `--ui-muted`. Selected must be clearer than hover: a solid fill, a full outline or a heavier weight. Only the menu and tabs use a line under the text.
 - **Focus.** Always visible, 2px, `--ui-ring`. Never remove an outline.
 - **Disabled.** 50% opacity. When the reason isn't obvious, say it nearby.
 - **Empty.** One sentence, and the action that fixes it if the user can take it.
 - **Loading.** Plain "Yükleniyor…". Keep old content on screen while it refreshes.
 - **Errors.** Next to what failed: what happened and what to do. Never only in a message that disappears.
 
+### Main page
+
+- It answers "who is next?" The next student's name is the largest text, with the only solid button under it.
+- Next student on the left, the class beside it. On a phone: next student, class, exam progress.
+- It never shows anyone's points, because the student may see the screen.
+- Counts say whose they are: an examiner sees only their own exams.
+
 ### Exam screen
 
 - The question is the largest text after the student's name.
-- Scoring takes one press. The selected score is filled with primary.
+- Scoring takes one press. The selected score is filled with `--ui-foreground`.
 - Up to 11 scores get a button each, more get a slider, never a dropdown. An unscored slider shows "–", because its thumb looks the same at the lowest score.
 - Moving to a question draws it. Only replacing it takes a press of its own.
 - Saving is automatic and quiet: muted "Kaydediliyor…" and "Kaydedildi". Only a failure is loud, and it stays until it's resolved.

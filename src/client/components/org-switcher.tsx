@@ -22,7 +22,7 @@ export function OrgSwitcher({ organizations, activeId }: OrgSwitcherProps) {
   });
 
   return (
-    <div>
+    <div className="min-w-0 max-[24rem]:grow">
       <Select
         items={organizations.map(({ id, name }) => ({ value: id, label: name }))}
         value={activeId}
@@ -32,7 +32,7 @@ export function OrgSwitcher({ organizations, activeId }: OrgSwitcherProps) {
           if (id && id !== activeId) switchOrg.mutate(id);
         }}
       >
-        <SelectTrigger aria-label="Kurum" />
+        <SelectTrigger aria-label="Kurum" className="w-full min-w-0 sm:min-w-48 sm:max-w-72" />
         <SelectContent />
       </Select>
       <ErrorMessage error={switchOrg.error} />

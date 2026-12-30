@@ -12,12 +12,18 @@ export const buttonClass = cva(
           "hover:not-data-disabled:border-(--app-primary-hover) hover:not-data-disabled:bg-(--app-primary-hover)",
         destructive: "",
       },
+      size: {
+        default: "",
+        row: "min-h-9 pointer-coarse:min-h-11",
+        large: "min-h-12 px-5 text-base",
+      },
     },
-    defaultVariants: { variant: "outline" },
+    defaultVariants: { variant: "outline", size: "default" },
   },
 );
 
 export type ButtonVariant = "outline" | "solid" | "destructive";
+export type ButtonSize = "default" | "row" | "large";
 
 export const fieldClass = "transition-colors duration-150 ease-out";
 
