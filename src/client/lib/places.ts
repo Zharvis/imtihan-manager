@@ -1,3 +1,4 @@
+import { fillNumber, type NumberRange } from "../../shared/number-question.ts";
 import type { PlaceLevel } from "../../shared/schemas/place.ts";
 import { setName } from "../../shared/schemas/question-set.ts";
 import { includesText, joinNames } from "./format.ts";
@@ -26,17 +27,25 @@ export interface BankSet extends BankQuestion {
   archived: boolean;
 }
 
+/** A question as a row of the bank, with its range where its number goes. */
+export const bankQuestion = <T extends { text: string } & NumberRange>(
+  question: T,
+) => ({ ...question, text: fillNumber(question.text, question) });
+
 export const bankSet = (set: {
   id: string;
   title: string | null;
   placeId: string | null;
   archivedAt: string | null;
-  questions: { text: string }[];
+  questions: ({ text: string } & NumberRange)[];
 }): BankSet => ({
   id: set.id,
   text: setName(set),
   placeId: set.placeId,
-  searchText: [set.title, ...set.questions.map(({ text }) => text)].join("\n"),
+  searchText: [
+    set.title,
+    ...set.questions.map((question) => fillNumber(question.text, question)),
+  ].join("\n"),
   length: set.questions.length,
   archived: set.archivedAt !== null,
 });

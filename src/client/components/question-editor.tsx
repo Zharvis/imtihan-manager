@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useState } from "react";
-import type { QuestionInput } from "../../shared/schemas/question.ts";
+import type { NumberRange } from "../../shared/number-question.ts";
+import type { QuestionInput, QuestionType } from "../../shared/schemas/question.ts";
 import { api, request } from "../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../lib/organization.ts";
 import { UNCATEGORIZED } from "../lib/places.ts";
@@ -23,10 +24,11 @@ interface QuestionEditorProps {
     /** Missing for a new question. */
     id?: string;
     placeId: string | null;
+    type: QuestionType;
     text: string;
     modelAnswer: string | null;
     criteria: CriterionDraft[];
-  };
+  } & NumberRange;
 }
 
 export function QuestionEditor({ question }: QuestionEditorProps) {
@@ -36,9 +38,8 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
   const places = useQuery(placesQuery(organization.id));
   const [placeId, setPlaceId] = useState(question.placeId);
   const [content, setContent] = useState<QuestionContent>({
-    text: question.text,
+    ...question,
     modelAnswer: question.modelAnswer ?? "",
-    criteria: question.criteria,
   });
   const save = useOrgMutation(async (json: QuestionInput) => {
     const { id } = question;
@@ -78,6 +79,7 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
         }}
       />
       <QuestionContentFields
+        isSaved={question.id !== undefined}
         value={content}
         onChange={(next) => {
           unsavedRef.current = true;

@@ -127,6 +127,100 @@ test("opening a question draws it, and many points get a slider", async ({
   await page.context().close();
 });
 
+test("only the number of a question is replaced", async ({ browser }) => {
+  const page = await signIn(browser);
+  const { id: classId } = await send(page, "POST", "/classes", { name: "9-C" });
+  const { id: studentId } = await send(page, "POST", "/students", {
+    firstName: "Ece",
+    lastName: "Kaya",
+    classId,
+  });
+  const { id: setId } = await send(page, "POST", "/question-sets", {
+    questions: [
+      {
+        type: "number",
+        text: "{sayı}. sureyi oku",
+        modelAnswer: "Mushafta {sayı}. sırada",
+        minNumber: 113,
+        maxNumber: 114,
+      },
+      { text: "Anlamını söyle" },
+    ],
+  });
+  const { id: examId } = await send(page, "POST", "/exams", { title: "Sure" });
+  const points = { minPoints: 0, maxPoints: 2 };
+  await send(page, "PUT", `/exams/${examId}`, {
+    title: "Sure",
+    classIds: [classId],
+    sections: [
+      {
+        title: "Bölüm",
+        slots: [{ linkedPoints: [points, points], setIds: [setId] }],
+      },
+    ],
+  });
+  await send(page, "POST", `/exams/${examId}/create`);
+  await page.goto(`/exams/${examId}`);
+  await expect(page.getByText("113–114. sureyi oku")).toBeVisible();
+  const { id } = await send(page, "POST", "/attempts", { examId, studentId });
+  await page.goto(`/attempts/${id}`);
+
+  const question = page.getByText(/^11[34]\. sureyi oku$/);
+  const before = (await question.textContent())!;
+  const other = before.startsWith("113") ? "114" : "113";
+  await expect(
+    page.getByText(`Mushafta ${before.slice(0, 3)}. sırada`),
+  ).toBeVisible();
+  // Named by its first question, the set has nothing to add to it.
+  await expect(page.getByText("Soru seti:")).toHaveCount(0);
+  const replace = page.getByRole("button", { name: "Başka sayı çek" });
+  const second = page.getByRole("button", { name: /^2\. soru/ });
+  await second.click();
+  await expect(replace).toHaveCount(0);
+  await expect(page.getByText("Soru seti: 113–114. sureyi oku")).toBeVisible();
+  await page.getByRole("radio", { name: "2", exact: true }).click();
+  await page.getByRole("button", { name: "Önceki" }).click();
+  await page.reload();
+  await expect(second).toHaveText("2. soru (2/2)");
+  await expect(question).toHaveText(before);
+
+  // A score or a note is only lost after asking.
+  await page.getByRole("radio", { name: "1", exact: true }).click();
+  await page.getByLabel("Not").fill("Uzun");
+  await replace.click();
+  await expect(page.getByRole("alertdialog")).toContainText("puan ve not silinir");
+  await page.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(question).toHaveText(before);
+  await replace.click();
+  await page.getByRole("button", { name: "Evet, değiştir" }).click();
+  await expect(question).toHaveText(`${other}. sureyi oku`);
+  await expect(page.getByLabel("Not")).toHaveValue("");
+  await expect(page.getByText("Toplam: 2 / 4")).toBeVisible();
+  await expect(second).toHaveText("2. soru (2/2)");
+
+  await replace.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Bu soru için çekilecek başka sayı kalmadı.",
+  );
+  await expect(question).toHaveText(`${other}. sureyi oku`);
+  await page.getByRole("radio", { name: "1", exact: true }).click();
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.getByRole("button", { name: "Sınavı bitir" }).click();
+  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await expect(page.getByText(`${other}. sureyi oku`)).toBeVisible();
+  await expect(
+    page.getByText(`Değiştirilen sayılar: ${before.slice(0, 3)}`),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Ece Kaya" }).click();
+  await expect(
+    page
+      .getByRole("table", { name: "Gördüğü sorular" })
+      .getByText("113–114. sureyi oku")
+      .first(),
+  ).toBeVisible();
+  await page.context().close();
+});
+
 test("a slot's minimum is set in the draft and starts its scores", async ({
   browser,
 }) => {

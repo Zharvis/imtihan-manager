@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
+import { fillNumber } from "../../../shared/number-question.ts";
 import { AttemptTable } from "../../components/attempt-table.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
@@ -84,10 +85,10 @@ function Student() {
             {student.questions.map((question) => (
               <tr key={question.questionId}>
                 <TableCell dir="auto" className="min-w-48 wrap-anywhere">
-                  {question.text}
+                  {fillNumber(question.text, question)}
                   <SetTitle
                     draw={{
-                      setTitle: question.setTitle,
+                      ...question,
                       questionText: question.text,
                     }}
                   />

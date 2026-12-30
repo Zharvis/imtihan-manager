@@ -16,6 +16,7 @@ import {
   isValidManualPoints,
   isValidMark,
 } from "../../shared/scoring.js";
+import type { NumberRange } from "../../shared/number-question.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import {
@@ -37,6 +38,7 @@ import {
 } from "../middleware/auth.js";
 import {
   loadCriteria,
+  selectNumber,
   selectQuestion,
   selectSet,
 } from "../question-selection.js";
@@ -94,6 +96,25 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
     return draw;
   }
 
+  /** What a draw copies from its question, with a number if it takes one. */
+  const copyQuestion = async (
+    tx: Database,
+    organizationId: string,
+    question: {
+      id: string;
+      text: string;
+      modelAnswer: string | null;
+    } & NumberRange,
+  ) => ({
+    questionId: question.id,
+    questionText: question.text,
+    minNumber: question.minNumber,
+    maxNumber: question.maxNumber,
+    number: selectNumber(question),
+    modelAnswer: question.modelAnswer,
+    criteria: await loadCriteria(tx, organizationId, question.id),
+  });
+
   /** Pass the draw being replaced on a reroll. Linked slots are filled together. */
   async function drawQuestion(
     tx: Database,
@@ -148,10 +169,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         examId: attempt.examId,
         slotId,
         studentId: attempt.studentId,
-        questionId: question.id,
-        questionText: question.text,
-        modelAnswer: question.modelAnswer,
-        criteria: await loadCriteria(tx, organizationId, question.id),
+        ...(await copyQuestion(tx, organizationId, question)),
         minPoints: slot.minPoints,
         maxPoints: slot.maxPoints,
       })
@@ -196,12 +214,9 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         examId: attempt.examId,
         slotId: id,
         studentId: attempt.studentId,
-        questionId: question.id,
+        ...(await copyQuestion(tx, organizationId, question)),
         setId,
-        questionText: question.text,
         setTitle: name,
-        modelAnswer: question.modelAnswer,
-        criteria: await loadCriteria(tx, organizationId, question.id),
         minPoints,
         maxPoints,
         // The history shows the newest first, so this keeps the set's order.
@@ -315,6 +330,36 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           return drawQuestion(tx, attempt, replaced.slotId, replaced);
         });
         return c.json(draw, 201);
+      },
+    )
+    // Changes the draw in place, because an attempt draws a question only once.
+    .post(
+      "/:id/draws/:drawId/replace-number",
+      zValidator("param", drawParamSchema),
+      async (c) => {
+        const { id, drawId } = c.req.valid("param");
+        const saved = await db.transaction(async (tx) => {
+          const attempt = await lockOwnOpenAttempt(tx, c, id);
+          const draw = await getOpenDraw(tx, drawId, attempt);
+          if (draw.number === null) throw notFound();
+          const replacedNumbers = [...draw.replacedNumbers, draw.number];
+          const number = selectNumber(draw, replacedNumbers);
+          if (number === undefined) throw new ApiError(409, "no_numbers_left");
+          const [row] = await tx
+            .update(draws)
+            .set({ number, replacedNumbers, marks: {}, points: null, note: "" })
+            .where(ownedDraw(drawId, attempt))
+            .returning({
+              id: draws.id,
+              number: draws.number,
+              replacedNumbers: draws.replacedNumbers,
+              marks: draws.marks,
+              points: draws.points,
+              note: draws.note,
+            });
+          return row!;
+        });
+        return c.json(saved);
       },
     )
     .patch(

@@ -187,6 +187,21 @@ test("an agent can use every page, and asks before it matters", async ({
     await expect(page.getByRole("link", { name: text })).toBeVisible();
   }
   await readLabels(page);
+  await run(page, [["Soru ekle", "press"]]);
+  await heading("Yeni soru");
+  await run(page, [["Soru türü", "setValue", "Sayı sorusu"]]);
+  await run(page, [
+    ["Metne sayı ekle", "press"],
+    ["En küçük sayı", "setValue", 1923],
+    ["En büyük sayı", "setValue", 1938],
+  ]);
+  await expect(page.getByLabel("Soru metni")).toHaveValue("{sayı}");
+  await run(page, [["Soru metni", "setValue", "{sayı} yılında ne oldu?"]]);
+  await readLabels(page);
+  await run(page, [["Soruyu kaydet", "press"]]);
+  await expect(
+    page.getByRole("link", { name: "1923–1938 yılında ne oldu?" }),
+  ).toBeVisible();
 
   await run(page, [["Sorular", "press"]]);
   await heading("Sorular");
@@ -291,6 +306,17 @@ test("an agent can use every page, and asks before it matters", async ({
   await readLabels(page);
   // The rest of this test runs the exam without them.
   await run(page, [["Kaldır 1. bölüm, 2–3. soru", "press"]]);
+  await run(page, [["Soru sırası ekle", "press"]]);
+  await run(page, [
+    ["1. bölüm, 2. soru en yüksek puanı", "setValue", 2],
+    ["Soru seç 1. bölüm, 2. soru", "press"],
+  ]);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await run(page, [
+    ["1923–1938 yılında ne oldu?", "setChecked", true],
+    ["Tamam", "press"],
+  ]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await readLabels(page);
 
   // Creating the exam can't be undone, so the person decides.
@@ -336,16 +362,44 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(late.ok).toBe(false);
   await run(page, [["Doğru yıl", "setValue", "Hayır"]]);
-  await expect(page.getByText("Toplam: 1 / 2")).toBeVisible();
+  await expect(page.getByText("Toplam: 1 / 4")).toBeVisible();
   await run(page, [
     ["Doğru yıl", "setValue", "Evet"],
     ["Not", "setValue", "Güzel"],
   ]);
-  await expect(page.getByText("Toplam: 2 / 2")).toBeVisible();
+  await expect(page.getByText("Toplam: 2 / 4")).toBeVisible();
+  await readLabels(page);
+
+  // The same goes for a number, although the question stays.
+  await run(page, [["Sonraki", "press"]]);
+  const question = page.getByText(/^19\d\d yılında ne oldu\?$/);
+  const before = (await question.textContent())!;
+  release = () => {};
+  const heldNumber = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/replace-number", async (route) => {
+    await heldNumber;
+    await route.continue();
+  });
+  await page.getByLabel("Not").fill("Eski sayı");
+  await run(page, [["Başka sayı çek", "press"]]);
+  expect(prompts).toHaveLength(asked + 2);
+  expect(prompts.at(-1)).toContain("Sorudaki sayıyı değiştirir.");
+  await page.waitForTimeout(600);
+  release();
+  await expect(question).not.toHaveText(before);
+  await expect(page.getByLabel("Not")).toHaveValue("");
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.reload();
+  await bridgeReady(page);
+  // It opens at the first question without a score.
+  await expect(question).not.toHaveText(before);
+  await expect(page.getByLabel("Not")).toHaveValue("");
+  await run(page, [["Puan", "setValue", "2"]]);
+  await expect(page.getByText("Toplam: 4 / 4")).toBeVisible();
   await readLabels(page);
   await run(page, [["Sınavı bitir", "press"]]);
   await run(page, [["Evet, bitir", "press"]]);
-  expect(prompts).toHaveLength(asked + 2);
+  expect(prompts).toHaveLength(asked + 3);
   await expect(page.getByText("Bitti")).toBeVisible();
   await readLabels(page);
 

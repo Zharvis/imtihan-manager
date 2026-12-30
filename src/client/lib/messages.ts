@@ -16,6 +16,7 @@ const API_ERRORS: Record<ErrorCode, string> = {
     "Bu set olmadan oluşturulmuş bir sınavın soru setleri yetmiyor. Önce o sınavı arşivleyin.",
   set_in_exam:
     "Bu set oluşturulmuş bir sınavda kullanılıyor. Soru eklenemez, çıkarılamaz ve sırası değiştirilemez.",
+  question_type_locked: "Kaydedilmiş bir sorunun türü değiştirilemez.",
   place_name_taken: "Aynı yerde bu adda bir kayıt zaten var.",
   student_not_in_exam: "Öğrencinin sınıfı bu sınava atanmamış.",
   student_archived: "Öğrenci arşivlenmiş. Önce arşivden çıkarın.",
@@ -27,6 +28,7 @@ const API_ERRORS: Record<ErrorCode, string> = {
   draw_closed: "Bu soru değiştirilmiş. Sayfayı yenileyin.",
   no_questions_left: "Bu sıra için çekilecek başka soru kalmadı.",
   no_sets_left: "Bu sıralar için çekilecek başka soru seti kalmadı.",
+  no_numbers_left: "Bu soru için çekilecek başka sayı kalmadı.",
   invalid_score: "Puan geçersiz.",
   reset_not_allowed: "Bu hesabın parolası buradan sıfırlanamaz.",
   member_elsewhere:

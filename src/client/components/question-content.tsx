@@ -1,6 +1,15 @@
+import {
+  NUMBER_LIMITS,
+  NUMBER_PLACEHOLDER,
+} from "../../shared/number-question.ts";
+import {
+  hasNumber,
+  hasRange,
+  type QuestionType,
+} from "../../shared/schemas/question.ts";
 import { criterionPoints, type CriterionKind } from "../../shared/scoring.ts";
 import { formatPercent } from "../lib/format.ts";
-import { CRITERION_KIND_OPTIONS } from "../lib/labels.ts";
+import { CRITERION_KIND_OPTIONS, QUESTION_TYPE_OPTIONS } from "../lib/labels.ts";
 import { moveItem } from "../lib/list.ts";
 import { notBlank } from "../lib/validation.ts";
 import type {
@@ -23,18 +32,31 @@ let newCriteria = 0;
 interface QuestionContentFieldsProps {
   /** Tells a set's questions apart, like "2. soru". */
   name?: string;
+  /** A saved question keeps its type. */
+  isSaved: boolean;
   value: QuestionContent;
   onChange: (value: QuestionContent) => void;
 }
 
-/** A question's text, model answer and criteria. */
+/** A question's type, text, model answer and criteria. */
 export function QuestionContentFields({
   name,
+  isSaved,
   value,
   onChange,
 }: QuestionContentFieldsProps) {
-  const { criteria } = value;
+  const { criteria, type } = value;
+  const isNumber = type === "number";
   const prefix = name ? `${name}, ` : "";
+  const insertNumber = (label: string) => ({
+    label: (
+      <>
+        {label}
+        {name && <span className="sr-only"> {name}</span>}
+      </>
+    ),
+    text: NUMBER_PLACEHOLDER,
+  });
   const weights = criteria.map(({ weight }) => weight ?? 0);
   const changeCriteria = (next: CriterionDraft[]) =>
     onChange({ ...value, criteria: next });
@@ -47,13 +69,71 @@ export function QuestionContentFields({
 
   return (
     <>
+      {isSaved ? (
+        <p>
+          {name ? `${name} türü` : "Soru türü"}:{" "}
+          {QUESTION_TYPE_OPTIONS.find((option) => option.value === type)?.label}{" "}
+          <Muted>(kaydedilen sorunun türü değişmez)</Muted>
+        </p>
+      ) : (
+        <SelectField
+          label={name ? `${name} türü` : "Soru türü"}
+          items={QUESTION_TYPE_OPTIONS}
+          value={type}
+          onValueChange={(next) =>
+            next && onChange({ ...value, type: next as QuestionType })
+          }
+        />
+      )}
+      {isNumber && (
+        <Muted>
+          Her öğrenciye aşağıdaki aralıktan rastgele bir sayı çekilir ve{" "}
+          {NUMBER_PLACEHOLDER} yazan yerde gösterilir. En küçük ve en büyük sayı
+          da çıkabilir.
+        </Muted>
+      )}
       <TextareaField
         label={name ? `${name} metni` : "Soru metni"}
         value={value.text}
         onValueChange={(text: string) => onChange({ ...value, text })}
         maxLength={5000}
         required
+        problem={
+          hasNumber(value)
+            ? null
+            : `Sayının çıkacağı yere ${NUMBER_PLACEHOLDER} ekleyin.`
+        }
+        insert={
+          isNumber
+            ? insertNumber("Metne sayı ekle")
+            : undefined
+        }
       />
+      {isNumber && (
+        <div className="flex flex-wrap items-start gap-4">
+          <NumberField
+            label={name ? `${name}, en küçük sayı` : "En küçük sayı"}
+            {...NUMBER_LIMITS}
+            step={1}
+            value={value.minNumber}
+            onValueChange={(minNumber) => onChange({ ...value, minNumber })}
+          />
+          <NumberField
+            label={name ? `${name}, en büyük sayı` : "En büyük sayı"}
+            {...NUMBER_LIMITS}
+            step={1}
+            value={value.maxNumber}
+            onValueChange={(maxNumber) => onChange({ ...value, maxNumber })}
+            problem={
+              value.minNumber === null ||
+              value.maxNumber === null ||
+              hasRange(value)
+                ? null
+                : "En küçük sayıdan büyük olmalı."
+            }
+          />
+        </div>
+      )}
       <TextareaField
         label={
           name
@@ -65,6 +145,11 @@ export function QuestionContentFields({
           onChange({ ...value, modelAnswer })
         }
         maxLength={10_000}
+        insert={
+          isNumber
+            ? insertNumber("Örnek cevaba sayı ekle")
+            : undefined
+        }
       />
 
       <section className="flex flex-col gap-4">

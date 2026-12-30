@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
+import { fillNumber } from "../../../shared/number-question.ts";
 import { percentage } from "../../../shared/scoring.ts";
 import { AttemptBadge } from "../../components/attempt-badge.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
@@ -211,7 +212,12 @@ function DrawResult({ draw }: { draw: AttemptDraw }) {
       <div className="flex gap-4">
         <div className="min-w-0 grow">
           <SetTitle draw={draw} />
-          <WrittenText>{draw.questionText}</WrittenText>
+          <WrittenText>{fillNumber(draw.questionText, draw)}</WrittenText>
+          {draw.replacedNumbers.length > 0 && (
+            <Muted className="tabular-nums">
+              Değiştirilen sayılar: {draw.replacedNumbers.join(", ")}
+            </Muted>
+          )}
         </div>
         <span className="ml-auto shrink-0 tabular-nums">
           {!isCurrent ? (

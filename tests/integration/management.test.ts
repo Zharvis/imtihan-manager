@@ -3,6 +3,7 @@ import {
   addQuestions,
   createClient,
   createExam,
+  numberQuestion,
   startAttempt,
   type Client,
 } from "../helpers/exam.js";
@@ -296,6 +297,52 @@ test("keeps criteria in order and defaults their weight to 1", async () => {
     modelAnswer: null,
     criteria: [{ label: "Clear", kind: "scale" }],
   });
+});
+
+test("a number question needs its placeholder and a range, and keeps its type", async () => {
+  const valid = numberQuestion(0, 1_000_000);
+  for (const change of [
+    { text: "Read page {sayi}" },
+    { minNumber: null },
+    { maxNumber: undefined },
+    { minNumber: 5, maxNumber: 5 },
+    { minNumber: 6, maxNumber: 5 },
+    { minNumber: -1 },
+    { minNumber: 0.5 },
+    { maxNumber: 1_000_001 },
+    { type: "basic" },
+    { type: "other" },
+  ]) {
+    await admin("POST", "/questions", { ...valid, ...change }, 400);
+  }
+  const [id, basicId] = await addQuestions(admin, null, [
+    valid,
+    { text: "Plain {sayı}" },
+  ]);
+  const path = `/questions/${id}`;
+  expect(await admin("GET", path)).toMatchObject(valid);
+  expect(await admin("GET", `/questions/${basicId}`)).toMatchObject({
+    type: "basic",
+    minNumber: null,
+    maxNumber: null,
+  });
+  const listed = await admin("GET", "/questions");
+  expect(listed.find((row: { id: string }) => row.id === id)).toMatchObject(
+    valid,
+  );
+
+  const edited = numberQuestion(3, 9, "Recite {sayı} and {sayı}");
+  await admin("PUT", path, edited);
+  expect(await admin("GET", path)).toMatchObject(edited);
+  for (const [target, body] of [
+    [path, { text: "Now basic" }],
+    [`/questions/${basicId}`, valid],
+  ] as const) {
+    expect(await admin("PUT", target, body, 409)).toEqual({
+      error: "question_type_locked",
+    });
+  }
+  expect(await admin("GET", path)).toMatchObject(edited);
 });
 
 const active = async () =>

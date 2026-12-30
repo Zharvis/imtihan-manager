@@ -8,7 +8,7 @@ import {
   type PlacePath,
 } from "../shared/place-paths.js";
 import { PLACE_LEVELS } from "../shared/schemas/place.js";
-import type { questionContentSchema } from "../shared/schemas/question.js";
+import type { questionContent } from "../shared/schemas/question.js";
 import type { Database } from "./db/index.js";
 import { criteria, places } from "./db/schema.js";
 import { ApiError } from "./errors.js";
@@ -30,7 +30,7 @@ export async function insertCriteria(
   tx: Database,
   organizationId: string,
   questionId: string,
-  input: z.output<typeof questionContentSchema>["criteria"],
+  input: z.output<typeof questionContent>["criteria"],
 ) {
   if (input.length === 0) return;
   await tx.insert(criteria).values(
@@ -50,7 +50,7 @@ export async function replaceCriteria(
   tx: Database,
   organizationId: string,
   questionId: string,
-  input: z.output<typeof questionContentSchema>["criteria"],
+  input: z.output<typeof questionContent>["criteria"],
 ) {
   await tx
     .delete(criteria)

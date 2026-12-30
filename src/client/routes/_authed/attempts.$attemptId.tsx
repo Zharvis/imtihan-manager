@@ -7,6 +7,7 @@ import {
 import { createFileRoute, Navigate, useBlocker } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { fillNumber } from "../../../shared/number-question.ts";
 import type { ScoreInput } from "../../../shared/schemas/attempt.ts";
 import { calculatePoints } from "../../../shared/scoring.ts";
 import { Choice } from "../../components/choice.tsx";
@@ -90,6 +91,10 @@ const updateDraw = (
   })),
 });
 
+/** Tells what's asked apart: replacing its number keeps the draw's ID. */
+const askedKey = ({ id, number }: Pick<AttemptDraw, "id" | "number">) =>
+  `${id} ${number}`;
+
 /** Shows each change at once, and saves them one after another in order. */
 function useAttemptActions(attemptId: string) {
   const queryClient = useQueryClient();
@@ -111,8 +116,11 @@ function useAttemptActions(attemptId: string) {
     setUnsaved(next);
   }
 
-  // Questions that were replaced, a whole set at a time. A score queued behind the reroll is dropped.
+  // Questions and numbers that were replaced, by `askedKey`. A score queued
+  // behind that is dropped.
   const replacedRef = useRef(new Set<string>());
+  const isReplaced = (draw: AttemptDraw) =>
+    replacedRef.current.has(askedKey(draw));
 
   // Refetching earlier would undo changes still waiting to be saved.
   async function refresh() {
@@ -146,24 +154,26 @@ function useAttemptActions(attemptId: string) {
     mutationKey,
     scope,
     mutationFn: async ({
-      drawId,
+      draw,
       input,
     }: {
-      drawId: string;
+      /** As it was on screen when the score was given. */
+      draw: AttemptDraw;
       input: ScoreInput;
     }) => {
-      if (!replacedRef.current.has(drawId)) await saveScore(drawId, input);
+      if (!isReplaced(draw)) await saveScore(draw.id, input);
     },
-    onMutate: async ({ drawId, input }) => {
+    onMutate: async ({ draw: scored, input }) => {
+      if (isReplaced(scored)) return;
       queryClient.setQueryData<AttemptDetail>(
         queryKey,
         (attempt) =>
           attempt &&
-          updateDraw(attempt, drawId, (draw) => applyScore(draw, input)),
+          updateDraw(attempt, scored.id, (draw) => applyScore(draw, input)),
       );
       await queryClient.cancelQueries({ queryKey });
     },
-    onError: (_error, { drawId }) => markUnsaved(drawId, true),
+    onError: (_error, { draw }) => markUnsaved(draw.id, true),
     onSettled: refresh,
   });
 
@@ -214,19 +224,43 @@ function useAttemptActions(attemptId: string) {
   const reroll = useMutation({
     mutationKey,
     scope,
-    mutationFn: ({ drawIds }: { slotId: string; drawIds: string[] }) =>
+    mutationFn: ({ draws }: { slotId: string; draws: AttemptDraw[] }) =>
       request(
         parseResponse(
           api.attempts[":id"].draws[":drawId"].reroll.$post({
-            param: { ...param, drawId: drawIds[0]! },
+            param: { ...param, drawId: draws[0]!.id },
           }),
         ),
       ),
-    onSuccess: (_draw, { drawIds }) => {
-      for (const drawId of drawIds) {
-        replacedRef.current.add(drawId);
-        markUnsaved(drawId, false);
+    onSuccess: (_draw, { draws }) => {
+      for (const replaced of draws) {
+        replacedRef.current.add(askedKey(replaced));
+        markUnsaved(replaced.id, false);
       }
+    },
+    onSettled: refresh,
+  });
+  const replaceNumber = useMutation({
+    mutationKey,
+    scope,
+    mutationFn: (replaced: AttemptDraw) =>
+      request(
+        parseResponse(
+          api.attempts[":id"].draws[":drawId"]["replace-number"].$post({
+            param: { ...param, drawId: replaced.id },
+          }),
+        ),
+      ),
+    onSuccess: (saved, replaced) => {
+      replacedRef.current.add(askedKey(replaced));
+      markUnsaved(replaced.id, false);
+      // A refresh may have to wait for other changes.
+      queryClient.setQueryData<AttemptDetail>(
+        queryKey,
+        (attempt) =>
+          attempt &&
+          updateDraw(attempt, saved.id, (draw) => ({ ...draw, ...saved })),
+      );
     },
     onSettled: refresh,
   });
@@ -260,6 +294,7 @@ function useAttemptActions(attemptId: string) {
     draw,
     drawSlot,
     reroll,
+    replaceNumber,
     finish,
     cancel,
     hasUnsaved: unsaved.size > 0,
@@ -309,10 +344,21 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
   const unscored = slots.filter((candidate) => !isScored(candidate)).length;
   const total = slots.reduce((sum, { draw }) => sum + (draw?.points ?? 0), 0);
   const drawError = isDrawn
-    ? togetherIds.includes(actions.reroll.variables?.slotId ?? "") &&
-      actions.reroll.error
+    ? (togetherIds.includes(actions.reroll.variables?.slotId ?? "") &&
+        actions.reroll.error) ||
+      (actions.replaceNumber.variables?.id === slot.draw?.id &&
+        actions.replaceNumber.error)
     : actions.draw.variables === slot.id && actions.draw.error;
-  const isDrawing = actions.draw.isPending || actions.reroll.isPending;
+  const isDrawing =
+    actions.draw.isPending ||
+    actions.reroll.isPending ||
+    actions.replaceNumber.isPending;
+  const beingReplaced = [
+    ...(actions.reroll.isPending ? actions.reroll.variables.draws : []),
+    ...(actions.replaceNumber.isPending
+      ? [actions.replaceNumber.variables]
+      : []),
+  ].map(({ id }) => id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -363,17 +409,14 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
         </SectionTitle>
         {slot.draw ? (
           <div
-            key={slot.draw.id}
-            inert={
-              actions.reroll.isPending &&
-              actions.reroll.variables.drawIds.includes(slot.draw.id)
-            }
+            key={askedKey(slot.draw)}
+            inert={beingReplaced.includes(slot.draw.id)}
             className="flex flex-col gap-4 inert:opacity-60"
           >
             <DrawPanel
               draw={slot.draw}
               onScore={(input) =>
-                actions.score.mutate({ drawId: slot.draw!.id, input })
+                actions.score.mutate({ draw: slot.draw!, input })
               }
             />
           </div>
@@ -392,20 +435,29 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
         )}
         <ErrorMessage error={drawError || null} />
         <div className="flex flex-wrap gap-2">
-          {slot.draw && (
-            <RerollButton
-              draws={togetherDraws}
-              isSet={slot.linkId !== null}
+          {slot.draw && slot.draw.number !== null && (
+            <ReplaceButton
+              kind="number"
+              draws={[slot.draw]}
               disabled={isDrawing}
-              onReroll={() =>
+              onReplace={() => {
+                actions.reroll.reset();
+                actions.replaceNumber.mutate(slot.draw!);
+              }}
+            />
+          )}
+          {slot.draw && (
+            <ReplaceButton
+              kind={slot.linkId ? "set" : "question"}
+              draws={togetherDraws}
+              disabled={isDrawing}
+              onReplace={() => {
+                actions.replaceNumber.reset();
                 actions.reroll.mutate(
-                  {
-                    slotId: slot.id,
-                    drawIds: togetherDraws.map(({ id }) => id),
-                  },
+                  { slotId: slot.id, draws: togetherDraws },
                   { onSuccess: showFirst },
-                )
-              }
+                );
+              }}
             />
           )}
           <span className="grow" />
@@ -483,19 +535,43 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
   );
 }
 
-function RerollButton({
+const REPLACE_TEXTS = {
+  question: {
+    label: "Başka soru çek",
+    agentConfirm: "Çekilen soruyu değiştirir. Eski soru görülmüş sayılır.",
+    title: "Soru değiştirilsin mi?",
+    description: "Bu soruya verdiğiniz puan sayılmaz.",
+  },
+  set: {
+    label: "Başka set çek",
+    agentConfirm:
+      "Çekilen setin bütün sorularını değiştirir. Eski sorular görülmüş sayılır.",
+    title: "Soru seti değiştirilsin mi?",
+    description:
+      "Setin bütün soruları değişir ve verdiğiniz puanlar sayılmaz.",
+  },
+  number: {
+    label: "Başka sayı çek",
+    agentConfirm:
+      "Sorudaki sayıyı değiştirir. Eski sayı bu sınavda bir daha çıkmaz.",
+    title: "Sayı değiştirilsin mi?",
+    description: "Soru aynı kalır. Bu soruya verdiğiniz puan ve not silinir.",
+  },
+};
+
+function ReplaceButton({
+  kind,
   draws,
-  isSet,
   disabled,
-  onReroll,
+  onReplace,
 }: {
-  /** More than one for a question set. */
+  kind: keyof typeof REPLACE_TEXTS;
+  /** The ones that lose their score. */
   draws: AttemptDraw[];
-  isSet: boolean;
   disabled: boolean;
-  onReroll: () => void;
+  onReplace: () => void;
 }) {
-  const label = isSet ? "Başka set çek" : "Başka soru çek";
+  const { label, agentConfirm, title, description } = REPLACE_TEXTS[kind];
   const hasScore = draws.some(
     ({ points, note, marks }) =>
       points !== null || note !== "" || Object.keys(marks).length > 0,
@@ -503,13 +579,9 @@ function RerollButton({
   if (!hasScore) {
     return (
       <Button
-        data-agent-confirm={
-          isSet
-            ? "Çekilen setin bütün sorularını değiştirir. Eski sorular görülmüş sayılır."
-            : "Çekilen soruyu değiştirir. Eski soru görülmüş sayılır."
-        }
+        data-agent-confirm={agentConfirm}
         disabled={disabled}
-        onClick={onReroll}
+        onClick={onReplace}
       >
         {label}
       </Button>
@@ -517,15 +589,11 @@ function RerollButton({
   }
   return (
     <ConfirmButton
-      title={isSet ? "Soru seti değiştirilsin mi?" : "Soru değiştirilsin mi?"}
-      description={
-        isSet
-          ? "Setin bütün soruları değişir ve verdiğiniz puanlar sayılmaz."
-          : "Bu soruya verdiğiniz puan sayılmaz."
-      }
+      title={title}
+      description={description}
       confirmLabel="Evet, değiştir"
       disabled={disabled}
-      onConfirm={onReroll}
+      onConfirm={onReplace}
     >
       {label}
     </ConfirmButton>
@@ -547,11 +615,11 @@ function DrawPanel({
   return (
     <>
       <SetTitle draw={draw} />
-      <WrittenText className="text-xl">{draw.questionText}</WrittenText>
+      <WrittenText className="text-xl">{fillNumber(draw.questionText, draw)}</WrittenText>
       {draw.modelAnswer && (
         <div>
           <h3 className="text-sm font-semibold">Örnek cevap</h3>
-          <WrittenText>{draw.modelAnswer}</WrittenText>
+          <WrittenText>{fillNumber(draw.modelAnswer, draw)}</WrittenText>
         </div>
       )}
       {draw.criteria.length > 0 ? (

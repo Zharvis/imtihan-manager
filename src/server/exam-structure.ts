@@ -89,6 +89,8 @@ export async function loadSlotQuestions(
       slotId: slotQuestions.slotId,
       id: questions.id,
       text: questions.text,
+      minNumber: questions.minNumber,
+      maxNumber: questions.maxNumber,
       archived: sql<boolean>`${isNotNull(questions.archivedAt)}`,
     })
     .from(slotQuestions)
@@ -104,11 +106,9 @@ export async function loadSlotQuestions(
     .orderBy(asc(questions.createdAt), asc(questions.id));
   const bySlot = Map.groupBy(rows, (row) => row.slotId);
   return (slotId: string) =>
-    (bySlot.get(slotId) ?? []).map(({ id, text, archived }) => ({
-      id,
-      text,
-      archived,
-    }));
+    (bySlot.get(slotId) ?? []).map(
+      ({ slotId: _slotId, ...question }) => question,
+    );
 }
 
 /** The sets picked for each of an exam's linked slots, archived ones included. */
@@ -123,7 +123,12 @@ export async function loadLinkSets(
       id: questionSets.id,
       title: questionSets.title,
       archived: sql<boolean>`${isNotNull(questionSets.archivedAt)}`,
-      question: { id: questions.id, text: questions.text },
+      question: {
+        id: questions.id,
+        text: questions.text,
+        minNumber: questions.minNumber,
+        maxNumber: questions.maxNumber,
+      },
     })
     .from(linkSets)
     .innerJoin(questionSets, eq(questionSets.id, linkSets.setId))

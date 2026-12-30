@@ -8,6 +8,7 @@ import type {
   LinkPosition,
   SlotPosition,
 } from "../../shared/schemas/exam.ts";
+import type { QuestionType } from "../../shared/schemas/question.ts";
 import type { PlaceLevel } from "../../shared/schemas/place.ts";
 import { SCALE_STEPS, type CriterionKind } from "../../shared/scoring.ts";
 import { joinNames } from "./format.ts";
@@ -24,6 +25,11 @@ export const DRAW_STATUS_LABELS: Record<DrawStatus, string> = {
   rerolled: "Değiştirildi",
   cancelled: "İptal edildi",
 };
+
+export const QUESTION_TYPE_OPTIONS: { value: QuestionType; label: string }[] = [
+  { value: "basic", label: "Temel soru" },
+  { value: "number", label: "Sayı sorusu" },
+];
 
 export const CRITERION_KIND_OPTIONS: { value: CriterionKind; label: string }[] =
   [

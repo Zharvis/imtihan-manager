@@ -124,6 +124,9 @@ export const questions = pgTable(
     setPosition: integer("set_position"),
     type: text("type", { enum: QUESTION_TYPES }).notNull().default("basic"),
     text: text("text").notNull(),
+    // Only for a number question: what its number is drawn from, both included.
+    minNumber: integer("min_number"),
+    maxNumber: integer("max_number"),
     modelAnswer: text("model_answer"),
     archivedAt: timestamp("archived_at"),
     createdAt: createdAt(),
@@ -135,6 +138,10 @@ export const questions = pgTable(
     check(
       "questions_set_check",
       sql`(${table.setId} is null) = (${table.setPosition} is null) and (${table.setId} is null or (${table.placeId} is null and ${table.archivedAt} is null))`,
+    ),
+    check(
+      "questions_number_check",
+      sql`case when ${table.type} = 'number' then ${table.minNumber} is not null and ${table.maxNumber} is not null and ${table.minNumber} < ${table.maxNumber} else ${table.minNumber} is null and ${table.maxNumber} is null end`,
     ),
   ],
 );
@@ -385,6 +392,14 @@ export const draws = pgTable(
     status: text("status", { enum: DRAW_STATUSES }).notNull().default("open"),
     // Copies, so editing the question later doesn't change old results.
     questionText: text("question_text").notNull(),
+    // Only for a number question, whose copied texts keep the placeholder.
+    minNumber: integer("min_number"),
+    maxNumber: integer("max_number"),
+    number: integer("number"),
+    replacedNumbers: jsonb("replaced_numbers")
+      .$type<number[]>()
+      .notNull()
+      .default([]),
     setTitle: text("set_title"),
     modelAnswer: text("model_answer"),
     criteria: jsonb("criteria").$type<Criterion[]>().notNull(),

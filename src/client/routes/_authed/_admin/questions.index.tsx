@@ -22,6 +22,7 @@ import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import {
   ALL,
+  bankQuestion,
   bankSet,
   countText,
   placePath,
@@ -93,7 +94,10 @@ function Questions() {
   const isLoaded = questions.data && sets.data;
   const all = isLoaded
     ? [
-        ...questions.data.map((question) => ({ ...question, length: null })),
+        ...questions.data.map((question) => ({
+          ...bankQuestion(question),
+          length: null,
+        })),
         ...sets.data.map((set) => ({
           ...bankSet(set),
           createdAt: set.createdAt,

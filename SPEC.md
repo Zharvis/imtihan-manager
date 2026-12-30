@@ -23,7 +23,8 @@ Built on this template: your facility is one organization. The interface is Turk
 - Deleting a field, course or topic also deletes what's below it, but never questions: they move up to the parent, or become uncategorized.
 - A question has text, an optional model answer and optional criteria. It has no points of its own. Several can be moved at once.
 - Questions, answers and names can be in Arabic. Each text is shown in its own direction, taken from its first letter, while the interface stays left to right.
-- Every question has a type, which decides how it behaves. The only one so far is the basic question, so the interface doesn't show it.
+- Every question has a type, basic or number, which is chosen when it's added and can't change afterwards. This goes for a set's questions too.
+- A number question has `{sayı}` in its text, at least once, and a range of whole numbers from 0 to 1,000,000, both ends included. Each student gets a random number from it, the same one wherever the placeholder is, also in the model answer. It's scored like a basic question. Lists show the range in place of the number, like "1–604. sayfayı oku". The range can still change, for later draws. Questions added in bulk are always basic, and in those the placeholder is ordinary text.
 - Deleting a question takes it out of drafts. One that a created exam uses is archived instead, so the history stays complete.
 - An archived question is no longer drawn. Archiving is refused while a created exam couldn't fill its slots without it, unless that exam is archived. Such an exam can only come back once it has enough questions again.
 
@@ -46,6 +47,7 @@ Built on this template: your facility is one organization. The interface is Turk
 - The examiner picks an exam and a student from its classes. Students can take the same exam any number of times; mock and real exams aren't distinguished.
 - Opening a question draws it, also the first one when the exam starts. A question that is never opened isn't drawn and doesn't count as seen. The draw picks at random from the slot's questions, never repeating within the attempt and never taking the last question another empty slot could use. The selection rule sits in one server function, ready to be replaced by smarter selection.
 - Reroll draws another of the slot's questions under the same rule, without a limit. If none are left, the screen says so.
+- The number of a number question is drawn with the question and stays the same when the attempt is resumed. The examiner can replace only the number, after being asked if there is a score or note, which are dropped. A number never comes back in the same question of an attempt, and the screen says so when none is left. The rest of a set keeps its scores.
 - The examiner sees the model answer, moves freely between questions, and every change is saved. No timer.
 - The same examiner can resume or cancel an unfinished attempt. Finishing requires a score for every slot, 0 included, and locks the attempt. Only an admin can reopen it, and that is recorded.
 - An admin can take over an unfinished attempt, for example when its examiner has left. The admin becomes its examiner, and the change is recorded.
@@ -57,6 +59,7 @@ Built on this template: your facility is one organization. The interface is Turk
 - Every draw is stored with student, question, exam, time, status (scored, rerolled or cancelled) and points. Rerolled and cancelled draws count as seen but have no points, not 0.
 - Each question of a set has its own result and its own row in the history, with the set's name beside it.
 - Each draw keeps a copy of the question, criteria and set's name, so later edits don't change old results.
+- A number question's result shows the number used and the ones replaced. The history counts it as one question, whatever the number was, and shows its range.
 - A student page lists attempts, and per question the times seen, the average as a percentage and the last points. The average is a percentage because a question can be worth different points in different exams. Examiners see only data from attempts they ran.
 
 ## Build order

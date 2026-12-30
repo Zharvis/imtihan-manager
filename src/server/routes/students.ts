@@ -7,6 +7,7 @@ import {
   studentFilterSchema,
   studentSchema,
 } from "../../shared/schemas/student.js";
+import type { NumberRange } from "../../shared/number-question.js";
 import { percentage } from "../../shared/scoring.js";
 import type { Auth } from "../auth.js";
 import { addStudent, addStudents } from "../add-students.js";
@@ -89,6 +90,8 @@ export function createStudentRoutes(auth: Auth, db: Database) {
           .select({
             questionId: draws.questionId,
             questionText: draws.questionText,
+            minNumber: draws.minNumber,
+            maxNumber: draws.maxNumber,
             setTitle: draws.setTitle,
             status: draws.status,
             points: draws.points,
@@ -195,7 +198,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
     });
 }
 
-interface QuestionDraw {
+interface QuestionDraw extends NumberRange {
   questionId: string;
   questionText: string;
   setTitle: string | null;
@@ -217,6 +220,8 @@ function summarizeQuestions(rows: QuestionDraw[]) {
       return {
         questionId: seen[0]!.questionId,
         text: seen[0]!.questionText,
+        minNumber: seen[0]!.minNumber,
+        maxNumber: seen[0]!.maxNumber,
         setTitle: seen[0]!.setTitle,
         timesSeen: seen.length,
         timesScored: scored.length,
