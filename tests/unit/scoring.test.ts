@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  applyScore,
   calculatePoints,
   criterionPoints,
   isValidManualPoints,
@@ -112,4 +113,40 @@ test("manual points start at the minimum", () => {
   expect(isValidManualPoints(7.25, range(5, 10))).toBe(false);
   expect(isValidManualPoints(10, range(5, 10))).toBe(true);
   expect(isValidManualPoints(10.5, range(5, 10))).toBe(false);
+});
+
+const draw = (criteria: Criterion[]) => ({
+  criteria,
+  marks: {},
+  points: null,
+  note: "",
+  ...range(1, 5),
+});
+
+test("a score changes only what it names", () => {
+  const criteria = [criterion("a", "yes_no"), criterion("b", "count", 1, 4)];
+  const first = { ...draw(criteria), ...applyScore(draw(criteria), { marks: { a: 1 } }) };
+  expect(first).toMatchObject({ marks: { a: 1 }, points: null });
+  const second = { ...first, ...applyScore(first, { marks: { b: 2 }, note: "Good" }) };
+  expect(second).toMatchObject({ marks: { a: 1, b: 2 }, points: 4, note: "Good" });
+  expect(applyScore(second, { marks: { a: null } })).toEqual({
+    marks: { b: 2 },
+    points: null,
+    note: "Good",
+  });
+  // The draw itself is left alone.
+  expect(second.marks).toEqual({ a: 1, b: 2 });
+
+  const manual = { ...draw([]), points: 3.5 };
+  expect(applyScore(manual, { note: "Slow" })).toMatchObject({ points: 3.5, note: "Slow" });
+  expect(applyScore(manual, { points: null })).toMatchObject({ points: null });
+});
+
+test("refuses a score that doesn't fit the question", () => {
+  const counted = draw([criterion("a", "count", 1, 4)]);
+  expect(applyScore(counted, { points: 3 })).toBeNull();
+  expect(applyScore(counted, { marks: { a: 5 } })).toBeNull();
+  expect(applyScore(counted, { marks: { other: 1 } })).toBeNull();
+  expect(applyScore(draw([]), { points: 0.5 })).toBeNull();
+  expect(applyScore(draw([]), { marks: {} })).toBeNull();
 });

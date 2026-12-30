@@ -8,16 +8,11 @@ import {
   scoreSchema,
   slotParamSchema,
   startAttemptSchema,
-  type ScoreInput,
 } from "../../shared/schemas/attempt.js";
 import { idSchema } from "../../shared/schemas/common.js";
 import { fixedSlotsOf } from "../../shared/fixed-slots.js";
 import { isFixed } from "../../shared/slot-kinds.js";
-import {
-  calculatePoints,
-  isValidManualPoints,
-  isValidMark,
-} from "../../shared/scoring.js";
+import { applyScore } from "../../shared/scoring.js";
 import type { NumberRange } from "../../shared/number-question.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
@@ -435,9 +430,11 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           if (revision !== draw.revision) {
             throw new ApiError(409, "draw_changed");
           }
+          const score = applyScore(draw, input);
+          if (!score) throw new ApiError(400, "invalid_score");
           const [row] = await tx
             .update(draws)
-            .set(applyScore(draw, input))
+            .set(score)
             .where(ownedDraw(drawId, attempt))
             .returning({
               id: draws.id,
@@ -573,35 +570,4 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         return c.json({ id });
       },
     );
-}
-
-/** The draw's new marks, points and note. With criteria, points are always calculated. */
-function applyScore(draw: Draw, input: ScoreInput) {
-  const note = input.note ?? draw.note;
-  if (draw.criteria.length === 0) {
-    const points = input.points === undefined ? draw.points : input.points;
-    if (
-      input.marks !== undefined ||
-      (points !== null && !isValidManualPoints(points, draw))
-    ) {
-      throw new ApiError(400, "invalid_score");
-    }
-    return { points, note };
-  }
-
-  if (input.points !== undefined) throw new ApiError(400, "invalid_score");
-  const marks = { ...draw.marks };
-  for (const [criterionId, mark] of Object.entries(input.marks ?? {})) {
-    const criterion = draw.criteria.find(({ id }) => id === criterionId);
-    if (!criterion || (mark !== null && !isValidMark(criterion, mark))) {
-      throw new ApiError(400, "invalid_score");
-    }
-    if (mark === null) delete marks[criterionId];
-    else marks[criterionId] = mark;
-  }
-  return {
-    marks,
-    points: calculatePoints(draw.criteria, marks, draw),
-    note,
-  };
 }
