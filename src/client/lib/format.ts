@@ -1,3 +1,5 @@
+import type { PointRange } from "../../shared/scoring.ts";
+
 const number = new Intl.NumberFormat("tr", { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("tr", {
   style: "percent",
@@ -9,6 +11,12 @@ const dateTime = new Intl.DateTimeFormat("tr", {
 });
 
 export const formatPoints = (points: number) => number.format(points);
+
+/** Like "5–10", or only the maximum when the minimum is 0. */
+export const formatPointRange = ({ minPoints, maxPoints }: PointRange) =>
+  minPoints > 0
+    ? `${formatPoints(minPoints)}–${formatPoints(maxPoints)}`
+    : formatPoints(maxPoints);
 
 /** Takes 0 to 100. */
 export const formatPercent = (value: number) => percent.format(value / 100);

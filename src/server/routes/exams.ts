@@ -192,12 +192,16 @@ export function createExamRoutes(auth: Auth, db: Database) {
             linkId === null
               ? {
                   id: slots[0]!.id,
+                  minPoints: slots[0]!.minPoints,
                   maxPoints: slots[0]!.maxPoints,
                   questions: picked(slots[0]!.id),
                 }
               : {
                   id: linkId,
-                  linkedPoints: slots.map(({ maxPoints }) => maxPoints),
+                  linkedPoints: slots.map(({ minPoints, maxPoints }) => ({
+                    minPoints,
+                    maxPoints,
+                  })),
                   sets: pickedSets(linkId),
                 },
           ),
@@ -308,12 +312,13 @@ export function createExamRoutes(auth: Auth, db: Database) {
                   .values({ organizationId, sectionId: row!.id })
                   .returning({ id: slotLinks.id });
                 const linkId = link!.id;
-                for (const maxPoints of slot.linkedPoints) {
+                for (const { minPoints, maxPoints } of slot.linkedPoints) {
                   await tx.insert(examSlots).values({
                     organizationId,
                     sectionId: row!.id,
                     linkId,
                     position: slotPosition++,
+                    minPoints,
                     maxPoints,
                   });
                 }
@@ -336,6 +341,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
                   organizationId,
                   sectionId: row!.id,
                   position: slotPosition++,
+                  minPoints: slot.minPoints,
                   maxPoints: slot.maxPoints,
                 })
                 .returning({ id: examSlots.id });

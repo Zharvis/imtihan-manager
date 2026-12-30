@@ -81,7 +81,9 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await page.getByRole("checkbox", { name: "Kaç gezegen var?" }).click();
   await expect(page.getByText("1 soru seçili")).toBeVisible();
   await page.getByRole("button", { name: "Tamam" }).click();
-  const points = page.getByLabel("1. bölüm, 1. soru puanı");
+  const points = page.getByLabel("1. bölüm, 1. soru en yüksek puanı", {
+    exact: true,
+  });
   await points.pressSequentially("2.5");
   await points.blur();
   await expect(points).toHaveValue("2,5");

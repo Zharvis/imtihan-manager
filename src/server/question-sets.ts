@@ -340,7 +340,11 @@ export async function loadSetForDraw(
   setId: string,
 ) {
   const slots = await tx
-    .select({ id: examSlots.id, maxPoints: examSlots.maxPoints })
+    .select({
+      id: examSlots.id,
+      minPoints: examSlots.minPoints,
+      maxPoints: examSlots.maxPoints,
+    })
     .from(examSlots)
     .where(
       and(

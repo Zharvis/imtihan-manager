@@ -238,6 +238,7 @@ export const examSlots = pgTable(
     position: integer("position").notNull(),
     // Null in a draft until someone sets it.
     maxPoints: doublePrecision("max_points"),
+    minPoints: doublePrecision("min_points").notNull().default(0),
   },
   (table) => [
     index("exam_slots_organizationId_idx").on(table.organizationId),
@@ -388,6 +389,7 @@ export const draws = pgTable(
     modelAnswer: text("model_answer"),
     criteria: jsonb("criteria").$type<Criterion[]>().notNull(),
     maxPoints: doublePrecision("max_points").notNull(),
+    minPoints: doublePrecision("min_points").notNull().default(0),
     marks: jsonb("marks").$type<Marks>().notNull().default({}),
     points: doublePrecision("points"),
     note: text("note").notNull().default(""),

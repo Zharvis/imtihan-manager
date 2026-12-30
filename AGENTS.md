@@ -24,8 +24,8 @@ Imtihan Manager, an oral exam app for schools, multi-tenant: each facility is on
 ## Domain rules
 
 - Admins (owner or admin) manage everything. Examiners (member) run created exams and see only the attempts they ran. The server enforces both; the client only hides controls.
-- A created exam is locked. Points belong to its slots, not to questions, and each draw keeps a copy of the question, criteria and points, so later edits don't change results.
-- Points are calculated in `src/shared/scoring.ts`. The client uses it for instant feedback, but only the server's result is saved.
+- A created exam is locked. Points belong to its slots, not to questions, and each draw keeps a copy of the question, criteria and both the minimum and maximum points, so later edits don't change results.
+- Points are calculated in `src/shared/scoring.ts`. The client uses it for instant feedback, but only the server's result is saved. Points run from the slot's minimum to its maximum, but stay null until the question is scored; never fill in the minimum. Percentages divide by the maximum.
 - Every change to an attempt locks its row first (`lockAttempt`), so concurrent requests can't draw twice or score a finished attempt.
 - A created exam that isn't archived must always be able to fill its slots. Whatever takes a question away locks the exams that use it (`lockExamsWithQuestion`) and checks this first (`assertCanFill`).
 - A set's questions are rows of `questions` with a `setId`, but no place or archive date of their own. Any query for the bank's single questions must leave them out (`isNull(questions.setId)`).

@@ -28,18 +28,19 @@ Built on this template: your facility is one organization. The interface is Turk
 - An archived question is no longer drawn. Archiving is refused while a created exam couldn't fill its slots without it, unless that exam is archived. Such an exam can only come back once it has enough questions again.
 
 ## Scoring
-- Each criterion has a weight, 1 by default. Its share of the question's points is its weight divided by all weights, so criteria always add up to the slot's points. The editor shows the shares as percentages.
+- Each criterion has a weight, 1 by default. Its share of the question's points is its weight divided by all weights, so criteria always add up to the difference between the slot's maximum and minimum. The editor shows the shares as percentages.
 - Three kinds: **yes/no**, **count** (5 of 8 named) and **scale** (0, 25, 50, 75, 100%).
 - Example, 4 points: "right number" with weight 1 and "lists the planets" with weight 3 are worth 1 and 3 points. Right number plus 4 of 8 planets = 2.5.
+- A slot has a minimum beside its maximum, 0 unless raised. Criteria share the difference between the two, and what they earn is added to the minimum: from 5 to 10 points, a wrong answer earns 5, a half-right one 7.5 and a right one 10. A question without a score stays unscored and never gets the minimum by itself.
 - With criteria, points are calculated and can't be overridden. Only the question's final score is rounded, to half points.
-- Without criteria, the examiner enters 0 to the maximum in half-point steps, with a button for each step up to 5 points and a slider above that. Either way, a note can be added.
+- Without criteria, the examiner enters the minimum to the maximum in half-point steps, with a button for each step when they are up to 5 points apart and a slider above that. Either way, a note can be added.
 
 ## Exams
-- An exam has a title, assigned classes and ordered sections. Each section has ordered slots. A slot has its own points and a list of questions picked from the bank, of which each student gets one. Slots can be duplicated, and can share questions.
-- Linked slots are 2 to 20 slots in a row that one question set fills, each with its own points. They're added, moved, duplicated and removed together. Only sets with exactly that many questions can be picked for them.
+- An exam has a title, assigned classes and ordered sections. Each section has ordered slots. A slot has its own minimum and maximum points and a list of questions picked from the bank, of which each student gets one. Slots can be duplicated, and can share questions. Buttons beside each maximum fill in 5, 10, 15, 20 or 25.
+- Linked slots are 2 to 20 slots in a row that one question set fills, each with its own minimum and maximum. They're added, moved, duplicated and removed together. Only sets with exactly that many questions can be picked for them.
 - **Draft:** editable by admins, not usable yet. **Created:** structure locked and available to examiners.
 - A created exam can be archived, which hides it from examiners. Unfinished attempts can still be completed, and results stay.
-- Creating is blocked if there is no class or section, a section is empty, a slot has no points or no active question, the slots can't all get a question of their own, or a set picked for linked slots is missing or has the wrong length. It warns about slots with nothing to spare for a reroll.
+- Creating is blocked if there is no class or section, a section is empty, a slot has no points, a minimum that isn't below its maximum or no active question, the slots can't all get a question of their own, or a set picked for linked slots is missing or has the wrong length. It warns about slots with nothing to spare for a reroll.
 
 ## Testing a student
 - The examiner picks an exam and a student from its classes. Students can take the same exam any number of times; mock and real exams aren't distinguished.
@@ -52,7 +53,7 @@ Built on this template: your facility is one organization. The interface is Turk
 - Opening any linked slot picks a random set, by the same rule, and fills them all in the set's order, starting at the first. A reroll replaces the whole set, and all its scores are dropped, after asking if there are any.
 
 ## Results and learning history
-- Results show points and percentage in total and per section, with criteria marks, notes and rerolls. No grades or pass/fail. The results list downloads as CSV, as filtered, and a single result can be printed.
+- Results show points and percentage in total and per section, with criteria marks, notes and rerolls. The percentage is always points divided by the maximum. On screen, a question with a minimum above 0 also shows its range; the printout and CSV don't. No grades or pass/fail. The results list downloads as CSV, as filtered, and a single result can be printed.
 - Every draw is stored with student, question, exam, time, status (scored, rerolled or cancelled) and points. Rerolled and cancelled draws count as seen but have no points, not 0.
 - Each question of a set has its own result and its own row in the history, with the set's name beside it.
 - Each draw keeps a copy of the question, criteria and set's name, so later edits don't change old results.

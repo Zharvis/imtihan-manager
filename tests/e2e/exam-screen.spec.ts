@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { baseURL, password, screenOwner } from "./config.js";
 import { guestPage } from "./helpers.js";
 
@@ -31,14 +31,15 @@ async function startExam(page: Page) {
     [1, "Üçüncü"],
   ] as const) {
     const { id } = await send(page, "POST", "/questions", { placeId, text });
-    slots.push({ maxPoints, questionIds: [id] });
+    slots.push({ minPoints: 0, maxPoints, questionIds: [id] });
   }
   const { id: setId } = await send(page, "POST", "/question-sets", {
     placeId,
     title: "Set",
     questions: [{ text: "Setin ilki" }, { text: "Setin ikincisi" }],
   });
-  slots.push({ linkedPoints: [1, 1], setIds: [setId] });
+  const one = { minPoints: 0, maxPoints: 1 };
+  slots.push({ linkedPoints: [one, one], setIds: [setId] });
   const { id: examId } = await send(page, "POST", "/exams", { title: "Fen" });
   await send(page, "PUT", `/exams/${examId}`, {
     title: "Fen",
@@ -50,15 +51,20 @@ async function startExam(page: Page) {
   await page.goto(`/attempts/${id}`);
 }
 
-test("opening a question draws it, and many points get a slider", async ({
-  browser,
-}) => {
+async function signIn(browser: Browser) {
   const page = await guestPage(browser);
   await page.goto("/login");
   await page.getByLabel("E-posta").fill(screenOwner.email);
   await page.getByRole("textbox", { name: "Parola" }).fill(password);
   await page.getByRole("button", { name: "Giriş yap" }).click();
   await expect(page.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
+  return page;
+}
+
+test("opening a question draws it, and many points get a slider", async ({
+  browser,
+}) => {
+  const page = await signIn(browser);
   await startExam(page);
 
   await expect(page.getByText("Birinci", { exact: true })).toBeVisible();
@@ -118,5 +124,134 @@ test("opening a question draws it, and many points get a slider", async ({
   await expect(page.getByText("setin 1/2. sorusu")).toBeVisible();
   await page.reload();
   await expect(total).toHaveText("Toplam: 9,5 / 13");
+  await page.context().close();
+});
+
+test("a slot's minimum is set in the draft and starts its scores", async ({
+  browser,
+}) => {
+  const page = await signIn(browser);
+  const { id: classId } = await send(page, "POST", "/classes", { name: "9-B" });
+  const { id: studentId } = await send(page, "POST", "/students", {
+    firstName: "Can",
+    lastName: "Demir",
+    classId,
+  });
+  const questionIds: string[] = [];
+  for (const question of [
+    { text: "Oku" },
+    { text: "Anlat", criteria: [{ kind: "scale", label: "Akıcılık" }] },
+  ]) {
+    const { id } = await send(page, "POST", "/questions", question);
+    questionIds.push(id);
+  }
+  const { id: setId } = await send(page, "POST", "/question-sets", {
+    questions: [{ text: "Setin başı" }, { text: "Setin sonu" }],
+  });
+  const { id: examId } = await send(page, "POST", "/exams", { title: "Okuma" });
+  const points = { minPoints: 0, maxPoints: null };
+  await send(page, "PUT", `/exams/${examId}`, {
+    title: "Okuma",
+    classIds: [classId],
+    sections: [
+      {
+        title: "Bölüm",
+        slots: [
+          ...questionIds.map((id) => ({ ...points, questionIds: [id] })),
+          { linkedPoints: [points, points], setIds: [setId] },
+        ],
+      },
+    ],
+  });
+
+  await page.goto(`/exams/${examId}`);
+  const field = (slot: number, which: "düşük" | "yüksek") =>
+    page.getByLabel(`1. bölüm, ${slot}. soru en ${which} puanı`, {
+      exact: true,
+    });
+  const quick = (slot: number, value: number) =>
+    page
+      .getByRole("button", {
+        name: `1. bölüm, ${slot}. soru en yüksek puanı: ${value}`,
+        exact: true,
+      })
+      .click();
+  await expect(field(1, "düşük")).toHaveValue("0");
+  await quick(1, 5);
+  await expect(field(1, "yüksek")).toHaveValue("5");
+  await field(1, "düşük").fill("5");
+  await field(1, "düşük").blur();
+  await quick(2, 10);
+  await field(2, "düşük").fill("5");
+  await field(2, "düşük").blur();
+  for (const slot of [3, 4]) await quick(slot, 15);
+  await field(4, "düşük").fill("14,5");
+  await field(4, "düşük").blur();
+  await expect(page.getByText("Toplam 45 puan")).toBeVisible();
+  const create = page.getByRole("button", { name: "Sınavı oluştur" });
+  await create.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "1. bölümün 1. sorusu için en düşük puan, en yüksek puandan küçük olmalı.",
+  );
+  // The quick options leave the minimum alone, and a copy keeps both.
+  await quick(1, 20);
+  await expect(field(1, "düşük")).toHaveValue("5");
+  await page.getByRole("button", { name: "Çoğalt 1. bölüm, 1. soru" }).click();
+  await expect(field(2, "düşük")).toHaveValue("5");
+  await expect(field(2, "yüksek")).toHaveValue("20");
+  await page.getByRole("button", { name: "Kaldır 1. bölüm, 2. soru" }).click();
+  // An emptied minimum is 0.
+  await field(3, "düşük").fill("");
+  await create.click();
+  await page.getByRole("button", { name: "Evet, oluştur" }).click();
+  await expect(page.getByText("artık düzenlenemez")).toBeVisible();
+  await expect(page.getByText("5–20 puan")).toBeVisible();
+  await expect(page.getByText("15 + 14,5–15 puan")).toBeVisible();
+
+  const { id } = await send(page, "POST", "/attempts", { examId, studentId });
+  await page.goto(`/attempts/${id}`);
+  await expect(page.getByText("· 5–20 puan")).toBeVisible();
+  const slider = page.getByRole("slider", { name: "Puan" });
+  await expect(slider).toHaveAttribute("aria-valuetext", "puanlanmadı");
+  await expect(page.getByText("4 soru puanlanmadı")).toBeVisible();
+  await page.getByRole("button", { name: "Puan: 5", exact: true }).click();
+  const total = page.getByText(/^Toplam:/);
+  await expect(total).toHaveText("Toplam: 5 / 60");
+  await slider.press("ArrowRight");
+  await expect(total).toHaveText("Toplam: 5,5 / 60");
+
+  // A wrong answer earns the minimum, and a half-right one half of the rest.
+  await page.getByRole("button", { name: "Sonraki" }).click();
+  await expect(page.getByText("Anlat", { exact: true })).toBeVisible();
+  await page.getByRole("radio", { name: "%0", exact: true }).click();
+  await expect(page.getByText("Puan: 5 / 10")).toBeVisible();
+  await page.getByRole("radio", { name: "%50" }).click();
+  await expect(page.getByText("Puan: 7,5 / 10")).toBeVisible();
+
+  // The buttons stand for the range, not for everything below the maximum.
+  await page.getByRole("button", { name: "Sonraki" }).click();
+  await page.getByRole("button", { name: "Puan: 0", exact: true }).click();
+  await page.getByRole("button", { name: "Sonraki" }).click();
+  await expect(
+    page.getByRole("radiogroup", { name: "Puan" }).getByRole("radio"),
+  ).toHaveText(["14,5", "15"]);
+  await page.getByRole("radio", { name: "14,5" }).click();
+  await expect(total).toHaveText("Toplam: 27,5 / 60");
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.getByRole("button", { name: "Sınavı bitir" }).click();
+  await page.getByRole("button", { name: "Evet, bitir" }).click();
+
+  const result = page.getByRole("article").filter({ hasText: "Anlat" });
+  await expect(result.getByText("7,5 / 10")).toBeVisible();
+  const lowest = result.getByText("5–", { exact: true });
+  await expect(lowest).toBeVisible();
+  const heading = (name: string) =>
+    expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await heading("3. soru · 15 puan");
+  await heading("4. soru · 14,5–15 puan");
+  await page.emulateMedia({ media: "print" });
+  await expect(lowest).toBeHidden();
+  await heading("4. soru · 15 puan");
+  await expect(result.getByText("7,5 / 10")).toBeVisible();
   await page.context().close();
 });

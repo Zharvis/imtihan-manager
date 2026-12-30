@@ -3,11 +3,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../../components/page.tsx";
-import { formatPoints, joinNames } from "../../../lib/format.ts";
+import { formatPointRange, formatPoints, joinNames } from "../../../lib/format.ts";
 import { slotRange } from "../../../lib/labels.ts";
 import { useOrganization } from "../../../lib/organization.ts";
 import { bankSet } from "../../../lib/places.ts";
-import { slotPoints, withNumbers } from "../../../lib/slots.ts";
+import { slotMaximum, withNumbers } from "../../../lib/slots.ts";
 import {
   classesQuery,
   examQuery,
@@ -64,6 +64,7 @@ function ExamPage() {
                   }
                 : {
                     id: slot.id,
+                    minPoints: slot.minPoints,
                     maxPoints: slot.maxPoints,
                     questionIds: slot.questions.map(({ id }) => id),
                   },
@@ -81,7 +82,7 @@ function ExamPage() {
   const { title, classIds, sections } = exam.data;
   const total = sections
     .flatMap(({ slots }) => slots)
-    .reduce((sum, slot) => sum + slotPoints(slot), 0);
+    .reduce((sum, slot) => sum + slotMaximum(slot), 0);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={title}>
@@ -114,7 +115,7 @@ function ExamPage() {
                 <li key={slot.id}>
                   {first}. soru{" "}
                   <Muted>
-                    {formatPoints(slot.maxPoints ?? 0)} puan ·{" "}
+                    {createdRange(slot)} puan ·{" "}
                     {slot.questions.length} sorudan biri çekilir
                   </Muted>
                   <ul className="list-inside list-disc wrap-anywhere">
@@ -135,12 +136,20 @@ function ExamPage() {
   );
 }
 
+interface CreatedPoints {
+  minPoints: number;
+  maxPoints: number | null;
+}
+
+const createdRange = ({ minPoints, maxPoints }: CreatedPoints) =>
+  formatPointRange({ minPoints, maxPoints: maxPoints ?? 0 });
+
 function LinkedSlots({
   slot,
   first,
 }: {
   slot: {
-    linkedPoints: (number | null)[];
+    linkedPoints: CreatedPoints[];
     sets: {
       id: string;
       title: string | null;
@@ -154,7 +163,7 @@ function LinkedSlots({
     <li>
       {slotRange(first, slot.linkedPoints.length)} soru{" "}
       <Muted>
-        {slot.linkedPoints.map((points) => formatPoints(points ?? 0)).join(" + ")}{" "}
+        {slot.linkedPoints.map(createdRange).join(" + ")}{" "}
         puan · {slot.sets.length} soru setinden biri çekilir
       </Muted>
       <ul className="list-inside list-disc wrap-anywhere">

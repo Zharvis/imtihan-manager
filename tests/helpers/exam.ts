@@ -40,7 +40,11 @@ export async function addQuestions(
 /** A created exam with one class, one student and a slot for each entry given. */
 export async function createExam(
   admin: Client,
-  slots: { maxPoints: number; questions: Partial<QuestionInput>[] }[],
+  slots: {
+    minPoints?: number;
+    maxPoints: number;
+    questions: Partial<QuestionInput>[];
+  }[],
 ) {
   const { id: classId } = await admin("POST", "/classes", { name: "9-A" });
   const { id: studentId } = await admin("POST", "/students", {
@@ -65,7 +69,8 @@ export async function createExam(
     sections: [
       {
         title: "Part 1",
-        slots: slots.map(({ maxPoints }, index) => ({
+        slots: slots.map(({ minPoints = 0, maxPoints }, index) => ({
+          minPoints,
           maxPoints,
           questionIds: questionIds[index],
         })),
@@ -76,9 +81,18 @@ export async function createExam(
   return { classId, studentId, placeIds, questionIds, examId };
 }
 
+interface Points {
+  minPoints: number;
+  maxPoints: number | null;
+}
+
+/** The points of linked slots that each start at 0. */
+export const upTo = (...maximums: (number | null)[]): Points[] =>
+  maximums.map((maxPoints) => ({ minPoints: 0, maxPoints }));
+
 type SlotInput =
-  | { maxPoints: number; questionIds: string[] }
-  | { linkedPoints: number[]; setIds: string[] };
+  | (Points & { questionIds: string[] })
+  | { linkedPoints: Points[]; setIds: string[] };
 
 /** A created exam with one class, one student and one section of these slots. */
 export async function createExamWithSets(admin: Client, slots: SlotInput[]) {

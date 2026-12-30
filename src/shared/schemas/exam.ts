@@ -4,23 +4,29 @@ import { SET_LENGTH } from "./question-set.js";
 
 // Scores come in half points, so the maximum has to be reachable.
 export const SLOT_POINTS = { min: 0.5, max: 1000, step: 0.5 };
+export const SLOT_MINIMUM = { ...SLOT_POINTS, min: 0 };
 
-const maxPoints = z
-  .number()
-  .min(SLOT_POINTS.min)
-  .max(SLOT_POINTS.max)
-  .multipleOf(SLOT_POINTS.step)
-  .nullable();
+const points = ({ min, max, step }: typeof SLOT_POINTS) =>
+  z.number().min(min).max(max).multipleOf(step);
+
+/** A draft can hold a minimum that isn't below its maximum, but can't be created. */
+const slotPointsSchema = z.object({
+  minPoints: points(SLOT_MINIMUM),
+  maxPoints: points(SLOT_POINTS).nullable(),
+});
 const pickedIds = z
   .array(z.uuid())
   .max(5000)
   .transform((ids) => [...new Set(ids)]);
 
-const slotSchema = z.object({ maxPoints, questionIds: pickedIds });
+const slotSchema = slotPointsSchema.extend({ questionIds: pickedIds });
 
 /** Slots in a row that one question set fills, with the points of each. */
 const linkedSlotsSchema = z.object({
-  linkedPoints: z.array(maxPoints).min(SET_LENGTH.min).max(SET_LENGTH.max),
+  linkedPoints: z
+    .array(slotPointsSchema)
+    .min(SET_LENGTH.min)
+    .max(SET_LENGTH.max),
   setIds: pickedIds,
 });
 
@@ -75,6 +81,7 @@ export type ExamProblem =
   | { code: "no_section" }
   | { code: "empty_section"; section: number }
   | ({ code: "slot_without_points" } & SlotPosition)
+  | ({ code: "minimum_not_below_maximum" } & SlotPosition)
   | ({ code: "slot_without_questions" } & SlotPosition)
   /** These slots share fewer questions than there are slots. */
   | { code: "too_few_questions"; slots: SlotPosition[]; available: number }

@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { count, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import * as schema from "../../src/server/db/schema.js";
-import { createClient, createExam, startAttempt } from "../helpers/exam.js";
+import {
+  createClient,
+  createExam,
+  startAttempt,
+  upTo,
+} from "../helpers/exam.js";
 import { createTestApp, type TestApp } from "../helpers/test-db.js";
 
 let app: TestApp;
@@ -160,10 +165,10 @@ test("rows can't point at another organization's rows", async () => {
     { ...draft, classIds: [b.classId] },
     400,
   );
-  const slots = [{ maxPoints: 1, questionIds: [theirs[0]] }];
+  const slots = [{ minPoints: 0, maxPoints: 1, questionIds: [theirs[0]] }];
   const sections = [{ title: "x", slots }];
   await a.admin("PUT", `/exams/${id}`, { ...draft, sections }, 400);
-  const linked = [{ linkedPoints: [1, 1], setIds: [b.setId] }];
+  const linked = [{ linkedPoints: upTo(1, 1), setIds: [b.setId] }];
   await a.admin(
     "PUT",
     `/exams/${id}`,

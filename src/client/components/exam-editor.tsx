@@ -1,10 +1,6 @@
 import { parseResponse } from "hono/client";
 import { useState } from "react";
-import {
-  countSlots,
-  MAX_SLOTS,
-  SLOT_POINTS,
-} from "../../shared/schemas/exam.ts";
+import { countSlots, MAX_SLOTS } from "../../shared/schemas/exam.ts";
 import { SET_LENGTH } from "../../shared/schemas/question-set.ts";
 import { api, request } from "../lib/api.ts";
 import { formatPoints } from "../lib/format.ts";
@@ -17,11 +13,16 @@ import {
 import { moveItem } from "../lib/list.ts";
 import { useOrgMutation } from "../lib/organization.ts";
 import type { BankQuestion, BankSet, Place } from "../lib/places.ts";
-import { slotPoints, withNumbers } from "../lib/slots.ts";
+import {
+  NEW_SLOT_POINTS,
+  slotMaximum,
+  withNumbers,
+  type SlotPoints,
+} from "../lib/slots.ts";
 import { notBlank } from "../lib/validation.ts";
 import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
-import { NumberField, SelectField, TextField } from "./fields.tsx";
+import { SelectField, TextField } from "./fields.tsx";
 import { MoveButtons } from "./move-buttons.tsx";
 import {
   AlertDialog,
@@ -35,19 +36,19 @@ import { Checkbox, CheckboxGroup } from "./ui/checkbox.tsx";
 import { FieldLegend, FieldSet } from "./ui/field.tsx";
 import { Badge, Message } from "./ui/status.tsx";
 import { Muted, PageHeader } from "./page.tsx";
+import { SlotPointsFields } from "./slot-points.tsx";
 import { QuestionPicker, type PickerRow } from "./question-picker.tsx";
 import { Button } from "./ui/button.tsx";
 
-interface SlotDraft {
+interface SlotDraft extends SlotPoints {
   id: string;
-  maxPoints: number | null;
   questionIds: string[];
 }
 
 /** Linked slots, which one question set fills. */
 interface LinkDraft {
   id: string;
-  linkedPoints: (number | null)[];
+  linkedPoints: SlotPoints[];
   setIds: string[];
 }
 
@@ -85,6 +86,16 @@ const itemName = (section: number, first: number, item: ItemDraft) =>
   "linkedPoints" in item
     ? `${section + 1}. bölüm, ${slotRange(first, item.linkedPoints.length)} soru`
     : slotNames(section, first);
+
+const savedPoints = ({ minPoints, maxPoints }: SlotPoints) => ({
+  minPoints: minPoints ?? 0,
+  maxPoints,
+});
+
+const savedSlot = (item: ItemDraft) =>
+  "linkedPoints" in item
+    ? { linkedPoints: item.linkedPoints.map(savedPoints), setIds: item.setIds }
+    : { ...savedPoints(item), questionIds: item.questionIds };
 
 /** The sets that fill these slots, and picked ones that can't, to take out. */
 const setRows = (sets: BankSet[], link: LinkDraft): PickerRow[] =>
@@ -133,7 +144,7 @@ export function ExamEditor({
               classIds,
               sections: sections.map((section) => ({
                 title: section.title,
-                slots: section.slots.map(({ id: _id, ...slot }) => slot),
+                slots: section.slots.map(savedSlot),
               })),
             },
           }),
@@ -190,7 +201,7 @@ export function ExamEditor({
 
   const total = sections
     .flatMap(({ slots }) => slots)
-    .reduce((sum, slot) => sum + slotPoints(slot), 0);
+    .reduce((sum, slot) => sum + slotMaximum(slot), 0);
   const isBusy = save.isPending || check.isPending || create.isPending;
   const warnings = check.data?.warnings ?? [];
   const slotWarnings = warnings.filter(
@@ -300,13 +311,11 @@ export function ExamEditor({
                         />
                       ) : (
                         <>
-                          <NumberField
-                            label={`${slotName} puanı`}
-                            required={false}
-                            {...SLOT_POINTS}
-                            value={slot.maxPoints}
-                            onValueChange={(maxPoints) =>
-                              updateSlot(slot.id, () => ({ ...slot, maxPoints }))
+                          <SlotPointsFields
+                            name={slotName}
+                            value={slot}
+                            onChange={(points) =>
+                              updateSlot(slot.id, () => ({ ...slot, ...points }))
                             }
                           />
                           <div className="flex grow flex-wrap items-center gap-2">
@@ -358,7 +367,7 @@ export function ExamEditor({
                     updateSection(section.id, {
                       slots: [
                         ...section.slots,
-                        { id: newId(), maxPoints: null, questionIds: [] },
+                        { id: newId(), ...NEW_SLOT_POINTS, questionIds: [] },
                       ],
                     })
                   }
@@ -374,7 +383,9 @@ export function ExamEditor({
                         ...section.slots,
                         {
                           id: newId(),
-                          linkedPoints: Array<null>(NEW_LINK_LENGTH).fill(null),
+                          linkedPoints: Array<SlotPoints>(
+                            NEW_LINK_LENGTH,
+                          ).fill(NEW_SLOT_POINTS),
                           setIds: [],
                         },
                       ],
@@ -537,7 +548,7 @@ function LinkFields({
       aria-label={`${name}: soru seti`}
       className="flex w-full flex-col gap-2"
     >
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+      <div className="flex">
         <SelectField
           label={`${name}: setteki soru sayısı`}
           items={Array.from({ length: lengths }, (_, index) => {
@@ -550,25 +561,23 @@ function LinkFields({
             onChange({
               linkedPoints: Array.from(
                 { length: Number(value) },
-                (_, index) => linkedPoints[index] ?? null,
+                (_, index) => linkedPoints[index] ?? NEW_SLOT_POINTS,
               ),
             })
           }
         />
-        {linkedPoints.map((points, index) => (
-          <NumberField
-            // The points belong to the position, not to a question.
-            key={index}
-            label={`${slotNames(section, first + index)} puanı`}
-            required={false}
-            {...SLOT_POINTS}
-            value={points}
-            onValueChange={(value) =>
-              onChange({ linkedPoints: linkedPoints.with(index, value) })
-            }
-          />
-        ))}
       </div>
+      {linkedPoints.map((points, index) => (
+        <SlotPointsFields
+          // The points belong to the position, not to a question.
+          key={index}
+          name={slotNames(section, first + index)}
+          value={points}
+          onChange={(value) =>
+            onChange({ linkedPoints: linkedPoints.with(index, value) })
+          }
+        />
+      ))}
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={onPick}>
           Soru seti seç<span className="sr-only"> {name}</span>

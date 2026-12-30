@@ -254,7 +254,8 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["Soru sırası ekle", "press"]]);
   await run(page, [
     ["7-C", "setChecked", true],
-    ["1. bölüm, 1. soru puanı", "setValue", 2],
+    ["1. bölüm, 1. soru en düşük puanı", "setValue", 1],
+    ["1. bölüm, 1. soru en yüksek puanı", "setValue", 2],
     ["Soru seç 1. bölüm, 1. soru", "press"],
   ]);
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -273,8 +274,8 @@ test("an agent can use every page, and asks before it matters", async ({
     ["1. bölüm, 2–4. soru: setteki soru sayısı", "setValue", "2"],
   ]);
   await run(page, [
-    ["1. bölüm, 2. soru puanı", "setValue", 1],
-    ["1. bölüm, 3. soru puanı", "setValue", 1],
+    ["1. bölüm, 2. soru en yüksek puanı: 5", "press"],
+    ["1. bölüm, 3. soru en yüksek puanı", "setValue", 1],
     ["Soru seti seç 1. bölüm, 2–3. soru", "press"],
   ]);
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -286,6 +287,7 @@ test("an agent can use every page, and asks before it matters", async ({
   ]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("2 soru seti seçili")).toBeVisible();
+  await expect(page.getByText("Toplam 8 puan")).toBeVisible();
   await readLabels(page);
   // The rest of this test runs the exam without them.
   await run(page, [["Kaldır 1. bölüm, 2–3. soru", "press"]]);
@@ -333,6 +335,8 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByLabel("Not")).toHaveValue("");
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(late.ok).toBe(false);
+  await run(page, [["Doğru yıl", "setValue", "Hayır"]]);
+  await expect(page.getByText("Toplam: 1 / 2")).toBeVisible();
   await run(page, [
     ["Doğru yıl", "setValue", "Evet"],
     ["Not", "setValue", "Güzel"],

@@ -96,6 +96,63 @@ test("without criteria, takes half points up to the maximum", async () => {
   }
 });
 
+test("spreads points over the slot's range", async () => {
+  const exam = await createExam(admin, [
+    {
+      minPoints: 5,
+      maxPoints: 10,
+      questions: [{ criteria: [{ kind: "scale", label: "Fluency" }] }],
+    },
+    { minPoints: 5, maxPoints: 10, questions: [{}] },
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const scored = await drawInto(examiner, id, slotIds[0]!);
+  const manual = await drawInto(examiner, id, slotIds[1]!);
+  const load = () => examiner("GET", `/attempts/${id}`);
+  const range = { minPoints: 5, maxPoints: 10 };
+  // The minimum isn't given until there's a score.
+  const drawn = await load();
+  expect(drawn).toMatchObject({ points: 0, maxPoints: 20 });
+  expect(drawn.sections[0].slots).toMatchObject([
+    { ...range, draw: { ...range, points: null } },
+    { ...range, draw: { ...range, points: null } },
+  ]);
+  await post(examiner, `/attempts/${id}/finish`, 409);
+
+  const { criteria } = drawn.sections[0].slots[0].draw;
+  for (const [mark, points] of [
+    [100, 10],
+    [50, 7.5],
+    [0, 5],
+  ]) {
+    const marks = { [criteria[0].id]: mark };
+    expect(
+      await examiner("PATCH", `/attempts/${id}/draws/${scored}`, { marks }),
+    ).toMatchObject({ points });
+  }
+  const path = `/attempts/${id}/draws/${manual}`;
+  for (const points of [0, 4.5, 5.25, 10.5]) {
+    expect(await examiner("PATCH", path, { points }, 400)).toEqual({
+      error: "invalid_score",
+    });
+  }
+  for (const points of [10, null, 5]) {
+    expect(await examiner("PATCH", path, { points })).toMatchObject({ points });
+  }
+  await post(examiner, `/attempts/${id}/finish`);
+  expect(await load()).toMatchObject({ points: 10, maxPoints: 20 });
+  // Percentages stay a share of the maximum.
+  const { questions } = await examiner("GET", `/students/${exam.studentId}`);
+  expect(questions).toHaveLength(2);
+  for (const question of questions) {
+    expect(question).toMatchObject({
+      averagePercent: 50,
+      lastPoints: 5,
+      lastMaxPoints: 10,
+    });
+  }
+});
+
 test("never repeats a question within an attempt, and says when none are left", async () => {
   const exam = await createExam(admin, [
     { maxPoints: 1, questions: [{}, {}, {}, {}] },
@@ -157,7 +214,7 @@ test("two slots with the same questions get different questions", async () => {
     { maxPoints: 1, questions: [{}, {}] },
   ]);
   const { id: examId } = await admin("POST", "/exams", { title: "Twice" });
-  const slot = { maxPoints: 1, questionIds: exam.questionIds[0] };
+  const slot = { minPoints: 0, maxPoints: 1, questionIds: exam.questionIds[0] };
   await admin("PUT", `/exams/${examId}`, {
     title: "Twice",
     classIds: [exam.classId],
@@ -391,6 +448,7 @@ async function createOverlap(slots: string[][]) {
       {
         title: "Only",
         slots: slots.map((picked) => ({
+          minPoints: 0,
           maxPoints: 1,
           questionIds: picked.map((name) => ids[names.indexOf(name)]),
         })),
