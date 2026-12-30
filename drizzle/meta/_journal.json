@@ -71,6 +71,13 @@
       "when": 1798639811173,
       "tag": "0009_hard_logan",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798640757185,
+      "tag": "0010_minor_chamber",
+      "breakpoints": true
     }
   ]
 }

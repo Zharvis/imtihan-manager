@@ -1,6 +1,6 @@
 import type { ErrorCode } from "../../shared/errors.ts";
 
-const API_ERRORS: Record<ErrorCode, string> = {
+export const API_ERRORS: Record<ErrorCode, string> = {
   not_found: "Kayıt bulunamadı.",
   admin_only: "Bu işlem yalnızca yöneticilere açık.",
   in_use: "Bu kayıt kullanıldığı için silinemez.",
@@ -26,6 +26,8 @@ const API_ERRORS: Record<ErrorCode, string> = {
   attempt_incomplete: "Bitirmek için her soruya puan verin.",
   already_drawn: "Bu sıra için zaten bir soru çekildi.",
   draw_closed: "Bu soru değiştirilmiş. Sayfayı yenileyin.",
+  draw_changed:
+    "Bir soru bu arada değiştirilmiş. Eski soruya verdiğiniz puan veya not kaydedilmedi.",
   no_questions_left: "Bu sıra için çekilecek başka soru kalmadı.",
   no_sets_left: "Bu sıralar için çekilecek başka soru seti kalmadı.",
   no_numbers_left: "Bu soru için çekilecek başka sayı kalmadı.",

@@ -497,3 +497,188 @@ test("a fixed slot follows its question, and is cleared with it", async ({
   await expect(seen.getByText("Tecvid")).toHaveCount(0);
   await page.context().close();
 });
+
+/**
+ * An attempt with a number question from 1 to 2 or 3 to 4 and its fixed slot,
+ * a question of its own, and an untitled set with a fixed slot.
+ */
+async function startFollowUps(page: Page, className: string) {
+  const { id: classId } = await send(page, "POST", "/classes", {
+    name: className,
+  });
+  const { id: studentId } = await send(page, "POST", "/students", {
+    firstName: "Naz",
+    lastName: "Aydın",
+    classId,
+  });
+  const add = async (question: object): Promise<string> =>
+    (await send(page, "POST", "/questions", question)).id;
+  const pages = { type: "number", text: "{sayı}. sayfayı oku" };
+  const points = { minPoints: 0, maxPoints: 2 };
+  const { id: setId } = await send(page, "POST", "/question-sets", {
+    questions: [
+      { ...pages, text: "{sayı}. sureyi oku", minNumber: 113, maxNumber: 114 },
+      { text: "Anlamını söyle" },
+    ],
+  });
+  const { id: examId } = await send(page, "POST", "/exams", { title: "Takip" });
+  await send(page, "PUT", `/exams/${examId}`, {
+    title: "Takip",
+    classIds: [classId],
+    sections: [
+      {
+        title: "Bölüm",
+        slots: [
+          {
+            ...points,
+            questionIds: [
+              await add({ ...pages, minNumber: 1, maxNumber: 2 }),
+              await add({ ...pages, minNumber: 3, maxNumber: 4 }),
+            ],
+          },
+          { ...points, heading: "Tecvid" },
+          { ...points, questionIds: [await add({ text: "Kısaca anlat" })] },
+          { linkedPoints: [points, points], setIds: [setId] },
+          { ...points, heading: "Mahreç" },
+        ],
+      },
+    ],
+  });
+  await send(page, "POST", `/exams/${examId}/create`);
+  const { id } = await send(page, "POST", "/attempts", { examId, studentId });
+  await page.goto(`/attempts/${id}`);
+}
+
+const slotButton = (page: Page, number: number) =>
+  page.getByRole("button", { name: new RegExp(`^${number}\\. soru`) });
+const score = (page: Page, points: string) =>
+  page.getByRole("radio", { name: points, exact: true }).click();
+
+test("a score for a number replaced in another tab is dropped", async ({
+  browser,
+}) => {
+  const page = await signIn(browser);
+  await startFollowUps(page, "9-E");
+  const asked = (tab: Page) => tab.getByText(/^\d\. sayfayı oku$/);
+  await expect(asked(page)).toBeVisible();
+  await slotButton(page, 2).click();
+  await expect(page.getByText("Tecvid", { exact: true })).toBeVisible();
+  await slotButton(page, 1).click();
+  const before = (await asked(page).textContent())!;
+
+  const stale = await page.context().newPage();
+  await stale.goto(page.url());
+  // It opens at the first question without a score.
+  await expect(asked(stale)).toHaveText(before);
+  await page.getByRole("button", { name: "Başka sayı çek" }).click();
+  await expect(asked(page)).not.toHaveText(before);
+  const after = (await asked(page).textContent())!;
+
+  await score(stale, "2");
+  const alert = stale.getByRole("alert");
+  await expect(alert).toContainText("Eski soruya verdiğiniz puan veya not");
+  await expect(asked(stale)).toHaveText(after);
+  await expect(slotButton(stale, 1)).toHaveText("1. soru (puanlanmadı)");
+  await expect(
+    stale.getByRole("button", { name: "Tekrar kaydet" }),
+  ).toHaveCount(0);
+  // What's shown now takes scores again, and so does its fixed slot.
+  await score(stale, "1");
+  await expect(alert).toHaveCount(0);
+  await slotButton(stale, 2).click();
+  await expect(stale.getByText(`Soru: ${after}`)).toBeVisible();
+  await score(stale, "2");
+  await expect(stale.getByText("Kaydedildi")).toBeVisible();
+  await stale.reload();
+  await expect(slotButton(stale, 1)).toHaveText("1. soru (1/2)");
+  await expect(slotButton(stale, 2)).toHaveText("2. soru (2/2)");
+  await page.context().close();
+});
+
+test("a replacement shows while other changes are still unsaved", async ({
+  browser,
+}) => {
+  const page = await signIn(browser);
+  await startFollowUps(page, "9-F");
+  const asked = page.getByText(/^\d\. sayfayı oku$/);
+  await expect(asked).toBeVisible();
+  const before = (await asked.textContent())!;
+  await slotButton(page, 2).click();
+  await expect(page.getByText(`Soru: ${before}`)).toBeVisible();
+  await score(page, "2");
+
+  await slotButton(page, 3).click();
+  await expect(page.getByText("Kısaca anlat")).toBeVisible();
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.route("**/api/attempts/*/draws/*", (route) => route.abort());
+  await score(page, "1");
+  await page.getByLabel("Not").fill("Kalsın");
+  await page.getByLabel("Not").blur();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("kaydedilemedi");
+  await page.unroute("**/api/attempts/*/draws/*");
+
+  await slotButton(page, 1).click();
+  await page.getByRole("button", { name: "Başka soru çek" }).click();
+  await page.getByRole("button", { name: "Evet, değiştir" }).click();
+  await expect(slotButton(page, 2)).toHaveText("2. soru (puanlanmadı)");
+  await expect(asked).not.toHaveText(before);
+  const after = (await asked.textContent())!;
+  await slotButton(page, 2).click();
+  await expect(page.getByText(`Soru: ${after}`)).toBeVisible();
+  await page.getByLabel("Not").fill("Yeni not");
+  await score(page, "1");
+  await expect(slotButton(page, 2)).toHaveText("2. soru (1/2)");
+
+  // The other change is still there, and still waits to be saved.
+  await expect(alert).toContainText("kaydedilemedi");
+  await slotButton(page, 3).click();
+  await expect(page.getByLabel("Not")).toHaveValue("Kalsın");
+  await expect(slotButton(page, 3)).toHaveText("3. soru (1/2)");
+  await page.getByRole("button", { name: "Tekrar kaydet" }).click();
+  await expect(alert).toHaveCount(0);
+
+  // A fixed slot of an untitled set names the number that was asked.
+  await slotButton(page, 4).click();
+  const sura = page.getByText(/^11[34]\. sureyi oku$/);
+  await expect(sura).toBeVisible();
+  const text = (await sura.textContent())!;
+  await slotButton(page, 6).click();
+  await expect(page.getByText("Mahreç", { exact: true })).toBeVisible();
+  await expect(page.getByText(`Soru seti: ${text}`)).toBeVisible();
+
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.reload();
+  await expect(slotButton(page, 3)).toHaveText("3. soru (1/2)");
+  await slotButton(page, 2).click();
+  await expect(page.getByLabel("Not")).toHaveValue("Yeni not");
+  await slotButton(page, 3).click();
+  await expect(page.getByLabel("Not")).toHaveValue("Kalsın");
+  await page.context().close();
+});
+
+test("a replaced question takes no input until the new one is loaded", async ({
+  browser,
+}) => {
+  const page = await signIn(browser);
+  await startFollowUps(page, "9-G");
+  const asked = page.getByText(/^\d\. sayfayı oku$/);
+  await expect(asked).toBeVisible();
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.route("**/api/attempts/*", (route) => route.abort());
+  await page.getByRole("button", { name: "Başka soru çek" }).click();
+  const load = page.getByRole("button", { name: "Soru çek", exact: true });
+  // Loading is tried a few times first.
+  await expect(load).toBeVisible({ timeout: 15_000 });
+  await expect(asked).toHaveCount(0);
+  await expect(page.getByLabel("Not")).toHaveCount(0);
+  await page.unroute("**/api/attempts/*");
+  await load.click();
+  await expect(asked).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await score(page, "2");
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.reload();
+  await expect(slotButton(page, 1)).toHaveText("1. soru (2/2)");
+  await page.context().close();
+});

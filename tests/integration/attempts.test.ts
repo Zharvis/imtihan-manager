@@ -535,14 +535,17 @@ test("replaces only the number, without repeating one", async () => {
     ...numberQuestion(100, 200, "Changed {sayı}"),
   });
   const seen = [draw.number];
+  let revision = draw.revision;
   for (let replacement = 0; replacement < 2; replacement++) {
     await examiner("PATCH", path, {
+      revision,
       marks: { [draw.criteria[0].id]: 1 },
       note: "Too long",
     });
     const replaced = await post(examiner, `${path}/replace-number`);
     expect(replaced).toEqual({
       id: drawId,
+      revision: expect.any(Number),
       number: expect.any(Number),
       replacedNumbers: seen,
       marks: {},
@@ -550,6 +553,7 @@ test("replaces only the number, without repeating one", async () => {
       note: "",
     });
     seen.push(replaced.number);
+    revision = replaced.revision;
     const slot = await load();
     expect(slot.draw).toEqual({ ...draw, ...replaced });
     expect(slot.discardedDraws).toEqual([]);
@@ -557,7 +561,10 @@ test("replaces only the number, without repeating one", async () => {
   expect(seen.toSorted()).toEqual([5, 6, 7]);
 
   // With none left, nothing changes.
-  await examiner("PATCH", path, { marks: { [draw.criteria[0].id]: 1 } });
+  await examiner("PATCH", path, {
+    revision,
+    marks: { [draw.criteria[0].id]: 1 },
+  });
   const last = await load();
   expect(await post(examiner, `${path}/replace-number`, 409)).toEqual({
     error: "no_numbers_left",
@@ -605,8 +612,9 @@ test("the history counts a number question once, whatever its number", async () 
     const { id, slotIds } = await startAttempt(examiner, exam);
     const drawId = await drawInto(examiner, id, slotIds[0]!);
     const path = `/attempts/${id}/draws/${drawId}`;
-    if (points === 3) await post(examiner, `${path}/replace-number`);
-    await examiner("PATCH", path, { points });
+    const { revision = 0 } =
+      points === 3 ? await post(examiner, `${path}/replace-number`) : {};
+    await examiner("PATCH", path, { revision, points });
     await post(examiner, `/attempts/${id}/finish`);
   }
   const { questions } = await examiner("GET", `/students/${exam.studentId}`);
@@ -722,6 +730,7 @@ test("replacing a question, set or number clears only its own fixed slots", asyn
   async function scoreAll() {
     for (const { draw } of await load()) {
       await examiner("PATCH", `/attempts/${id}/draws/${draw.id}`, {
+        revision: draw.revision,
         points: 3,
         note: "Kept",
       });
@@ -759,6 +768,77 @@ test("replacing a question, set or number clears only its own fixed slots", asyn
   await post(examiner, `/attempts/${id}/draws/${before[1].draw.id}/reroll`, 409);
   await post(examiner, `/attempts/${id}/draws/${before[4].draw.id}/reroll`, 409);
   expect(await load()).toEqual(before);
+});
+
+test("refuses a score meant for what was asked before a replacement", async () => {
+  const setIds: string[] = [];
+  for (const text of ["First", "Second"]) {
+    const questions = [{ text }, { text: `${text} again` }];
+    setIds.push((await admin("POST", "/question-sets", { questions })).id);
+  }
+  const exam = await createExamWithSets(admin, [
+    {
+      ...range,
+      questionIds: await addQuestions(admin, null, [
+        numberQuestion(1, 9),
+        numberQuestion(1, 9),
+      ]),
+    },
+    fixed("Of the question"),
+    { linkedPoints: upTo(4, 4), setIds },
+    fixed("Of the set"),
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  for (const index of [0, 1, 2, 4]) {
+    await drawInto(examiner, id, slotIds[index]!);
+  }
+  const load = async () =>
+    (await examiner("GET", `/attempts/${id}`)).sections[0].slots;
+  const score = (
+    { id: drawId, revision }: { id: string; revision: number },
+    status = 200,
+  ) =>
+    examiner(
+      "PATCH",
+      `/attempts/${id}/draws/${drawId}`,
+      { revision, points: 2, note: "Heard" },
+      status,
+    );
+  for (const [replaced, action, changed] of [
+    [0, "replace-number", [0, 1]],
+    [0, "reroll", [1]],
+    [3, "reroll", [4]],
+  ] as const) {
+    const before = await load();
+    const path = `/attempts/${id}/draws/${before[replaced].draw.id}`;
+    await post(examiner, `${path}/${action}`, action === "reroll" ? 201 : 200);
+    const after = await load();
+    for (const index of changed) {
+      expect(await score(before[index].draw, 409)).toEqual({
+        error: "draw_changed",
+      });
+      expect((await load())[index].draw).toEqual(after[index].draw);
+      await score(after[index].draw);
+    }
+  }
+
+  // A client that doesn't know about replacements can score until there is one.
+  const slots = await load();
+  await examiner("PATCH", `/attempts/${id}/draws/${slots[0].draw.id}`, {
+    points: 1,
+  });
+  await examiner(
+    "PATCH",
+    `/attempts/${id}/draws/${slots[1].draw.id}`,
+    { points: 1 },
+    409,
+  );
+  await examiner(
+    "PATCH",
+    `/attempts/${id}/draws/${slots[0].draw.id}`,
+    { revision: 0 },
+    400,
+  );
 });
 
 test("a fixed slot doesn't keep a question from being archived", async () => {

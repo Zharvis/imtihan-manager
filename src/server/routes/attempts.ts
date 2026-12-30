@@ -12,6 +12,7 @@ import {
 } from "../../shared/schemas/attempt.js";
 import { idSchema } from "../../shared/schemas/common.js";
 import { fixedSlotsOf } from "../../shared/fixed-slots.js";
+import { isFixed } from "../../shared/slot-kinds.js";
 import {
   calculatePoints,
   isValidManualPoints,
@@ -49,6 +50,25 @@ import { listAttempts, loadAttempt } from "../results.js";
 
 type Attempt = typeof attempts.$inferSelect;
 type Draw = typeof draws.$inferSelect;
+
+const nextRevision = sql`${draws.revision} + 1`;
+
+/** What every draw for a slot starts with. */
+function slotValues(
+  attempt: Attempt,
+  slot: { id: string; minPoints: number; maxPoints: number | null },
+) {
+  if (slot.maxPoints === null) throw notFound();
+  return {
+    organizationId: attempt.organizationId,
+    attemptId: attempt.id,
+    examId: attempt.examId,
+    studentId: attempt.studentId,
+    slotId: slot.id,
+    minPoints: slot.minPoints,
+    maxPoints: slot.maxPoints,
+  };
+}
 
 export function createAttemptRoutes(auth: Auth, db: Database) {
   /** Admins see every attempt in the organization, examiners the ones they ran. */
@@ -127,6 +147,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
     const { organizationId } = attempt;
     const [slot] = await tx
       .select({
+        id: examSlots.id,
         minPoints: examSlots.minPoints,
         maxPoints: examSlots.maxPoints,
         linkId: examSlots.linkId,
@@ -141,21 +162,13 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           eq(examSections.examId, attempt.examId),
         ),
       );
-    if (!slot || slot.maxPoints === null) throw notFound();
-    const slotValues = {
-      organizationId,
-      attemptId: attempt.id,
-      examId: attempt.examId,
-      slotId,
-      studentId: attempt.studentId,
-      minPoints: slot.minPoints,
-      maxPoints: slot.maxPoints,
-    };
-    if (slot.heading !== null) {
+    if (!slot) throw notFound();
+    const values = slotValues(attempt, slot);
+    if (isFixed(slot)) {
       if (replaced) throw new ApiError(409, "fixed_slot");
       const [draw] = await tx
         .insert(draws)
-        .values({ ...slotValues, questionText: slot.heading, criteria: [] })
+        .values({ ...values, questionText: slot.heading, criteria: [] })
         .returning({ id: draws.id });
       return draw!;
     }
@@ -184,7 +197,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
     const [draw] = await tx
       .insert(draws)
       .values({
-        ...slotValues,
+        ...values,
         ...(await copyQuestion(tx, organizationId, question)),
       })
       .returning({ id: draws.id });
@@ -220,19 +233,11 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
     );
     const values: PgInsertValue<typeof draws>[] = [];
     for (const [index, slot] of slots.entries()) {
-      const { id, minPoints, maxPoints, question } = slot;
-      if (maxPoints === null) throw notFound();
       values.push({
-        organizationId,
-        attemptId: attempt.id,
-        examId: attempt.examId,
-        slotId: id,
-        studentId: attempt.studentId,
-        ...(await copyQuestion(tx, organizationId, question)),
+        ...slotValues(attempt, slot),
+        ...(await copyQuestion(tx, organizationId, slot.question)),
         setId,
         setTitle: name,
-        minPoints,
-        maxPoints,
         // The history shows the newest first, so this keeps the set's order.
         drawnAt: sql`now() - ${index}::int * interval '1 microsecond'`,
       });
@@ -258,7 +263,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
     if (slotIds.length === 0) return;
     await tx
       .update(draws)
-      .set({ points: null, note: "" })
+      .set({ points: null, note: "", revision: nextRevision })
       .where(
         and(
           eq(draws.attemptId, attempt.id),
@@ -393,10 +398,18 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           if (number === undefined) throw new ApiError(409, "no_numbers_left");
           const [row] = await tx
             .update(draws)
-            .set({ number, replacedNumbers, marks: {}, points: null, note: "" })
+            .set({
+              number,
+              replacedNumbers,
+              marks: {},
+              points: null,
+              note: "",
+              revision: nextRevision,
+            })
             .where(ownedDraw(drawId, attempt))
             .returning({
               id: draws.id,
+              revision: draws.revision,
               number: draws.number,
               replacedNumbers: draws.replacedNumbers,
               marks: draws.marks,
@@ -418,9 +431,13 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         const saved = await db.transaction(async (tx) => {
           const attempt = await lockOwnOpenAttempt(tx, c, id);
           const draw = await getOpenDraw(tx, drawId, attempt);
+          const { revision, ...input } = c.req.valid("json");
+          if (revision !== draw.revision) {
+            throw new ApiError(409, "draw_changed");
+          }
           const [row] = await tx
             .update(draws)
-            .set(applyScore(draw, c.req.valid("json")))
+            .set(applyScore(draw, input))
             .where(ownedDraw(drawId, attempt))
             .returning({
               id: draws.id,

@@ -1,20 +1,9 @@
-import {
-  useIsMutating,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { createFileRoute, Navigate, useBlocker } from "@tanstack/react-router";
-import { parseResponse } from "hono/client";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import {
-  findOwner,
-  fixedSlotsOf,
-  isFixedSlot,
-} from "../../../shared/fixed-slots.ts";
 import { fillNumber } from "../../../shared/number-question.ts";
 import type { ScoreInput } from "../../../shared/schemas/attempt.ts";
-import { calculatePoints } from "../../../shared/scoring.ts";
+import { isFixed } from "../../../shared/slot-kinds.ts";
 import { Choice } from "../../components/choice.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
@@ -25,14 +14,18 @@ import { Muted, PageHeader, SectionTitle, WrittenText } from "../../components/p
 import { Card } from "../../components/ui/card.tsx";
 import { Badge, Message } from "../../components/ui/status.tsx";
 import { Button } from "../../components/ui/button.tsx";
-import { api, request } from "../../lib/api.ts";
+import { useAttemptActions } from "../../lib/attempt-actions.ts";
+import {
+  drawKey,
+  isSetNamedAfter,
+  listSlots,
+} from "../../lib/attempt-draws.ts";
 import { formatPointRange, formatPoints } from "../../lib/format.ts";
 import { markOptions } from "../../lib/labels.ts";
+import { API_ERRORS } from "../../lib/messages.ts";
 import { useOrganization } from "../../lib/organization.ts";
 import {
-  attemptKey,
   attemptQuery,
-  orgKey,
   type AttemptDetail,
   type AttemptDraw,
 } from "../../lib/queries.ts";
@@ -67,311 +60,6 @@ function AttemptPage() {
   return <TestingScreen key={attemptId} attempt={attempt.data} />;
 }
 
-function applyScore(draw: AttemptDraw, input: ScoreInput): AttemptDraw {
-  const note = input.note ?? draw.note;
-  if (draw.criteria.length === 0) {
-    const points = input.points === undefined ? draw.points : input.points;
-    return { ...draw, points, note };
-  }
-  const marks = { ...draw.marks };
-  for (const [id, mark] of Object.entries(input.marks ?? {})) {
-    if (mark === null) delete marks[id];
-    else marks[id] = mark;
-  }
-  const points = calculatePoints(draw.criteria, marks, draw);
-  return { ...draw, marks, points, note };
-}
-
-const updateDraw = (
-  attempt: AttemptDetail,
-  drawId: string,
-  update: (draw: AttemptDraw) => AttemptDraw,
-): AttemptDetail => ({
-  ...attempt,
-  sections: attempt.sections.map((section) => ({
-    ...section,
-    slots: section.slots.map((slot) =>
-      slot.draw?.id === drawId ? { ...slot, draw: update(slot.draw) } : slot,
-    ),
-  })),
-});
-
-const clearDraws = (attempt: AttemptDetail, drawIds: string[]) =>
-  drawIds.reduce(
-    (changed, drawId) =>
-      updateDraw(changed, drawId, (draw) => ({
-        ...draw,
-        points: null,
-        note: "",
-      })),
-    attempt,
-  );
-
-/** A draw as it was on screen. */
-interface Asked {
-  draw: AttemptDraw;
-  /**
-   * Changes with what's asked, which the draw's ID alone doesn't: its number
-   * can be replaced, and so can the question a fixed slot belongs to.
-   */
-  key: string;
-}
-
-const askedKey = (draws: AttemptDraw[]) =>
-  draws.map(({ id, number }) => `${id} ${number}`).join(" ");
-
-/** Every slot in order, with what the ones in its section mean for it. */
-const listSlots = ({ sections }: AttemptDetail) =>
-  sections.flatMap(({ title, slots }) =>
-    slots.map((slot, index) => {
-      const togetherWith = ({ id, linkId }: typeof slot) =>
-        slots.filter((other) =>
-          linkId ? other.linkId === linkId : other.id === id,
-        );
-      const owner = isFixedSlot(slot)
-        ? findOwner(slots, index, isFixedSlot)
-        : undefined;
-      /** The question or whole set that a fixed slot belongs to. */
-      const owners = owner ? togetherWith(owner) : [];
-      const asked: Asked | null = slot.draw && {
-        draw: slot.draw,
-        key: askedKey([slot.draw, ...owners.flatMap(({ draw }) => draw ?? [])]),
-      };
-      return {
-        ...slot,
-        sectionTitle: title,
-        asked,
-        owners,
-        /** A question set fills all of these at once, and is replaced as a whole. */
-        togetherIds: togetherWith(slot).map(({ id }) => id),
-        fixedSlotIds: fixedSlotsOf(slots, slot).map(({ id }) => id),
-      };
-    }),
-  );
-
-/** Shows each change at once, and saves them one after another in order. */
-function useAttemptActions(attemptId: string) {
-  const queryClient = useQueryClient();
-  const organization = useOrganization();
-  const queryKey = attemptKey(organization.id, attemptId);
-  const mutationKey = ["attempt", attemptId];
-  const scope = { id: `attempt-${attemptId}` };
-  const param = { id: attemptId };
-
-  // Draws with a change the server doesn't have. The ref is for callbacks that
-  // run between renders.
-  const unsavedRef = useRef<ReadonlySet<string>>(new Set());
-  const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(new Set());
-  function markUnsaved(drawId: string, isUnsaved: boolean) {
-    const next = new Set(unsavedRef.current);
-    if (isUnsaved) next.add(drawId);
-    else next.delete(drawId);
-    unsavedRef.current = next;
-    setUnsaved(next);
-  }
-
-  // The keys of what was replaced, and of the fixed slots cleared with it. A
-  // score queued behind that is dropped.
-  const replacedRef = useRef(new Set<string>());
-  const isReplaced = ({ key }: Asked) => replacedRef.current.has(key);
-  function dropChanges(dropped: Asked[]) {
-    for (const { draw, key } of dropped) {
-      replacedRef.current.add(key);
-      markUnsaved(draw.id, false);
-    }
-  }
-
-  // Refetching earlier would undo changes still waiting to be saved.
-  async function refresh() {
-    if (
-      unsavedRef.current.size === 0 &&
-      queryClient.isMutating({ mutationKey }) === 1
-    ) {
-      await queryClient.invalidateQueries({ queryKey: orgKey(organization.id) });
-    }
-  }
-
-  useBlocker({
-    shouldBlockFn: () =>
-      unsavedRef.current.size > 0 &&
-      !window.confirm("Kaydedilemeyen değişiklikler silinsin mi?"),
-    enableBeforeUnload: () =>
-      unsavedRef.current.size > 0 || queryClient.isMutating({ mutationKey }) > 0,
-  });
-
-  const saveScore = (drawId: string, json: ScoreInput) =>
-    request(
-      parseResponse(
-        api.attempts[":id"].draws[":drawId"].$patch({
-          param: { ...param, drawId },
-          json,
-        }),
-      ),
-    );
-
-  const score = useMutation({
-    mutationKey,
-    scope,
-    mutationFn: async ({
-      asked,
-      input,
-    }: {
-      asked: Asked;
-      input: ScoreInput;
-    }) => {
-      if (!isReplaced(asked)) await saveScore(asked.draw.id, input);
-    },
-    onMutate: async ({ asked, input }) => {
-      if (isReplaced(asked)) return;
-      queryClient.setQueryData<AttemptDetail>(
-        queryKey,
-        (attempt) =>
-          attempt &&
-          updateDraw(attempt, asked.draw.id, (draw) => applyScore(draw, input)),
-      );
-      await queryClient.cancelQueries({ queryKey });
-    },
-    onError: (_error, { asked }) => markUnsaved(asked.draw.id, true),
-    onSettled: refresh,
-  });
-
-  const retry = useMutation({
-    mutationKey,
-    scope,
-    mutationFn: async () => {
-      const attempt = queryClient.getQueryData<AttemptDetail>(queryKey);
-      const slots = attempt?.sections.flatMap((section) => section.slots) ?? [];
-      for (const { draw } of slots) {
-        if (!draw || !unsavedRef.current.has(draw.id)) continue;
-        await saveScore(
-          draw.id,
-          draw.criteria.length > 0
-            ? { marks: draw.marks, note: draw.note }
-            : { points: draw.points, note: draw.note },
-        );
-        markUnsaved(draw.id, false);
-      }
-      score.reset();
-    },
-    onSettled: refresh,
-  });
-
-  // Slots being drawn for, so that coming back to one doesn't ask twice.
-  const drawingRef = useRef(new Set<string>());
-  const draw = useMutation({
-    mutationKey,
-    scope,
-    mutationFn: (slotId: string) =>
-      request(
-        parseResponse(
-          api.attempts[":id"].slots[":slotId"].draw.$post({
-            param: { ...param, slotId },
-          }),
-        ),
-      ),
-    onSettled: async (_draw, _error, slotId) => {
-      await refresh();
-      drawingRef.current.delete(slotId);
-    },
-  });
-  function drawSlot(slotId: string) {
-    if (drawingRef.current.has(slotId)) return;
-    drawingRef.current.add(slotId);
-    draw.mutate(slotId);
-  }
-  const reroll = useMutation({
-    mutationKey,
-    scope,
-    mutationFn: ({ replaced }: { replaced: Asked[]; fixed: Asked[] }) =>
-      request(
-        parseResponse(
-          api.attempts[":id"].draws[":drawId"].reroll.$post({
-            param: { ...param, drawId: replaced[0]!.draw.id },
-          }),
-        ),
-      ),
-    onSuccess: (_draw, { replaced, fixed }) => {
-      dropChanges([...replaced, ...fixed]);
-      // A refresh may have to wait for other changes.
-      queryClient.setQueryData<AttemptDetail>(
-        queryKey,
-        (attempt) =>
-          attempt &&
-          clearDraws(
-            attempt,
-            fixed.map(({ draw }) => draw.id),
-          ),
-      );
-    },
-    onSettled: refresh,
-  });
-  const replaceNumber = useMutation({
-    mutationKey,
-    scope,
-    mutationFn: ({ replaced }: { replaced: Asked; fixed: Asked[] }) =>
-      request(
-        parseResponse(
-          api.attempts[":id"].draws[":drawId"]["replace-number"].$post({
-            param: { ...param, drawId: replaced.draw.id },
-          }),
-        ),
-      ),
-    onSuccess: (saved, { replaced, fixed }) => {
-      dropChanges([replaced, ...fixed]);
-      queryClient.setQueryData<AttemptDetail>(
-        queryKey,
-        (attempt) =>
-          attempt &&
-          updateDraw(
-            clearDraws(
-              attempt,
-              fixed.map(({ draw }) => draw.id),
-            ),
-            saved.id,
-            (draw) => ({ ...draw, ...saved }),
-          ),
-      );
-    },
-    onSettled: refresh,
-  });
-  const finish = useMutation({
-    mutationKey,
-    scope,
-    mutationFn: async () => {
-      if (unsavedRef.current.size > 0) {
-        throw new Error("Önce kaydedilemeyen değişiklikleri kaydedin.");
-      }
-      return request(
-        parseResponse(api.attempts[":id"].finish.$post({ param })),
-      );
-    },
-    onSettled: refresh,
-  });
-  const cancel = useMutation({
-    mutationKey,
-    scope,
-    mutationFn: () =>
-      request(parseResponse(api.attempts[":id"].cancel.$post({ param }))),
-    onSuccess: () => {
-      unsavedRef.current = new Set();
-    },
-    onSettled: refresh,
-  });
-
-  return {
-    score,
-    retry,
-    draw,
-    drawSlot,
-    reroll,
-    replaceNumber,
-    finish,
-    cancel,
-    hasUnsaved: unsaved.size > 0,
-    isSaving: useIsMutating({ mutationKey }) > 0,
-  };
-}
-
 function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
   const actions = useAttemptActions(attempt.id);
   const slots = listSlots(attempt);
@@ -384,10 +72,12 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
     ),
   );
   const slot = slots[index]!;
-  const askedOf = (ids: string[]) =>
-    slots.flatMap(({ id, asked }) => (asked && ids.includes(id) ? asked : []));
-  const together = askedOf(slot.togetherIds);
-  const fixed = askedOf(slot.fixedSlotIds);
+  // One that was replaced stays until the new one is loaded, but takes no input.
+  const openDraw = slot.draw?.status === "open" ? slot.draw : null;
+  const drawsOf = (ids: string[]) =>
+    slots.flatMap(({ id, draw }) => (draw && ids.includes(id) ? draw : []));
+  const together = drawsOf(slot.togetherIds);
+  const fixed = drawsOf(slot.fixedSlotIds);
   const showSlot = (id: string) =>
     setIndex(slots.findIndex((other) => other.id === id));
   /**
@@ -411,24 +101,17 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
 
   const unscored = slots.filter((candidate) => !isScored(candidate)).length;
   const total = slots.reduce((sum, { draw }) => sum + (draw?.points ?? 0), 0);
-  const drawError = isDrawn
-    ? (actions.reroll.variables?.replaced.some(
-        ({ draw }) => draw.id === slot.draw?.id,
-      ) &&
-        actions.reroll.error) ||
-      (actions.replaceNumber.variables?.replaced.draw.id === slot.draw?.id &&
-        actions.replaceNumber.error)
-    : actions.draw.variables === slot.id && actions.draw.error;
-  const isDrawing =
-    actions.draw.isPending ||
-    actions.reroll.isPending ||
-    actions.replaceNumber.isPending;
-  const beingReplaced = [actions.reroll, actions.replaceNumber].flatMap(
-    ({ isPending, variables }) =>
-      isPending && variables
-        ? [variables.replaced, variables.fixed].flat(2)
-        : [],
-  );
+  const { draw: drawing, replace } = actions;
+  const drawError = openDraw
+    ? replace.variables?.replaced.some(({ id }) => id === openDraw.id) &&
+      replace.error
+    : drawing.variables === slot.id && drawing.error;
+  const isDrawing = drawing.isPending || replace.isPending;
+  const isBeingReplaced =
+    replace.isPending &&
+    [...replace.variables.replaced, ...replace.variables.fixed].some(
+      ({ id }) => id === openDraw?.id,
+    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -475,27 +158,23 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
             · {formatPointRange(slot)} puan
             {slot.linkId &&
               ` · setin ${slot.togetherIds.indexOf(slot.id) + 1}/${slot.togetherIds.length}. sorusu`}
-            {isFixedSlot(slot) && " · sabit soru"}
+            {isFixed(slot) && " · sabit soru"}
           </Muted>
         </SectionTitle>
-        {slot.asked ? (
+        {openDraw ? (
           <div
-            key={slot.asked.key}
-            inert={beingReplaced.some(({ draw }) => draw.id === slot.draw?.id)}
+            key={drawKey(openDraw)}
+            inert={isBeingReplaced}
             className="flex flex-col gap-4 inert:opacity-60"
           >
             <OwnerText draw={slot.owners[0]?.draw} />
             <DrawPanel
-              draw={slot.asked.draw}
-              onScore={(input) =>
-                actions.score.mutate({ asked: slot.asked!, input })
-              }
+              draw={openDraw}
+              onScore={(input) => actions.score.mutate({ draw: openDraw, input })}
             />
           </div>
         ) : actions.isSaving ? (
           <p>Yükleniyor…</p>
-        ) : actions.hasUnsaved ? (
-          <p>Kaydedilemeyen değişiklikler kaydedilince soru görünecek.</p>
         ) : (
           <Button
             variant="solid"
@@ -504,38 +183,36 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           >
             {slot.linkId
               ? "Soru seti çek"
-              : isFixedSlot(slot)
+              : isFixed(slot)
                 ? "Soruyu aç"
                 : "Soru çek"}
           </Button>
         )}
         <ErrorMessage error={drawError || null} />
         <div className="flex flex-wrap gap-2">
-          {slot.asked && slot.asked.draw.number !== null && (
+          {openDraw && openDraw.number !== null && (
             <ReplaceButton
               kind="number"
-              replaced={[slot.asked]}
+              replaced={[openDraw]}
               fixed={fixed}
               disabled={isDrawing}
-              onReplace={() => {
-                actions.reroll.reset();
-                actions.replaceNumber.mutate({ replaced: slot.asked!, fixed });
-              }}
+              onReplace={() =>
+                replace.mutate({ part: "number", replaced: [openDraw], fixed })
+              }
             />
           )}
-          {slot.asked && !isFixedSlot(slot) && (
+          {openDraw && !isFixed(slot) && (
             <ReplaceButton
               kind={slot.linkId ? "set" : "question"}
               replaced={together}
               fixed={fixed}
               disabled={isDrawing}
-              onReplace={() => {
-                actions.replaceNumber.reset();
-                actions.reroll.mutate(
-                  { replaced: together, fixed },
+              onReplace={() =>
+                replace.mutate(
+                  { part: "question", replaced: together, fixed },
                   { onSuccess: () => showSlot(slot.togetherIds[0]!) },
-                );
-              }}
+                )
+              }
             />
           )}
           <div className="ml-auto flex gap-2">
@@ -552,6 +229,11 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
         </div>
       </Card>
 
+      {actions.hasLostChange && (
+        <Message status="danger" role="alert">
+          {API_ERRORS.draw_changed}
+        </Message>
+      )}
       {actions.hasUnsaved && (
         <Message
           status="danger"
@@ -635,7 +317,7 @@ const REPLACE_TEXTS = {
   },
 };
 
-const hasScore = ({ draw: { points, note, marks } }: Asked) =>
+const hasScore = ({ points, note, marks }: AttemptDraw) =>
   points !== null || note !== "" || Object.keys(marks).length > 0;
 
 function ReplaceButton({
@@ -646,9 +328,9 @@ function ReplaceButton({
   onReplace,
 }: {
   kind: keyof typeof REPLACE_TEXTS;
-  replaced: Asked[];
+  replaced: AttemptDraw[];
   /** The fixed slots that belong to it, which lose their score too. */
-  fixed: Asked[];
+  fixed: AttemptDraw[];
   disabled: boolean;
   onReplace: () => void;
 }) {
@@ -685,10 +367,12 @@ function ReplaceButton({
 /** The question or set that a fixed slot belongs to. */
 function OwnerText({ draw }: { draw: AttemptDraw | null | undefined }) {
   if (!draw) return null;
+  // The name of an untitled set has the range where its first question's number goes.
+  const title = isSetNamedAfter(draw) ? null : draw.setTitle;
   return (
     <Muted className="line-clamp-3 wrap-anywhere">
       {draw.setTitle ? "Soru seti: " : "Soru: "}
-      <bdi>{draw.setTitle ?? fillNumber(draw.questionText, draw)}</bdi>
+      <bdi>{title ?? fillNumber(draw.questionText, draw)}</bdi>
     </Muted>
   );
 }

@@ -50,6 +50,7 @@ Built on this template: your facility is one organization. The interface is Turk
 - Reroll draws another of the slot's questions under the same rule, without a limit. If none are left, the screen says so.
 - The number of a number question is drawn with the question and stays the same when the attempt is resumed. The examiner can replace only the number, after being asked if there is a score or note, which are dropped. A number never comes back in the same question of an attempt, and the screen says so when none is left. The rest of a set keeps its scores.
 - The examiner sees the model answer, moves freely between questions, and every change is saved. No timer.
+- A score or note only counts for the question and number it was given to. If those were replaced in the meantime, such as in another tab, it isn't saved, and the screen says so and shows the current question.
 - The same examiner can resume or cancel an unfinished attempt. Finishing requires a score for every slot, 0 included, and locks the attempt. Only an admin can reopen it, and that is recorded.
 - An admin can take over an unfinished attempt, for example when its examiner has left. The admin becomes its examiner, and the change is recorded.
 

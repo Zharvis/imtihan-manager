@@ -413,6 +413,9 @@ export const draws = pgTable(
     marks: jsonb("marks").$type<Marks>().notNull().default({}),
     points: doublePrecision("points"),
     note: text("note").notNull().default(""),
+    // Raised when a replacement changes this draw in place, so that a score
+    // meant for what it was before is refused.
+    revision: integer("revision").notNull().default(0),
     drawnAt: timestamp("drawn_at").defaultNow().notNull(),
   },
   (table) => [

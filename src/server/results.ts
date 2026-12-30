@@ -98,6 +98,7 @@ export async function loadAttempt(
     db
       .select({
         id: draws.id,
+        revision: draws.revision,
         slotId: draws.slotId,
         status: draws.status,
         questionText: draws.questionText,

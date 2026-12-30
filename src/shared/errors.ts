@@ -21,6 +21,7 @@ export const ERROR_CODES = [
   "attempt_incomplete",
   "already_drawn",
   "draw_closed",
+  "draw_changed",
   "no_questions_left",
   "no_sets_left",
   "no_numbers_left",
