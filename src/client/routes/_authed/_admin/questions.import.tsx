@@ -17,13 +17,13 @@ import { Button } from "../../../components/ui/button.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
-import { joinNames } from "../../../lib/format.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
-import { pathNames, pathText } from "../../../lib/places.ts";
+import { listPaths, pathNames } from "../../../lib/places.ts";
 import { placesQuery } from "../../../lib/queries.ts";
 import {
   countColumns,
   guessSources,
+  listProblems,
   looksLikeHeader,
   matchPlaces,
   pathOfRow,
@@ -55,12 +55,6 @@ const VALUE_LABELS: Partial<Record<QuestionPart, string>> = {
   course: "Tüm soruların dersi",
   topic: "Tüm soruların konusu",
 };
-
-const SHOWN = 10;
-
-const listPaths = (paths: string[][]) =>
-  joinNames(paths.slice(0, SHOWN).map(pathText), ", ") +
-  (paths.length > SHOWN ? ` ve ${paths.length - SHOWN} kayıt daha` : "");
 
 function ImportQuestions() {
   const { place: placeId } = Route.useSearch();
@@ -183,13 +177,7 @@ function ImportQuestions() {
         {problems.length > 0 && (
           <Message status="warning" role="status">
             Eklemeden önce şu satırları ya da sütun seçimini düzeltin:{" "}
-            {problems
-              .slice(0, SHOWN)
-              .map(({ row, problem }) => `${row}. satır (${problem})`)
-              .join(", ")}
-            {problems.length > SHOWN &&
-              ` ve ${problems.length - SHOWN} satır daha`}
-            .
+            {listProblems(problems)}.
           </Message>
         )}
         {newPlaces.length > 0 && (

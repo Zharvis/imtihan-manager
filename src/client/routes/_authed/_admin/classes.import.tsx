@@ -20,7 +20,11 @@ import { api, request } from "../../../lib/api.ts";
 import { joinNames } from "../../../lib/format.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import { classesQuery } from "../../../lib/queries.ts";
-import { countColumns, usableChoices } from "../../../lib/question-rows.ts";
+import {
+  countColumns,
+  listProblems,
+  usableChoices,
+} from "../../../lib/question-rows.ts";
 import {
   columnItems,
   SAVED_LABELS,
@@ -194,11 +198,7 @@ function ImportStudents() {
         {problems.length > 0 && (
           <Message status="warning" role="status">
             Eklemeden önce şu satırları ya da sütun seçimini düzeltin:{" "}
-            {problems
-              .slice(0, 10)
-              .map(({ row, problem }) => `${row}. satır (${problem})`)
-              .join(", ")}
-            {problems.length > 10 && ` ve ${problems.length - 10} satır daha`}.
+            {listProblems(problems)}.
           </Message>
         )}
         {classes.data && newClasses.size > 0 && (

@@ -37,5 +37,12 @@ export const joinNames = (names: string[], separator: string) =>
       : separator,
   );
 
+const LISTED = 10;
+
+/** The first few names, and how many more there are. */
+export const shortList = (names: string[], noun: string) =>
+  joinNames(names.slice(0, LISTED), ", ") +
+  (names.length > LISTED ? ` ve ${names.length - LISTED} ${noun} daha` : "");
+
 export const includesText = (text: string, search: string) =>
   text.toLocaleLowerCase("tr").includes(search.trim().toLocaleLowerCase("tr"));

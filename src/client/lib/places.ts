@@ -1,7 +1,7 @@
 import { fillNumber, type NumberRange } from "../../shared/number-question.ts";
 import type { PlaceLevel } from "../../shared/schemas/place.ts";
 import { setName } from "../../shared/schemas/question-set.ts";
-import { includesText, joinNames } from "./format.ts";
+import { includesText, joinNames, shortList } from "./format.ts";
 
 export interface Place {
   id: string;
@@ -87,6 +87,9 @@ export const pathNames = (places: Place[], id: string) =>
 
 /** Like "Matematik › Kalkülüs". */
 export const pathText = (names: string[]) => joinNames(names, " › ");
+
+export const listPaths = (paths: string[][]) =>
+  shortList(paths.map(pathText), "kayıt");
 
 export const placePath = (places: Place[], id: string | null) =>
   (id && pathText(pathNames(places, id))) || "Kategorisiz";

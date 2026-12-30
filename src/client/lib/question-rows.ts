@@ -2,6 +2,7 @@ import { nameKey } from "../../shared/names.ts";
 import type { PlacePath } from "../../shared/place-paths.ts";
 import { PLACE_LEVELS, type PlaceLevel } from "../../shared/schemas/place.ts";
 import { bulkQuestionRowSchema } from "../../shared/schemas/question.ts";
+import { shortList } from "./format.ts";
 import type { Place } from "./places.ts";
 
 export const QUESTION_PARTS = ["text", "modelAnswer", ...PLACE_LEVELS] as const;
@@ -235,6 +236,14 @@ export function readQuestions(
     return { row, ...question, problem: findProblem(question) };
   });
 }
+
+export const listProblems = (
+  rows: { row: number; problem: string | null }[],
+) =>
+  shortList(
+    rows.map(({ row, problem }) => `${row}. satır (${problem})`),
+    "satır",
+  );
 
 export function findPlaceProblem(row: Record<PlaceLevel, string>) {
   if (row.course && !row.field) return "Alan eksik";
