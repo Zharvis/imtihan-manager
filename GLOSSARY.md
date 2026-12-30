@@ -27,11 +27,15 @@ _Avoid_: Category, folder, level
 Said of a **Question** or **Question Set** without a **Place**. One that sits directly in a **Field** or **Course** is not uncategorized.
 
 **Question Type** (_Soru türü_):
-What determines how a **Question** behaves in an exam. Every question has exactly one; the only type so far is the **Basic Question**.
+What determines how a **Question** behaves in an exam. Every question has exactly one: **Basic Question** or **Number Question**.
 _Avoid_: Kind, category
 
 **Basic Question**:
 The **Question Type** that is asked aloud and scored by its **Criteria**, or directly by the examiner when it has none.
+
+**Number Question** (_Sayı sorusu_):
+The **Question Type** whose text contains a random whole number from the question's own range, such as the page a student has to read aloud. It is scored like a **Basic Question**.
+_Avoid_: Number picker
 
 **Question Set** (_Soru seti_):
 An ordered list of connected **Questions**, optionally titled, that are always asked together and in that order. Its questions belong to it alone, are never asked outside it, and share its one **Place**, if it has one.
@@ -50,8 +54,12 @@ _Avoid_: Quiz, test
 A titled, ordered group of **Slots** within an **Exam**.
 
 **Slot**:
-A place in a **Section** where each student gets one **Question**, drawn from the questions picked for it. It sets the points that question is worth.
+A place in a **Section** where each student gets one **Question**, drawn from the questions picked for it, unless it is a **Fixed Slot**. It sets the most points that question can earn, and the fewest, which is 0 unless raised.
 _Avoid_: Question category
+
+**Fixed Slot** (_Sabit soru_):
+A **Slot** that asks every student the same heading, written in the **Exam** itself instead of drawn from the question bank. It belongs to the question or **Question Set** before it in its **Section**, and stands alone when it comes first.
+_Avoid_: Simple question, heading question
 
 **Linked Slots**:
 Consecutive **Slots** in one **Section** that are filled together by one **Question Set**, drawn from the sets picked for them. Only sets with exactly as many questions as there are slots can be picked, and each slot still sets its own points.
