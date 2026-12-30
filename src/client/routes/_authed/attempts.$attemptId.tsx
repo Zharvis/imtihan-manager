@@ -17,8 +17,11 @@ import { Button } from "../../components/ui/button.tsx";
 import { useAttemptActions } from "../../lib/attempt-actions.ts";
 import {
   drawKey,
+  findReplacement,
   isSetNamedAfter,
   listSlots,
+  type ReplacedPart,
+  type Replacement,
 } from "../../lib/attempt-draws.ts";
 import { formatPointRange, formatPoints } from "../../lib/format.ts";
 import { markOptions } from "../../lib/labels.ts";
@@ -74,10 +77,6 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
   const slot = slots[index]!;
   // One that was replaced stays until the new one is loaded, but takes no input.
   const openDraw = slot.draw?.status === "open" ? slot.draw : null;
-  const drawsOf = (ids: string[]) =>
-    slots.flatMap(({ id, draw }) => (draw && ids.includes(id) ? draw : []));
-  const together = drawsOf(slot.togetherIds);
-  const fixed = drawsOf(slot.fixedSlotIds);
   const showSlot = (id: string) =>
     setIndex(slots.findIndex((other) => other.id === id));
   /**
@@ -101,17 +100,12 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
 
   const unscored = slots.filter((candidate) => !isScored(candidate)).length;
   const total = slots.reduce((sum, { draw }) => sum + (draw?.points ?? 0), 0);
-  const { draw: drawing, replace } = actions;
-  const drawError = openDraw
-    ? replace.variables?.replaced.some(({ id }) => id === openDraw.id) &&
-      replace.error
-    : drawing.variables === slot.id && drawing.error;
-  const isDrawing = drawing.isPending || replace.isPending;
-  const isBeingReplaced =
-    replace.isPending &&
-    [...replace.variables.replaced, ...replace.variables.fixed].some(
-      ({ id }) => id === openDraw?.id,
-    );
+  const { runs, isDrawing } = actions;
+  const { isBeingReplaced, error } = actions.statusOf(slot.id, openDraw);
+  async function replace(part: ReplacedPart, draw: AttemptDraw) {
+    const isReplaced = await actions.replace(part, draw);
+    if (isReplaced && part === "question") showSlot(slot.togetherIds[0]!);
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -170,7 +164,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
             <OwnerText draw={slot.owners[0]?.draw} />
             <DrawPanel
               draw={openDraw}
-              onScore={(input) => actions.score.mutate({ draw: openDraw, input })}
+              onScore={(input) => actions.score(openDraw, input)}
             />
           </div>
         ) : actions.isSaving ? (
@@ -179,7 +173,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           <Button
             variant="solid"
             className="self-start"
-            onClick={() => actions.drawSlot(slot.id)}
+            onClick={() => void actions.drawSlot(slot.id)}
           >
             {slot.linkId
               ? "Soru seti çek"
@@ -188,31 +182,22 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
                 : "Soru çek"}
           </Button>
         )}
-        <ErrorMessage error={drawError || null} />
+        <ErrorMessage error={error} />
         <div className="flex flex-wrap gap-2">
           {openDraw && openDraw.number !== null && (
             <ReplaceButton
               kind="number"
-              replaced={[openDraw]}
-              fixed={fixed}
+              replacement={findReplacement(attempt, openDraw, "number")}
               disabled={isDrawing}
-              onReplace={() =>
-                replace.mutate({ part: "number", replaced: [openDraw], fixed })
-              }
+              onReplace={() => void replace("number", openDraw)}
             />
           )}
           {openDraw && !isFixed(slot) && (
             <ReplaceButton
               kind={slot.linkId ? "set" : "question"}
-              replaced={together}
-              fixed={fixed}
+              replacement={findReplacement(attempt, openDraw, "question")}
               disabled={isDrawing}
-              onReplace={() =>
-                replace.mutate(
-                  { part: "question", replaced: together, fixed },
-                  { onSuccess: () => showSlot(slot.togetherIds[0]!) },
-                )
-              }
+              onReplace={() => void replace("question", openDraw)}
             />
           )}
           <div className="ml-auto flex gap-2">
@@ -242,17 +227,17 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
         >
           <span className="grow">
             Bazı değişiklikler kaydedilemedi.{" "}
-            {(actions.retry.error ?? actions.score.error)?.message}
+            {(runs.retry?.error ?? runs.score?.error)?.message}
           </span>
           <Button
-            disabled={actions.retry.isPending}
-            onClick={() => actions.retry.mutate()}
+            disabled={runs.retry?.isPending}
+            onClick={() => void actions.retry()}
           >
             Tekrar kaydet
           </Button>
         </Message>
       )}
-      <ErrorMessage error={actions.finish.error ?? actions.cancel.error} />
+      <ErrorMessage error={runs.finish?.error ?? runs.cancel?.error ?? null} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex grow flex-wrap items-center gap-2">
@@ -270,8 +255,8 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           title="Sınav iptal edilsin mi?"
           description="Çekilen sorular görülmüş sayılır, ama puanları silinir. Bu işlem geri alınamaz."
           confirmLabel="Evet, iptal et"
-          disabled={actions.cancel.isPending}
-          onConfirm={() => actions.cancel.mutate()}
+          disabled={runs.cancel?.isPending}
+          onConfirm={() => void actions.cancel()}
         >
           Sınavı iptal et
         </ConfirmButton>
@@ -282,9 +267,9 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           description="Puanlar kilitlenir. Sınavı yalnızca bir yönetici yeniden açabilir."
           confirmLabel="Evet, bitir"
           disabled={
-            unscored > 0 || actions.hasUnsaved || actions.finish.isPending
+            unscored > 0 || actions.hasUnsaved || runs.finish?.isPending
           }
-          onConfirm={() => actions.finish.mutate()}
+          onConfirm={() => void actions.finish()}
         >
           Sınavı bitir
         </ConfirmButton>
@@ -322,15 +307,12 @@ const hasScore = ({ points, note, marks }: AttemptDraw) =>
 
 function ReplaceButton({
   kind,
-  replaced,
-  fixed,
+  replacement: { replaced, fixed },
   disabled,
   onReplace,
 }: {
   kind: keyof typeof REPLACE_TEXTS;
-  replaced: AttemptDraw[];
-  /** The fixed slots that belong to it, which lose their score too. */
-  fixed: AttemptDraw[];
+  replacement: Replacement;
   disabled: boolean;
   onReplace: () => void;
 }) {
