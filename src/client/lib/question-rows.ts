@@ -51,11 +51,16 @@ const HEADERS: Record<string, QuestionPart> = {
 // Without a header the question comes last, after as many places as there are.
 const DEFAULT_ORDER: QuestionPart[] = [...PLACE_LEVELS, "text"];
 
-function splitCells(text: string, separator: "\t" | ";"): TableRow[] {
+/** Splits rows as a spreadsheet does, with line breaks inside quoted cells. */
+export function splitCells(
+  text: string,
+  separator: "\t" | ";" | ",",
+): TableRow[] {
   // Quotes only wrap a cell when they close right before the next one. A
-  // question can start with a quotation too.
+  // question can start with a quotation too, and a lone quote can be a ditto
+  // mark, which mustn't take the rows up to the next one with it.
   const quoted = new RegExp(
-    `"([^"]*(?:""[^"]*)*)"(?=${separator}|[\\r\\n]|$)`,
+    `"(?!${separator}|[\\r\\n]+[^"]*${separator})([^"]*(?:""[^"]*)*)"(?=${separator}|[\\r\\n]|$)`,
     "y",
   );
   const plain = new RegExp(`[^${separator}\\r\\n]*`, "y");

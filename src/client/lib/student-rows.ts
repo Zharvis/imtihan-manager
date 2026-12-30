@@ -2,6 +2,7 @@ import { bulkStudentRowSchema } from "../../shared/schemas/student.ts";
 import {
   countColumns,
   readSource,
+  splitCells,
   type Source,
   type TableRow,
 } from "./question-rows.ts";
@@ -57,14 +58,13 @@ const namesStudents = (columns: (Column | undefined)[]) =>
 
 /** Reads rows copied from a spreadsheet, or typed with commas or semicolons. */
 export function readStudentTable(text: string): TableRow[] {
-  const separator = ["\t", ";"].find((mark) => text.includes(mark)) ?? ",";
-  return text
-    .split(/\r\n|\r|\n/)
-    .map((line, index) => ({
-      row: index + 1,
-      cells: line
-        .split(separator)
-        .map((cell) => cell.trim().replace(/^"(.*)"$/, "$1").trim()),
+  const separator =
+    (["\t", ";"] as const).find((mark) => text.includes(mark)) ?? ",";
+  return splitCells(text, separator)
+    .map(({ row, cells }) => ({
+      row,
+      // Typed quotes can have spaces around them, which splitting leaves alone.
+      cells: cells.map((cell) => cell.replace(/^"(.*)"$/s, "$1").trim()),
     }))
     .filter(({ cells }) => cells.some(Boolean));
 }
@@ -122,7 +122,7 @@ export function readStudents(
   return table.slice(hasHeader ? 1 : 0).map(({ row, cells }) => {
     const name = readSource(sources.firstName, cells);
     // The last word is the surname, so second names stay with the first.
-    const [, first, last] = (isJoined && /^(.*)\s+(\S+)$/.exec(name)) || [
+    const [, first, last] = (isJoined && /^(.*)\s+(\S+)$/s.exec(name)) || [
       "",
       name,
       isJoined ? "" : readSource(sources.lastName, cells),

@@ -64,6 +64,52 @@ test("splits full names at the last word", () => {
   ]);
 });
 
+test("keeps a quoted cell with line breaks or separators in one row", () => {
+  for (const separator of ["\t", ";", ","]) {
+    const text = [
+      ["Ad Soyad", "Not", '"Okul\nNo"'],
+      ["Ayşe Yılmaz", `"Velisi${separator}\r\n""salı"" arayacak"`, "12"],
+      ["Ali Kaya", "", "13"],
+    ]
+      .map((cells) => cells.join(separator))
+      .join("\r\n");
+    expect(read(text)).toEqual([
+      ["Ayşe", "Yılmaz", "12", "", null],
+      ["Ali", "Kaya", "13", "", null],
+    ]);
+    expect(parse(text, false).map(({ row }) => row)).toEqual([2, 3]);
+  }
+});
+
+test("doesn't read ditto marks as quotes around several rows", () => {
+  for (const separator of ["\t", ";", ","]) {
+    const text = [
+      ["Ali", "Kaya", "9-A", "1"],
+      ["Ayşe", "Can", '"', "2"],
+      ["Veli", "Er", '"', "3"],
+    ];
+    const names = [
+      ["Ali", "Kaya", "1", "9-A", null],
+      ["Ayşe", "Can", "2", '"', null],
+      ["Veli", "Er", "3", '"', null],
+    ];
+    const join = (rows: string[][]) =>
+      rows.map((cells) => cells.join(separator)).join("\n");
+    expect(read(join(text))).toEqual(names);
+    // Without numbers, the marks end their rows.
+    expect(read(join(text.map((cells) => cells.slice(0, 3))))).toEqual(
+      names.map(([first, last, , className]) => [first, last, "", className, null]),
+    );
+  }
+});
+
+test("reads names with line breaks, and skips rows of empty quotes", () => {
+  expect(read('Ad Soyad\tSınıf\n"Ali\nVeli Kaya"\t9-A')).toEqual([
+    ["Ali\nVeli", "Kaya", "", "9-A", null],
+  ]);
+  expect(read('Ali,Kaya,9-A\n"" , ""\nAyşe,Can,9-A')).toHaveLength(2);
+});
+
 test("takes chosen columns", () => {
   expect(
     read("1\tKaya\tAli\tHafızlık", true, {
