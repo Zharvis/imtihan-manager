@@ -1,22 +1,20 @@
 import { expect, test } from "vitest";
+import { readList } from "../../src/client/lib/pasted-list.js";
 import {
-  guessSources,
-  looksLikeHeader,
-  matchPlaces,
-  readQuestions,
-  readTable,
-  withPlace,
+  findNewPlaces,
+  questionList,
   type Sources,
 } from "../../src/client/lib/question-rows.js";
 
-function read(text: string, choices: Partial<Sources> = {}, path: string[] = []) {
-  const table = readTable(text);
-  const hasHeader = looksLikeHeader(table);
-  const sources = {
-    ...withPlace(guessSources(table, hasHeader), path),
-    ...choices,
-  };
-  return readQuestions(table, sources, hasHeader).map((row) => [
+/** Reads a list for the place at `path`. */
+function read(text: string, sources: Partial<Sources> = {}, path: string[] = []) {
+  const places = path.map((name, depth) => ({
+    id: String(depth),
+    parentId: depth > 0 ? String(depth - 1) : null,
+    name,
+  }));
+  const kind = questionList(places, places.at(-1)?.id);
+  return readList(text, { sources }, kind).rows.map((row) => [
     row.field,
     row.course,
     row.topic,
@@ -80,7 +78,9 @@ test("reads quoted cells with line breaks, and leaves quotations alone", () => {
     'Bir\r\n"iki"',
     '"Vatan" ne demek?',
   ]);
-  expect(readTable(text).map(({ row }) => row)).toEqual([1, 3]);
+  expect(
+    readList(text, {}, questionList([])).rows.map(({ row }) => row),
+  ).toEqual([1, 3]);
 });
 
 test("reports what's wrong with a row", () => {
@@ -107,10 +107,13 @@ test("offers the saved places below what the rows have, and drops others", () =>
     { id: "c2", parentId: "f2", name: "Asitler" },
     { id: "t1", parentId: "c1", name: "Ayna" },
   ];
-  const none = { field: null, course: null, topic: null };
+  const none = { text: { column: 0 }, modelAnswer: null, field: null, course: null, topic: null };
   const optik = { value: "Optik", saved: true };
-  const match = (text: string, sources: Partial<Sources>) =>
-    matchPlaces({ ...none, ...sources }, readTable(text), false, places);
+  function match(text: string, chosen: Partial<Sources>) {
+    const choices = { sources: { ...none, ...chosen } };
+    const { sources, saved } = readList(text, choices, questionList(places));
+    return { sources, saved };
+  }
 
   expect(match("S", {}).saved).toEqual({
     field: ["Fizik", "Kimya"],
@@ -118,7 +121,7 @@ test("offers the saved places below what the rows have, and drops others", () =>
     topic: [],
   });
   expect(match("S", { field: { value: " fizik" }, course: optik })).toEqual({
-    sources: { field: { value: " fizik" }, course: optik, topic: null },
+    sources: { ...none, field: { value: " fizik" }, course: optik },
     saved: { field: ["Fizik", "Kimya"], course: ["Optik"], topic: ["Ayna"] },
   });
   expect(
@@ -133,4 +136,18 @@ test("offers the saved places below what the rows have, and drops others", () =>
     match("S", { field: { value: "Kimya" }, course: { value: "Optik" } })
       .sources.course,
   ).toEqual({ value: "Optik" });
+});
+
+test("names the places that usable rows would create", () => {
+  const places = [{ id: "f1", parentId: null, name: "Fizik" }];
+  const { rows } = readList(
+    "fizik\tOptik\tAyna\tS\nKimya\tAsitler\tpH\t",
+    {},
+    questionList(places),
+  );
+  expect(rows[1]!.problem).toBe("Soru eksik");
+  expect(findNewPlaces(rows, places)).toEqual([
+    ["fizik", "Optik"],
+    ["fizik", "Optik", "Ayna"],
+  ]);
 });

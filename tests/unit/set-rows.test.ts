@@ -1,25 +1,18 @@
 import { expect, test } from "vitest";
-import {
-  guessPlaceSources,
-  looksLikeHeader,
-  readTable,
-  type PlaceSources,
-} from "../../src/client/lib/question-rows.js";
-import { readSets, type SetColumnRole } from "../../src/client/lib/set-rows.js";
+import { readList } from "../../src/client/lib/pasted-list.js";
+import type { PlaceSources } from "../../src/client/lib/question-rows.js";
+import { setList, type SetColumnRole } from "../../src/client/lib/set-rows.js";
+import { MAX_BULK_QUESTIONS } from "../../src/shared/schemas/question.js";
 
 const nowhere = { field: "", course: "", topic: "" };
 
-function read(
+const read = (
   text: string,
   withAnswers: boolean,
-  chosen?: PlaceSources,
+  sources?: PlaceSources,
   choices?: Record<number, SetColumnRole>,
-) {
-  const table = readTable(text);
-  const hasHeader = looksLikeHeader(table);
-  const sources = chosen ?? guessPlaceSources(table, hasHeader);
-  return readSets(table, { withAnswers, hasHeader, sources, choices });
-}
+) =>
+  readList(text, { sources }, setList([], undefined, { withAnswers, choices }));
 
 test("reads each row as a set, with answers beside their questions", () => {
   expect(read("Q1\tA1\tQ2\tA2\t\nQ3\tA3\tQ4\tA4", true)).toMatchObject({
@@ -86,9 +79,9 @@ test("refuses columns that can't make a set", () => {
   expect(read(Array(21).fill("Q").join("\t"), false).problem).toContain(
     "en çok 20 soru",
   );
-  expect(read("", true)).toEqual({
+  expect(read("", true)).toMatchObject({
     length: 0,
-    columns: [],
+    setColumns: [],
     rows: [],
     problem: null,
   });
@@ -147,4 +140,18 @@ test("a place needs the ones above it", () => {
   expect(problem({ course: { value: "x" } })).toBe("Alan eksik");
   expect(problem({ topic: { value: "x" } })).toBe("Alan ve ders eksik");
   expect(problem({ field: { value: "x".repeat(201) } })).toContain("çok uzun");
+});
+
+test("the limit counts questions, and a problem of the list hides its rows'", () => {
+  const list = (sets: number) =>
+    read(Array(sets).fill(Array(20).fill("Q").join("\t")).join("\n"), false);
+  const most = MAX_BULK_QUESTIONS / 20;
+  expect(list(most)).toMatchObject({ tooMany: false, isReady: true });
+  expect(list(most + 1)).toMatchObject({
+    count: MAX_BULK_QUESTIONS + 20,
+    tooMany: true,
+    isReadable: false,
+  });
+  const uneven = read("Q1\tA1\tQ2\n\tA1\tQ2", true);
+  expect(uneven).toMatchObject({ problems: [], isReadable: false, isReady: false });
 });

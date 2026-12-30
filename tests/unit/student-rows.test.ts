@@ -1,22 +1,16 @@
 import { expect, test } from "vitest";
+import { readList } from "../../src/client/lib/pasted-list.js";
 import {
-  guessStudentSources,
-  looksLikeStudentHeader,
-  readStudents,
-  readStudentTable,
+  findNewClasses,
+  studentList,
   type StudentSources,
 } from "../../src/client/lib/student-rows.js";
 
-function parse(
+const parse = (
   text: string,
   needsClass: boolean,
-  choices: Partial<StudentSources> = {},
-) {
-  const table = readStudentTable(text);
-  const hasHeader = looksLikeStudentHeader(table);
-  const sources = { ...guessStudentSources(table, hasHeader), ...choices };
-  return readStudents(table, sources, { hasHeader, needsClass });
-}
+  sources?: Partial<StudentSources>,
+) => readList(text, { sources }, studentList([], { needsClass })).rows;
 
 const read = (
   text: string,
@@ -142,4 +136,30 @@ test("reports what's wrong with a row, by its line in the text", () => {
     [4, "Sınıf eksik"],
     [5, "Metin çok uzun"],
   ]);
+});
+
+test("a chosen class that's gone is dropped, but a typed one can be new", () => {
+  const read = (names: string[], className: StudentSources["className"]) =>
+    readList(
+      "Ali\tKaya",
+      { sources: { className } },
+      studentList(names.map((name) => ({ name })), { needsClass: true }),
+    );
+  const chosen = { value: "9-A", saved: true };
+  expect(read(["9-a"], chosen).sources.className).toEqual({
+    value: "9-a",
+    saved: true,
+  });
+  expect(read(["9-a", "9-A"], chosen).sources.className).toEqual(chosen);
+  expect(read(["9-B"], chosen)).toMatchObject({
+    sources: { className: null },
+    saved: { className: ["9-B"] },
+    isReady: false,
+  });
+  expect(read(["9-B"], { value: "9-A" }).isReady).toBe(true);
+});
+
+test("names the classes that usable rows would create", () => {
+  const rows = parse("Ali,Kaya,9-A\nCan,Er,9-B\nEce,Ak,9-b\nEfe,,9-C", true);
+  expect(findNewClasses(rows, [{ name: "9-a" }])).toEqual(["9-B"]);
 });

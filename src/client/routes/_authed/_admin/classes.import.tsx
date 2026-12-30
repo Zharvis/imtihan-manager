@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { z } from "zod";
-import { nameKey } from "../../../../shared/names.ts";
 import {
   MAX_BULK_STUDENTS,
   type BulkStudentsInput,
@@ -19,25 +18,18 @@ import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { joinNames } from "../../../lib/format.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
+import { listProblems } from "../../../lib/pasted-list.ts";
 import { classesQuery } from "../../../lib/queries.ts";
 import {
-  countColumns,
-  listProblems,
-  usableChoices,
-} from "../../../lib/question-rows.ts";
-import {
-  columnItems,
   SAVED_LABELS,
   STUDENT_PART_LABELS,
 } from "../../../lib/source-columns.ts";
 import {
-  guessStudentSources,
-  looksLikeStudentHeader,
-  readStudents,
-  readStudentTable,
+  findNewClasses,
   STUDENT_PARTS,
-  type StudentSources,
+  studentList,
 } from "../../../lib/student-rows.ts";
+import { usePastedList } from "../../../lib/use-pasted-list.ts";
 
 export const Route = createFileRoute("/_authed/_admin/classes/import")({
   validateSearch: z.object({
@@ -53,40 +45,19 @@ function ImportStudents() {
   const navigate = Route.useNavigate();
   const organization = useOrganization();
   const classes = useQuery(classesQuery(organization.id));
-  const [text, setText] = useState("");
-  const [headerChoice, setHeaderChoice] = useState<boolean | null>(null);
-  const [choices, setChoices] = useState<Partial<StudentSources>>({});
-  const table = useMemo(() => readStudentTable(text), [text]);
-  const hasHeader = headerChoice ?? looksLikeStudentHeader(table);
-  const sources = useMemo(
-    (): StudentSources => ({
-      ...guessStudentSources(table, hasHeader),
-      ...usableChoices(choices, countColumns(table)),
-    }),
-    [table, hasHeader, choices],
-  );
-  const rows = useMemo(
-    () =>
-      readStudents(table, sources, {
-        hasHeader,
-        needsClass: classId === undefined,
-      }),
-    [table, sources, hasHeader, classId],
-  );
-  const columns = columnItems(table);
   const save = useOrgMutation((json: BulkStudentsInput) =>
     request(parseResponse(api.students.bulk.$post({ json }))),
   );
 
-  const selected = classes.data?.find(({ id }) => id === classId);
-  const known = new Set(classes.data?.map(({ name }) => nameKey(name)));
-  const newClasses = new Map(
-    rows
-      .filter(({ className }) => className && !known.has(nameKey(className)))
-      .map(({ className }) => [nameKey(className), className]),
+  const kind = useMemo(
+    () => studentList(classes.data, { needsClass: classId === undefined }),
+    [classes.data, classId],
   );
-  const problems = rows.filter(({ problem }) => problem);
-  const tooMany = rows.length > MAX_BULK_STUDENTS;
+  const { list, clear, canSave, textProps, headerProps, sourceProps } =
+    usePastedList(kind, save);
+  const { rows, saved } = list;
+  const newClasses = classes.data ? findNewClasses(rows, classes.data) : [];
+  const selected = classes.data?.find(({ id }) => id === classId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -109,12 +80,7 @@ function ImportStudents() {
                 ({ row: _row, problem: _problem, ...student }) => student,
               ),
             },
-            {
-              onSuccess: () => {
-                setText("");
-                setHeaderChoice(null);
-              },
-            },
+            { onSuccess: clear },
           );
         }}
       >
@@ -142,23 +108,10 @@ function ImportStudents() {
           label="Öğrenci listesi"
           description="Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Başlık satırı yoksa sütunlar ad, soyad, sınıf, numara (isteğe bağlı) sırasıyla okunur; sıra farklıysa aşağıda değiştirebilirsiniz. Numarası olmayan öğrencilere 4 karakterlik bir numara verilir. Elle yazarken sütunları virgülle ayırın."
           rows={8}
-          value={text}
-          readOnly={save.isPending}
-          onValueChange={(value) => {
-            setText(value);
-            if (!value.trim()) setHeaderChoice(null);
-            if (!save.isPending) save.reset();
-          }}
+          {...textProps}
         />
-        {table.length > 0 && (
-          <ColumnsCard
-            hasHeader={hasHeader}
-            disabled={save.isPending}
-            onHeaderChange={(checked) => {
-              save.reset();
-              setHeaderChoice(checked);
-            }}
-          >
+        {list.columns.length > 0 && (
+          <ColumnsCard {...headerProps}>
             {STUDENT_PARTS.map((part) => (
               <SourceFields
                 key={part}
@@ -167,8 +120,6 @@ function ImportStudents() {
                 noneLabel={
                   part === "lastName" ? "Ad ile aynı sütunda" : undefined
                 }
-                source={sources[part]}
-                columns={columns}
                 valueLabel={
                   part === "className" ? "Tüm öğrencilerin sınıfı" : undefined
                 }
@@ -176,34 +127,30 @@ function ImportStudents() {
                   part === "className"
                     ? {
                         label: SAVED_LABELS.className,
-                        names: (classes.data ?? []).map(({ name }) => name),
+                        names: saved.className ?? [],
                       }
                     : undefined
                 }
-                disabled={save.isPending}
-                onChange={(source) => {
-                  save.reset();
-                  setChoices({ ...choices, [part]: source });
-                }}
+                {...sourceProps(part)}
               />
             ))}
           </ColumnsCard>
         )}
-        {tooMany && (
+        {list.tooMany && (
           <Message status="danger" role="alert">
             Bir seferde en çok {MAX_BULK_STUDENTS} öğrenci eklenebilir. Listede{" "}
             {rows.length} öğrenci var; listeyi bölün.
           </Message>
         )}
-        {problems.length > 0 && (
+        {list.problems.length > 0 && (
           <Message status="warning" role="status">
             Eklemeden önce şu satırları ya da sütun seçimini düzeltin:{" "}
-            {listProblems(problems)}.
+            {listProblems(list.problems)}.
           </Message>
         )}
-        {classes.data && newClasses.size > 0 && (
+        {newClasses.length > 0 && (
           <Message status="info" role="status">
-            Şu sınıflar yeni oluşturulacak: {joinNames([...newClasses.values()], ", ")}.
+            Şu sınıflar yeni oluşturulacak: {joinNames(newClasses, ", ")}.
           </Message>
         )}
         <ErrorMessage error={classes.error ?? save.error} />
@@ -220,15 +167,13 @@ function ImportStudents() {
           <Button
             type="submit"
             variant="solid"
-            disabled={
-              save.isPending || rows.length === 0 || problems.length > 0 || tooMany
-            }
+            disabled={!canSave}
           >
             {rows.length > 0 ? `${rows.length} öğrenciyi ekle` : "Öğrencileri ekle"}
           </Button>
         </div>
       </form>
-      {rows.length > 0 && !tooMany && (
+      {list.isReadable && (
         <Table
           label="Önizleme"
           columns={[

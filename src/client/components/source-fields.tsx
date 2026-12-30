@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Source } from "../lib/question-rows.ts";
+import type { Source } from "../lib/pasted-list.ts";
 import { SelectField, TextField } from "./fields.tsx";
 import { Checkbox } from "./ui/checkbox.tsx";
 import { FieldLegend, FieldSet } from "./ui/field.tsx";

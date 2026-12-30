@@ -13,6 +13,9 @@ export interface Place {
   setCount: number;
 }
 
+/** All that's needed to find a place's path. */
+export type PlaceNode = Pick<Place, "id" | "parentId" | "name">;
+
 export interface BankQuestion {
   id: string;
   text: string;
@@ -74,13 +77,13 @@ export function subtree(places: Place[], id: string): Place[] {
 }
 
 /** From the parent up. */
-export function ancestorIds(places: Place[], id: string): string[] {
+export function ancestorIds(places: PlaceNode[], id: string): string[] {
   const parentId = places.find((place) => place.id === id)?.parentId;
   return parentId ? [parentId, ...ancestorIds(places, parentId)] : [];
 }
 
 /** From the field down. Empty if there's no such place. */
-export const pathNames = (places: Place[], id: string) =>
+export const pathNames = (places: PlaceNode[], id: string) =>
   [id, ...ancestorIds(places, id)]
     .reverse()
     .flatMap((part) => places.find((place) => place.id === part)?.name ?? []);

@@ -1,31 +1,29 @@
 import { nameKey } from "../../shared/names.ts";
-import type { PlacePath } from "../../shared/place-paths.ts";
+import {
+  missingPaths,
+  placeIdsByPath,
+  type PlacePath,
+} from "../../shared/place-paths.ts";
 import { PLACE_LEVELS, type PlaceLevel } from "../../shared/schemas/place.ts";
-import { bulkQuestionRowSchema } from "../../shared/schemas/question.ts";
-import { shortList } from "./format.ts";
-import type { Place } from "./places.ts";
+import { bulkQuestionRowSchema, MAX_BULK_QUESTIONS } from "../../shared/schemas/question.ts";
+import {
+  countColumns,
+  readSource,
+  splitRows,
+  type ListKind,
+  type PastedRow,
+  type Source,
+  type TableRow,
+} from "./pasted-list.ts";
+import { pathNames, type PlaceNode } from "./places.ts";
 
 export const QUESTION_PARTS = ["text", "modelAnswer", ...PLACE_LEVELS] as const;
 export type QuestionPart = (typeof QUESTION_PARTS)[number];
 
-/** A column of the list, or one value for every row: typed, or a saved name. */
-export type Source =
-  | { column: number }
-  | { value: string; saved?: boolean }
-  | null;
 export type Sources = Record<QuestionPart, Source>;
 export type PlaceSources = Record<PlaceLevel, Source>;
 
-export interface TableRow {
-  /** As a spreadsheet counts: a cell with line breaks is still one row. */
-  row: number;
-  cells: string[];
-}
-
-export interface QuestionRow extends Record<QuestionPart, string> {
-  row: number;
-  problem: string | null;
-}
+export interface QuestionRow extends PastedRow, Record<QuestionPart, string> {}
 
 const HEADERS: Record<string, QuestionPart> = {
   soru: "text",
@@ -51,52 +49,19 @@ const HEADERS: Record<string, QuestionPart> = {
 // Without a header the question comes last, after as many places as there are.
 const DEFAULT_ORDER: QuestionPart[] = [...PLACE_LEVELS, "text"];
 
-/** Splits rows as a spreadsheet does, with line breaks inside quoted cells. */
-export function splitCells(
-  text: string,
-  separator: "\t" | ";" | ",",
-): TableRow[] {
-  // Quotes only wrap a cell when they close right before the next one. A
-  // question can start with a quotation too, and a lone quote can be a ditto
-  // mark, which mustn't take the rows up to the next one with it.
-  const quoted = new RegExp(
-    `"(?!${separator}|[\\r\\n]+[^"]*${separator})([^"]*(?:""[^"]*)*)"(?=${separator}|[\\r\\n]|$)`,
-    "y",
-  );
-  const plain = new RegExp(`[^${separator}\\r\\n]*`, "y");
-  const rows: string[][] = [[]];
-  for (let position = 0; ; position++) {
-    quoted.lastIndex = plain.lastIndex = position;
-    const wrapped = quoted.exec(text);
-    const [raw] = wrapped ?? plain.exec(text)!;
-    rows.at(-1)!.push((wrapped?.[1]?.replaceAll('""', '"') ?? raw).trim());
-    position += raw.length;
-    if (position >= text.length) break;
-    if (text[position] === separator) continue;
-    if (text.startsWith("\r\n", position)) position++;
-    rows.push([]);
-  }
-  return rows
-    .map((cells, index) => ({ row: index + 1, cells }))
-    .filter(({ cells }) => cells.some(Boolean));
-}
-
-export const countColumns = (table: TableRow[]) =>
-  table.reduce((most, { cells }) => Math.max(most, cells.length), 0);
-
 /**
  * Reads rows copied from a spreadsheet. Questions are full of commas and some
  * semicolons, so only semicolons that split every row alike count.
  */
-export function readTable(text: string): TableRow[] {
+function readTable(text: string): TableRow[] {
   if (!text.includes("\t")) {
-    const rows = splitCells(text, ";");
+    const rows = splitRows(text, ";");
     const columns = countColumns(rows);
     if (columns > 1 && rows.every(({ cells }) => cells.length === columns)) {
       return rows;
     }
   }
-  return splitCells(text, "\t");
+  return splitRows(text, "\t");
 }
 
 /** What each cell of the first row names, if anything. */
@@ -106,13 +71,13 @@ export const readHeader = (table: TableRow[]) =>
   );
 
 /** Whether the first row names the columns. */
-export function looksLikeHeader(table: TableRow[]) {
+function looksLikeHeader(table: TableRow[]) {
   const known = readHeader(table).filter((part) => part !== undefined);
   return known.includes("text") || new Set(known).size > 1;
 }
 
 /** Finds the columns by their header, or else by their order. */
-export function guessSources(table: TableRow[], hasHeader: boolean): Sources {
+function guessSources(table: TableRow[], hasHeader: boolean): Sources {
   const header = hasHeader ? readHeader(table) : [];
   const parts = header.some(Boolean)
     ? header
@@ -148,7 +113,7 @@ export function guessPlaceSources(
 }
 
 /** Fills the levels above the list's own columns from a place's path. */
-export function withPlace<T extends PlaceSources>(
+function withPlace<T extends PlaceSources>(
   sources: T,
   path: PlacePath,
 ): T {
@@ -161,32 +126,14 @@ export function withPlace<T extends PlaceSources>(
   return { ...sources, ...filled };
 }
 
-/** Drops choices from an earlier list that point past this one's columns. */
-export const usableChoices = <T extends Record<string, Source>>(
-  choices: Partial<T>,
-  columnCount: number,
-) =>
-  Object.fromEntries(
-    Object.entries(choices).filter(
-      ([, source]) =>
-        !source || !("column" in source) || source.column < columnCount,
-    ),
-  ) as Partial<T>;
-
-export function readSource(source: Source, cells: string[]) {
-  if (!source) return "";
-  return "value" in source ? source.value.trim() : (cells[source.column] ?? "");
-}
-
 /**
  * The saved names to choose from at each level: those below what the rows have
  * above it. A chosen one that's no longer among them is dropped.
  */
-export function matchPlaces<T extends PlaceSources>(
+function matchPlaces<T extends PlaceSources>(
   sources: T,
-  table: TableRow[],
-  hasHeader: boolean,
-  places: Pick<Place, "id" | "parentId" | "name">[],
+  data: TableRow[],
+  places: PlaceNode[],
 ): { sources: T; saved: Record<PlaceLevel, string[]> } {
   const matched: PlaceSources = { ...sources };
   const saved: Record<PlaceLevel, string[]> = {
@@ -194,7 +141,6 @@ export function matchPlaces<T extends PlaceSources>(
     course: [],
     topic: [],
   };
-  const data = table.slice(hasHeader ? 1 : 0);
   // Without a row yet, one value for the whole list still leads somewhere.
   let rows: { cells: string[]; parentId: string | null }[] = (
     data.length > 0 ? data : [{ cells: [] }]
@@ -224,12 +170,8 @@ export function matchPlaces<T extends PlaceSources>(
   return { sources: { ...sources, ...matched }, saved };
 }
 
-export function readQuestions(
-  table: TableRow[],
-  sources: Sources,
-  hasHeader: boolean,
-): QuestionRow[] {
-  return table.slice(hasHeader ? 1 : 0).map(({ row, cells }) => {
+function readQuestions(data: TableRow[], sources: Sources): QuestionRow[] {
+  return data.map(({ row, cells }) => {
     const read = (part: QuestionPart) => readSource(sources[part], cells);
     const question = {
       text: read("text"),
@@ -241,14 +183,6 @@ export function readQuestions(
     return { row, ...question, problem: findProblem(question) };
   });
 }
-
-export const listProblems = (
-  rows: { row: number; problem: string | null }[],
-) =>
-  shortList(
-    rows.map(({ row, problem }) => `${row}. satır (${problem})`),
-    "satır",
-  );
 
 export function findPlaceProblem(row: Record<PlaceLevel, string>) {
   if (row.course && !row.field) return "Alan eksik";
@@ -267,5 +201,43 @@ function findProblem(question: Record<QuestionPart, string>) {
     : "Metin çok uzun";
 }
 
-export const pathOfRow = (row: Record<PlaceLevel, string>): PlacePath =>
+const pathOfRow = (row: Record<PlaceLevel, string>): PlacePath =>
   PLACE_LEVELS.map((level) => row[level]).filter(Boolean);
+
+/** The places the usable rows name that don't exist yet. */
+export const findNewPlaces = (
+  rows: (PastedRow & Record<PlaceLevel, string>)[],
+  places: PlaceNode[],
+) =>
+  missingPaths(
+    rows.filter(({ problem }) => !problem).map(pathOfRow),
+    placeIdsByPath(places),
+  );
+
+/** What lists have in common whose rows go to a place, by default the given one. */
+export const placeListKind = <T extends PlaceSources>(
+  places: PlaceNode[] | undefined,
+  placeId: string | undefined,
+  guess: (table: TableRow[], hasHeader: boolean) => T,
+) => ({
+  split: readTable,
+  looksLikeHeader,
+  guessSources: (table: TableRow[], hasHeader: boolean) =>
+    withPlace(
+      guess(table, hasHeader),
+      placeId ? pathNames(places ?? [], placeId) : [],
+    ),
+  matchSaved: (sources: T, rows: TableRow[]) =>
+    matchPlaces(sources, rows, places ?? []),
+  max: MAX_BULK_QUESTIONS,
+  isLoaded: places !== undefined,
+});
+
+/** One question per row. */
+export const questionList = (
+  places: PlaceNode[] | undefined,
+  placeId?: string,
+): ListKind<Sources, { rows: QuestionRow[] }> => ({
+  ...placeListKind(places, placeId, guessSources),
+  read: (rows, sources) => ({ rows: readQuestions(rows, sources) }),
+});
