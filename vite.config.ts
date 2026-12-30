@@ -53,6 +53,13 @@ export default defineConfig({
       },
     }),
   ],
+  css: {
+    lightningcss: {
+      // Features.DirSelector. Older browsers would get `:dir()` rewritten to
+      // match the page's language, which never matches Arabic text on it.
+      exclude: 4,
+    },
+  },
   build: {
     outDir: 'dist/client',
     emptyOutDir: true,

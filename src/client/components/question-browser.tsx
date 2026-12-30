@@ -156,7 +156,9 @@ function PlaceRow({
     <TreeItem value={value} label={name}>
       <TreeItemLabel>
         {children && <TreeItemIndicator />}
-        <span className="min-w-0 grow wrap-anywhere">{name}</span>
+        <span className="min-w-0 grow wrap-anywhere">
+          <bdi>{name}</bdi>
+        </span>
         <Muted className="shrink-0 text-xs font-normal tabular-nums">
           {count}
           <span className="sr-only"> soru</span>

@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../../components/page.tsx";
-import { formatPoints } from "../../../lib/format.ts";
+import { formatPoints, joinNames } from "../../../lib/format.ts";
 import { useOrganization } from "../../../lib/organization.ts";
 import {
   classesQuery,
@@ -66,14 +66,18 @@ function ExamPage() {
       </p>
       <p>
         Sınıflar:{" "}
-        {classes.data
-          .filter(({ id }) => classIds.includes(id))
-          .map(({ name }) => name)
-          .join(", ")}
+        {joinNames(
+          classes.data
+            .filter(({ id }) => classIds.includes(id))
+            .map(({ name }) => name),
+          ", ",
+        )}
       </p>
       {sections.map((section) => (
         <section key={section.id} className="flex flex-col gap-2">
-          <SectionTitle>{section.title}</SectionTitle>
+          <SectionTitle>
+            <bdi>{section.title}</bdi>
+          </SectionTitle>
           <ol className="flex flex-col gap-3">
             {section.slots.map((slot, index) => (
               <li key={slot.id}>
@@ -85,7 +89,7 @@ function ExamPage() {
                 <ul className="list-inside list-disc wrap-anywhere">
                   {slot.questions.map(({ id, text, archived }) => (
                     <li key={id}>
-                      {text}
+                      <bdi>{text}</bdi>
                       {archived && <Muted> · arşivde, çekilmez</Muted>}
                     </li>
                   ))}

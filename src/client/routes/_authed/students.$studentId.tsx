@@ -40,9 +40,8 @@ function Student() {
     <div className="flex flex-col gap-8">
       <PageHeader title={`${student.firstName} ${student.lastName}`}>
         <Muted>
-          {[student.className, student.studentNumber]
-            .filter(Boolean)
-            .join(" · ")}
+          <bdi>{student.className}</bdi>
+          {student.studentNumber && ` · ${student.studentNumber}`}
         </Muted>
         {student.archivedAt && <Badge>Arşivde</Badge>}
         {organization.isAdmin && (
@@ -83,7 +82,9 @@ function Student() {
           >
             {student.questions.map((question) => (
               <tr key={question.questionId}>
-                <TableCell className="min-w-48 wrap-anywhere">{question.text}</TableCell>
+                <TableCell dir="auto" className="min-w-48 wrap-anywhere">
+                  {question.text}
+                </TableCell>
                 <TableCell numeric>{question.timesSeen}</TableCell>
                 <TableCell numeric>
                   {question.averagePercent === null

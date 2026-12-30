@@ -52,7 +52,7 @@ function Classes() {
             <ListRow key={id}>
               <span className="grow wrap-anywhere">
                 <AppLink to="/classes/$classId" params={{ classId: id }}>
-                  {name}
+                  <bdi>{name}</bdi>
                   <span className="sr-only"> (aç)</span>
                 </AppLink>{" "}
                 <Muted>{studentCount} öğrenci</Muted>

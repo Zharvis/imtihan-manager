@@ -11,7 +11,9 @@ export function PageHeader({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <h1 className="grow text-2xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
+      <h1 className="grow text-2xl font-semibold tracking-tight wrap-anywhere">
+        <bdi>{title}</bdi>
+      </h1>
       {children}
     </div>
   );
@@ -39,4 +41,18 @@ export function Muted({ className, ...props }: ComponentProps<"span">) {
 
 export function SectionTitle({ className, ...props }: ComponentProps<"h2">) {
   return <h2 className={cn("text-lg font-semibold", className)} {...props} />;
+}
+
+/** What someone wrote, like a question. Arabic starts at the right edge. */
+export function WrittenText({ className, ...props }: ComponentProps<"p">) {
+  return (
+    <p
+      dir="auto"
+      className={cn(
+        "max-w-prose whitespace-pre-wrap wrap-anywhere rtl:ml-auto",
+        className,
+      )}
+      {...props}
+    />
+  );
 }

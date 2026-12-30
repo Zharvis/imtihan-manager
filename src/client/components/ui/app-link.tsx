@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import { cn } from "./cn.ts";
 
 const linkClass = cva(
-  "inline h-auto rounded-xs border-0 bg-transparent p-0 text-left whitespace-normal underline-offset-4 outline-offset-2 transition-colors duration-150 ease-out hover:bg-transparent",
+  "inline h-auto rounded-xs border-0 bg-transparent p-0 text-start whitespace-normal underline-offset-4 outline-offset-2 transition-colors duration-150 ease-out hover:bg-transparent",
   {
     variants: {
       variant: {

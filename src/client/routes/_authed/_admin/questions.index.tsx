@@ -177,7 +177,7 @@ function Questions() {
                       to="/questions/$questionId"
                       params={{ questionId: id }}
                     >
-                      {text}
+                      <bdi>{text}</bdi>
                       <span className="sr-only"> (aç)</span>
                     </AppLink>{" "}
                     <Muted>{placePath(places, placeId)}</Muted>

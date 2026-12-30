@@ -110,7 +110,7 @@ function ClassPage() {
                     to="/students/$studentId"
                     params={{ studentId: student.id }}
                   >
-                    {name}
+                    <bdi>{name}</bdi>
                     <span className="sr-only"> (aç)</span>
                   </AppLink>{" "}
                   <Muted>{student.studentNumber}</Muted>

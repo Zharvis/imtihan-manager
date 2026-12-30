@@ -191,6 +191,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^6.0.1
         version: 6.0.1
+      '@fontsource-variable/noto-naskh-arabic':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@hono/node-server':
         specifier: ^2.1.13
         version: 2.1.13(hono@5.0.5)
@@ -1453,6 +1456,9 @@ packages:
 
   '@fontsource-variable/inter@6.0.1':
     resolution: {integrity: sha512-VFakf7imBMTVCdtuReS2pq/Bg7oD+aN6iEl50LgA9Xtw8+IiI94JDRfTNhzbtSrOB5a30GddSB0xLOxqvaa8Hw==}
+
+  '@fontsource-variable/noto-naskh-arabic@6.0.0':
+    resolution: {integrity: sha512-uhIctGWZ1pzNrdjHYRZvHsTAjIiAS8md75L9ymXE1q5n1dwyIG9PSCT+vqIDb1Tn2UJ6Pp9aFwF9hMs5REwkWg==}
 
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
@@ -5346,6 +5352,8 @@ snapshots:
     optional: true
 
   '@fontsource-variable/inter@6.0.1': {}
+
+  '@fontsource-variable/noto-naskh-arabic@6.0.0': {}
 
   '@hono/node-server@2.1.13(hono@5.0.5)':
     dependencies:

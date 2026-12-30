@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
 
-const numericClass = "text-right whitespace-nowrap tabular-nums";
+const numericClass = "text-end whitespace-nowrap tabular-nums";
 
 export function Table({
   label,
@@ -14,7 +14,7 @@ export function Table({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table aria-label={label} className="w-full border-collapse text-left">
+      <table aria-label={label} className="w-full border-collapse text-start">
         <thead>
           <tr>
             {columns.map((column) => (

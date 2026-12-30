@@ -17,6 +17,7 @@ Built on this template: your facility is one organization. The interface is Turk
 - Questions can be added in bulk by pasting rows from a spreadsheet, up to 1000 at a time. A header row names the columns; without one they're read as field, course, topic, question and model answer, and a list with fewer columns starts further down the tree. The admin can change which column is what, and type one field, course or topic for the whole list. Missing places are created. A question whose text is already in the same place is skipped. Criteria aren't imported.
 - Deleting a field, course or topic also deletes what's below it, but never questions: they move up to the parent, or become uncategorized.
 - A question has text, an optional model answer and optional criteria. It has no points of its own. Several can be moved at once.
+- Questions, answers and names can be in Arabic. Each text is shown in its own direction, taken from its first letter, while the interface stays left to right.
 - Every question has a type, which decides how it behaves. The only one so far is the basic question, so the interface doesn't show it.
 - Deleting a question takes it out of drafts. One that a created exam uses is archived instead, so the history stays complete.
 - An archived question is no longer drawn. Archiving is refused while a created exam couldn't fill its slots without it, unless that exam is archived. Such an exam can only come back once it has enough questions again.
