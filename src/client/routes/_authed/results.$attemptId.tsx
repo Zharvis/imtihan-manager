@@ -182,6 +182,7 @@ function Result() {
                 {index + 1}. soru{" "}
                 <Muted className="font-normal">
                   ·{" "}
+                  {/* Not formatPointRange, because print leaves out the minimum. */}
                   {slot.minPoints > 0 && (
                     <span className="print:hidden">
                       {formatPoints(slot.minPoints)}–

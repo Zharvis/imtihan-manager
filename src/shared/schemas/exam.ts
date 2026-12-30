@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isLinked } from "../slot-kinds.js";
 import { archivedFilter, nameSchema } from "./common.js";
 import { SET_LENGTH } from "./question-set.js";
 
@@ -42,7 +43,7 @@ const fixedSlotSchema = slotPointsSchema.extend({
 /** Linked slots count as many times as there are. */
 export const countSlots = (slots: ({ linkedPoints: unknown[] } | object)[]) =>
   slots.reduce(
-    (sum, slot) => sum + ("linkedPoints" in slot ? slot.linkedPoints.length : 1),
+    (sum, slot) => sum + (isLinked(slot) ? slot.linkedPoints.length : 1),
     0,
   );
 

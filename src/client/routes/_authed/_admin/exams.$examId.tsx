@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { fillNumber, type NumberRange } from "../../../../shared/number-question.ts";
+import { isFixed, isLinked } from "../../../../shared/slot-kinds.ts";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../../components/page.tsx";
@@ -57,13 +58,13 @@ function ExamPage() {
           sections: exam.data.sections.map((section) => ({
             ...section,
             slots: section.slots.map((slot) =>
-              "sets" in slot
+              isLinked(slot)
                 ? {
                     id: slot.id,
                     linkedPoints: slot.linkedPoints,
                     setIds: slot.sets.map(({ id }) => id),
                   }
-                : "heading" in slot
+                : isFixed(slot)
                   ? slot
                   : {
                       id: slot.id,
@@ -112,9 +113,9 @@ function ExamPage() {
           </SectionTitle>
           <ol className="flex flex-col gap-3">
             {withNumbers(section.slots).map(({ slot, first }) =>
-              "sets" in slot ? (
+              isLinked(slot) ? (
                 <LinkedSlots key={slot.id} slot={slot} first={first} />
-              ) : "heading" in slot ? (
+              ) : isFixed(slot) ? (
                 <li key={slot.id} className="wrap-anywhere">
                   {first}. soru{" "}
                   <Muted>{createdRange(slot)} puan · sabit soru</Muted>

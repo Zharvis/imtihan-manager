@@ -7,6 +7,7 @@ import {
   MAX_SLOTS,
 } from "../../shared/schemas/exam.ts";
 import { SET_LENGTH } from "../../shared/schemas/question-set.ts";
+import { isFixed, isLinked } from "../../shared/slot-kinds.ts";
 import { api, request } from "../lib/api.ts";
 import { formatPoints } from "../lib/format.ts";
 import {
@@ -94,7 +95,7 @@ const NEW_LINK_LENGTH = 3;
 const slotNames = (section: number, slot: number) =>
   `${section + 1}. bölüm, ${slot}. soru`;
 const itemName = (section: number, first: number, item: ItemDraft) =>
-  "linkedPoints" in item
+  isLinked(item)
     ? `${section + 1}. bölüm, ${slotRange(first, item.linkedPoints.length)} soru`
     : slotNames(section, first);
 
@@ -104,20 +105,20 @@ const savedPoints = ({ minPoints, maxPoints }: SlotPoints) => ({
 });
 
 const savedSlot = (item: ItemDraft) =>
-  "linkedPoints" in item
+  isLinked(item)
     ? { linkedPoints: item.linkedPoints.map(savedPoints), setIds: item.setIds }
     : {
         ...savedPoints(item),
-        ...("heading" in item
+        ...(isFixed(item)
           ? { heading: item.heading }
           : { questionIds: item.questionIds }),
       };
 
 /** What a fixed slot belongs to, which follows from the order. */
 function ownerText(numbered: { slot: ItemDraft; first: number }[], index: number) {
-  const owner = findOwner(numbered, index, ({ slot }) => "heading" in slot);
+  const owner = findOwner(numbered, index, ({ slot }) => isFixed(slot));
   if (!owner) return "Başka soruya bağlı değil.";
-  return "linkedPoints" in owner.slot
+  return isLinked(owner.slot)
     ? `${slotRange(owner.first, owner.slot.linkedPoints.length)} sorulardaki sete bağlı.`
     : `${owner.first}. soruya bağlı.`;
 }
@@ -218,7 +219,7 @@ export function ExamEditor({
   const picking = sections
     .flatMap(({ slots }, sectionIndex) =>
       withNumbers(slots).flatMap(({ slot, first }) =>
-        "heading" in slot
+        isFixed(slot)
           ? []
           : { slot, name: itemName(sectionIndex, first, slot) },
       ),
@@ -290,10 +291,19 @@ export function ExamEditor({
           </CheckboxGroup>
         </FieldSet>
 
+        {sections.length > 0 && (
+          <Muted className="block max-w-prose">
+            En düşük puanı boş bırakırsanız 0 sayılır.
+          </Muted>
+        )}
         {sections.map((section, sectionIndex) => {
           const sectionName = `${sectionIndex + 1}. bölüm`;
           const slotCount = countSlots(section.slots);
           const numbered = withNumbers(section.slots);
+          const setSlots = (slots: ItemDraft[]) =>
+            updateSection(section.id, { slots });
+          const addSlot = (slot: ItemDraft) =>
+            setSlots([...section.slots, slot]);
           return (
             <FieldSet
               key={section.id}
@@ -314,14 +324,12 @@ export function ExamEditor({
               >
                 {numbered.map(({ slot, first }, slotIndex) => {
                   const slotName = itemName(sectionIndex, first, slot);
-                  const setSlots = (slots: ItemDraft[]) =>
-                    updateSection(section.id, { slots });
                   return (
                     <li
                       key={slot.id}
                       className="flex flex-wrap items-end gap-x-4 gap-y-2"
                     >
-                      {"linkedPoints" in slot ? (
+                      {isLinked(slot) ? (
                         <LinkFields
                           name={slotName}
                           section={sectionIndex}
@@ -336,7 +344,7 @@ export function ExamEditor({
                           }
                           onPick={() => openPicker(slot.id)}
                         />
-                      ) : "heading" in slot ? (
+                      ) : isFixed(slot) ? (
                         <FixedFields
                           name={slotName}
                           slot={slot}
@@ -400,12 +408,7 @@ export function ExamEditor({
                 <Button
                   disabled={slotCount >= MAX_SLOTS}
                   onClick={() =>
-                    updateSection(section.id, {
-                      slots: [
-                        ...section.slots,
-                        { id: newId(), ...NEW_SLOT_POINTS, questionIds: [] },
-                      ],
-                    })
+                    addSlot({ id: newId(), ...NEW_SLOT_POINTS, questionIds: [] })
                   }
                 >
                   Soru sırası ekle
@@ -414,17 +417,12 @@ export function ExamEditor({
                 <Button
                   disabled={slotCount + NEW_LINK_LENGTH > MAX_SLOTS}
                   onClick={() =>
-                    updateSection(section.id, {
-                      slots: [
-                        ...section.slots,
-                        {
-                          id: newId(),
-                          linkedPoints: Array<SlotPoints>(
-                            NEW_LINK_LENGTH,
-                          ).fill(NEW_SLOT_POINTS),
-                          setIds: [],
-                        },
-                      ],
+                    addSlot({
+                      id: newId(),
+                      linkedPoints: Array<SlotPoints>(NEW_LINK_LENGTH).fill(
+                        NEW_SLOT_POINTS,
+                      ),
+                      setIds: [],
                     })
                   }
                 >
@@ -434,12 +432,7 @@ export function ExamEditor({
                 <Button
                   disabled={slotCount >= MAX_SLOTS}
                   onClick={() =>
-                    updateSection(section.id, {
-                      slots: [
-                        ...section.slots,
-                        { id: newId(), ...NEW_SLOT_POINTS, heading: "" },
-                      ],
-                    })
+                    addSlot({ id: newId(), ...NEW_SLOT_POINTS, heading: "" })
                   }
                 >
                   Sabit soru ekle
@@ -538,22 +531,22 @@ export function ExamEditor({
           picking && {
             name: picking.name,
             pickedIds:
-              "setIds" in picking.slot
+              isLinked(picking.slot)
                 ? picking.slot.setIds
                 : picking.slot.questionIds,
           }
         }
         places={places}
-        kind={picking && "setIds" in picking.slot ? "set" : "question"}
+        kind={picking && isLinked(picking.slot) ? "set" : "question"}
         questions={
-          picking && "setIds" in picking.slot
+          picking && isLinked(picking.slot)
             ? setRows(sets, picking.slot)
             : questions
         }
         onChange={(ids) =>
           pickingId &&
           updateSlot(pickingId, (slot) =>
-            "setIds" in slot
+            isLinked(slot)
               ? { ...slot, setIds: ids }
               : { ...slot, questionIds: ids },
           )

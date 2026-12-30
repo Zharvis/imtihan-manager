@@ -35,8 +35,7 @@ const rangeEnd = z
   .nullable()
   .default(null);
 
-/** Refine what's built from this with `hasNumber` and `hasRange`. */
-export const questionContent = z.object({
+const uncheckedContent = z.object({
   type: z.enum(QUESTION_TYPES).default("basic"),
   text: questionText,
   minNumber: rangeEnd,
@@ -45,8 +44,8 @@ export const questionContent = z.object({
   criteria: z.array(criterionSchema).max(50).default([]),
 });
 
-export type QuestionContentInput = z.input<typeof questionContent>;
-type Content = z.output<typeof questionContent>;
+export type QuestionContentInput = z.input<typeof uncheckedContent>;
+export type Content = z.output<typeof uncheckedContent>;
 
 export const hasNumber = ({ type, text }: Pick<Content, "type" | "text">) =>
   type !== "number" || text.includes(NUMBER_PLACEHOLDER);
@@ -60,13 +59,18 @@ export const hasRange = ({
     ? minNumber !== null && maxNumber !== null && minNumber < maxNumber
     : minNumber === null && maxNumber === null;
 
-export const questionSchema = questionContent
-  .extend({
-    /** Null for uncategorized. */
-    placeId: z.uuid().nullable().default(null),
-  })
-  .refine(hasNumber, { path: ["text"] })
-  .refine(hasRange, { path: ["maxNumber"] });
+/** A question's content with more fields, and its number and range checked. */
+export const contentWith = <T extends z.ZodRawShape>(fields: T) =>
+  uncheckedContent
+    .extend(fields)
+    // TypeScript can't tell that the added fields leave the content's own alone.
+    .refine((content) => hasNumber(content as Content), { path: ["text"] })
+    .refine((content) => hasRange(content as Content), { path: ["maxNumber"] });
+
+export const questionSchema = contentWith({
+  /** Null for uncategorized. */
+  placeId: z.uuid().nullable().default(null),
+});
 export type QuestionInput = z.input<typeof questionSchema>;
 
 export const MAX_BULK_QUESTIONS = 1000;

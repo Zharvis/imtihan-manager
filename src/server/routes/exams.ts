@@ -7,6 +7,7 @@ import {
   examFilterSchema,
   newExamSchema,
 } from "../../shared/schemas/exam.js";
+import { isFixed, isLinked } from "../../shared/slot-kinds.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import {
@@ -199,10 +200,11 @@ export function createExamRoutes(auth: Auth, db: Database) {
                 sets: pickedSets(linkId),
               };
             }
-            const { id, heading, minPoints, maxPoints } = slots[0]!;
-            return heading === null
-              ? { id, minPoints, maxPoints, questions: picked(id) }
-              : { id, minPoints, maxPoints, heading };
+            const slot = slots[0]!;
+            const { id, minPoints, maxPoints } = slot;
+            return isFixed(slot)
+              ? { id, minPoints, maxPoints, heading: slot.heading }
+              : { id, minPoints, maxPoints, questions: picked(id) };
           }),
         })),
       });
@@ -244,13 +246,13 @@ export function createExamRoutes(auth: Auth, db: Database) {
         const questionIds = new Set(
           sections.flatMap(({ slots }) =>
             slots.flatMap((slot) =>
-              "questionIds" in slot ? slot.questionIds : [],
+              isLinked(slot) || isFixed(slot) ? [] : slot.questionIds,
             ),
           ),
         );
         const setIds = new Set(
           sections.flatMap(({ slots }) =>
-            slots.flatMap((slot) => ("setIds" in slot ? slot.setIds : [])),
+            slots.flatMap((slot) => (isLinked(slot) ? slot.setIds : [])),
           ),
         );
         await assertReferences(
@@ -305,7 +307,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
               .returning({ id: examSections.id });
             let slotPosition = 0;
             for (const slot of section.slots) {
-              if ("linkedPoints" in slot) {
+              if (isLinked(slot)) {
                 const [link] = await tx
                   .insert(slotLinks)
                   .values({ organizationId, sectionId: row!.id })
@@ -340,12 +342,12 @@ export function createExamRoutes(auth: Auth, db: Database) {
                   organizationId,
                   sectionId: row!.id,
                   position: slotPosition++,
-                  heading: "heading" in slot ? slot.heading : null,
+                  heading: isFixed(slot) ? slot.heading : null,
                   minPoints: slot.minPoints,
                   maxPoints: slot.maxPoints,
                 })
                 .returning({ id: examSlots.id });
-              if ("questionIds" in slot && slot.questionIds.length > 0) {
+              if (!isFixed(slot) && slot.questionIds.length > 0) {
                 await tx.insert(slotQuestions).values(
                   slot.questionIds.map((questionId) => ({
                     organizationId,

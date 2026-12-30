@@ -86,7 +86,7 @@ export function QuestionContentFields({
         />
       )}
       {isNumber && (
-        <Muted>
+        <Muted className="block max-w-prose">
           Her öğrenciye aşağıdaki aralıktan rastgele bir sayı çekilir ve{" "}
           {NUMBER_PLACEHOLDER} yazan yerde gösterilir. En küçük ve en büyük sayı
           da çıkabilir.

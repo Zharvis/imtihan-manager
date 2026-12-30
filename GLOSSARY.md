@@ -30,7 +30,7 @@ Said of a **Question** or **Question Set** without a **Place**. One that sits di
 What determines how a **Question** behaves in an exam. Every question has exactly one: **Basic Question** or **Number Question**.
 _Avoid_: Kind, category
 
-**Basic Question**:
+**Basic Question** (_Temel soru_):
 The **Question Type** that is asked aloud and scored by its **Criteria**, or directly by the examiner when it has none.
 
 **Number Question** (_Sayı sorusu_):

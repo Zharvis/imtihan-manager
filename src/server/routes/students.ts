@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
@@ -88,8 +88,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
         listAttempts(db, visible),
         db
           .select({
-            // The filter below leaves out draws without one.
-            questionId: sql<string>`${draws.questionId}`,
+            questionId: draws.questionId,
             questionText: draws.questionText,
             minNumber: draws.minNumber,
             maxNumber: draws.maxNumber,
@@ -100,8 +99,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
           })
           .from(draws)
           .innerJoin(attempts, eq(attempts.id, draws.attemptId))
-          // Fixed slots aren't questions of the bank.
-          .where(and(visible, isNotNull(draws.questionId)))
+          .where(visible)
           .orderBy(desc(draws.drawnAt), desc(draws.id)),
       ]);
       return c.json({
@@ -201,7 +199,8 @@ export function createStudentRoutes(auth: Auth, db: Database) {
 }
 
 interface QuestionDraw extends NumberRange {
-  questionId: string;
+  /** Null for a fixed slot, which isn't a question of the bank. */
+  questionId: string | null;
   questionText: string;
   setTitle: string | null;
   status: string;
@@ -211,8 +210,9 @@ interface QuestionDraw extends NumberRange {
 
 /** Takes the newest draw first. Every draw counts as seen; only scored ones have points. */
 function summarizeQuestions(rows: QuestionDraw[]) {
-  return [...Map.groupBy(rows, (row) => row.questionId).values()].map(
-    (seen) => {
+  return [...Map.groupBy(rows, (row) => row.questionId)].flatMap(
+    ([questionId, seen]) => {
+      if (questionId === null) return [];
       const scored = seen.filter((draw) => draw.status === "scored");
       // The same question can be worth different points in different exams.
       const total = scored.reduce(
@@ -220,7 +220,7 @@ function summarizeQuestions(rows: QuestionDraw[]) {
         0,
       );
       return {
-        questionId: seen[0]!.questionId,
+        questionId,
         text: seen[0]!.questionText,
         minNumber: seen[0]!.minNumber,
         maxNumber: seen[0]!.maxNumber,

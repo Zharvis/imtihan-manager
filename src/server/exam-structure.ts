@@ -6,6 +6,7 @@ import type {
   SlotPosition,
 } from "../shared/schemas/exam.js";
 import { setName } from "../shared/schemas/question-set.js";
+import { isFixed } from "../shared/slot-kinds.js";
 import type { Database } from "./db/index.js";
 import {
   examClasses,
@@ -198,7 +199,7 @@ async function loadOptions(
       const { length } = group.slots;
       slot += length;
       // A fixed slot draws nothing.
-      if (group.slots[0]!.heading !== null) continue;
+      if (isFixed(group.slots[0]!)) continue;
       if (group.linkId === null) {
         slots.push({ position, options: active(picked(group.slots[0]!.id)) });
         continue;

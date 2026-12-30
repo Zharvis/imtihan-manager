@@ -2,14 +2,12 @@ import { z } from "zod";
 import { fillNumber, type NumberRange } from "../number-question.js";
 import { optionalText } from "./common.js";
 import {
+  contentWith,
   hasCourse,
   hasField,
-  hasNumber,
-  hasRange,
   MAX_BULK_QUESTIONS,
   modelAnswer,
   placeNames,
-  questionContent,
   questionText,
 } from "./question.js";
 
@@ -22,10 +20,7 @@ export const questionSetSchema = z.object({
   questions: z
     .array(
       // The ID tells an edited question from a new one.
-      questionContent
-        .extend({ id: z.uuid().optional() })
-        .refine(hasNumber, { path: ["text"] })
-        .refine(hasRange, { path: ["maxNumber"] }),
+      contentWith({ id: z.uuid().optional() }),
     )
     .min(SET_LENGTH.min)
     .max(SET_LENGTH.max),
