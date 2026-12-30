@@ -8,13 +8,11 @@ import { PLACE_LEVELS, type PlaceLevel } from "../../../../shared/schemas/place.
 import type { BulkQuestionSetsInput } from "../../../../shared/schemas/question-set.ts";
 import { MAX_BULK_QUESTIONS } from "../../../../shared/schemas/question.ts";
 import { ErrorMessage } from "../../../components/error-message.tsx";
-import { TextareaField } from "../../../components/fields.tsx";
+import { SelectField, TextareaField } from "../../../components/fields.tsx";
 import { Muted, PageHeader } from "../../../components/page.tsx";
-import { SourceFields } from "../../../components/source-fields.tsx";
+import { ColumnsCard, SourceFields } from "../../../components/source-fields.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Checkbox } from "../../../components/ui/checkbox.tsx";
-import { FieldLegend, FieldSet } from "../../../components/ui/field.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
@@ -29,11 +27,16 @@ import {
   looksLikeHeader,
   pathOfRow,
   readTable,
+  usableChoices,
   withPlace,
   type PlaceSources,
 } from "../../../lib/question-rows.ts";
-import { readSets } from "../../../lib/set-rows.ts";
-import { columnItems, PART_LABELS } from "../../../lib/source-columns.ts";
+import { readSets, type SetColumnRole } from "../../../lib/set-rows.ts";
+import {
+  columnItems,
+  PART_LABELS,
+  SET_COLUMN_LABELS,
+} from "../../../lib/source-columns.ts";
 
 export const Route = createFileRoute("/_authed/_admin/questions/sets/import")({
   validateSearch: z.object({
@@ -62,6 +65,7 @@ function ImportQuestionSets() {
   const [withAnswers, setWithAnswers] = useState(true);
   const [headerChoice, setHeaderChoice] = useState<boolean | null>(null);
   const [choices, setChoices] = useState<Partial<PlaceSources>>({});
+  const [roles, setRoles] = useState<Record<number, SetColumnRole>>({});
   const save = useOrgMutation((json: BulkQuestionSetsInput) =>
     request(parseResponse(api["question-sets"].bulk.$post({ json }))),
   );
@@ -70,22 +74,17 @@ function ImportQuestionSets() {
   const columnCount = countColumns(table);
   const hasHeader = headerChoice ?? looksLikeHeader(table);
   const sources = useMemo((): PlaceSources => {
-    // A choice from an earlier list can point past this one's columns.
-    const usable = Object.entries(choices).filter(
-      ([, source]) =>
-        !source || !("column" in source) || source.column < columnCount,
-    );
     return {
       ...withPlace(
         guessPlaceSources(table, hasHeader),
         placeId ? pathNames(places.data ?? [], placeId) : [],
       ),
-      ...Object.fromEntries(usable),
+      ...usableChoices(choices, columnCount),
     };
   }, [table, columnCount, hasHeader, choices, placeId, places.data]);
   const list = useMemo(
-    () => readSets(table, { withAnswers, hasHeader, sources }),
-    [table, withAnswers, hasHeader, sources],
+    () => readSets(table, { withAnswers, hasHeader, sources, choices: roles }),
+    [table, withAnswers, hasHeader, sources, roles],
   );
   const columns = columnItems(table);
   const { rows, length } = list;
@@ -143,8 +142,8 @@ function ImportQuestionSets() {
           label="Soru seti listesi"
           description={
             withAnswers
-              ? "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir. Sütunlar 1. soru, 1. cevap, 2. soru, 2. cevap sırasıyla okunur."
-              : "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir ve her sütunda bir soru vardır."
+              ? "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir. Başlık satırı yoksa sütunlar 1. soru, 1. cevap, 2. soru, 2. cevap sırasıyla okunur; sıra farklıysa aşağıda değiştirebilirsiniz."
+              : "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir ve her sütunda bir soru vardır. Soru olmayan sütunları aşağıda değiştirebilirsiniz."
           }
           rows={8}
           value={text}
@@ -156,23 +155,18 @@ function ImportQuestionSets() {
           }}
         />
         {table.length > 0 && (
-          <FieldSet card>
-            <FieldLegend>Sütunlar</FieldLegend>
-            <label className="flex items-center gap-2">
-              <Checkbox
-                checked={hasHeader}
-                disabled={save.isPending}
-                onCheckedChange={(checked) => {
-                  save.reset();
-                  setHeaderChoice(checked === true);
-                }}
-              />
-              İlk satır başlık
-            </label>
+          <ColumnsCard
+            hasHeader={hasHeader}
+            disabled={save.isPending}
+            onHeaderChange={(checked) => {
+              save.reset();
+              setHeaderChoice(checked);
+            }}
+          >
             {PLACE_LEVELS.map((level) => (
               <SourceFields
                 key={level}
-                part={level}
+                label={PART_LABELS[level]}
                 source={sources[level]}
                 columns={columns}
                 valueLabel={VALUE_LABELS[level]}
@@ -184,10 +178,30 @@ function ImportQuestionSets() {
               />
             ))}
             <Muted>
-              Burada seçmediğiniz bütün sütunlar{" "}
-              {withAnswers ? "soru ve cevap" : "soru"} olarak okunur.
+              {withAnswers
+                ? "Kalan sütunların ne olduğunu seçin. Sorular soldan sağa sıralanır; ilk cevap ilk sorunun, ikinci cevap ikinci sorunundur."
+                : "Kalan sütunların ne olduğunu seçin. Sorular soldan sağa sıralanır."}
             </Muted>
-          </FieldSet>
+            {list.columns.map(({ column, role }) => (
+              <SelectField
+                key={column}
+                label={columns[column]!.label}
+                items={(["text", "modelAnswer", "skip"] as const)
+                  .filter((value) => withAnswers || value !== "modelAnswer")
+                  .map((value) => ({
+                    value,
+                    label: SET_COLUMN_LABELS[value],
+                  }))}
+                value={role}
+                disabled={save.isPending}
+                onValueChange={(value) => {
+                  if (!value || value === role) return;
+                  save.reset();
+                  setRoles({ ...roles, [column]: value as SetColumnRole });
+                }}
+              />
+            ))}
+          </ColumnsCard>
         )}
         {list.problem && (
           <Message status="warning" role="status">

@@ -88,7 +88,8 @@ export function readTable(text: string): TableRow[] {
   return splitCells(text, "\t");
 }
 
-const readHeader = (table: TableRow[]) =>
+/** What each cell of the first row names, if anything. */
+export const readHeader = (table: TableRow[]) =>
   (table[0]?.cells ?? []).map(
     (cell) => HEADERS[cell.toLocaleLowerCase("tr").replace(/[^\p{L}]/gu, "")],
   );
@@ -148,6 +149,18 @@ export function withPlace<T extends PlaceSources>(
   }
   return { ...sources, ...filled };
 }
+
+/** Drops choices from an earlier list that point past this one's columns. */
+export const usableChoices = <T extends Record<string, Source>>(
+  choices: Partial<T>,
+  columnCount: number,
+) =>
+  Object.fromEntries(
+    Object.entries(choices).filter(
+      ([, source]) =>
+        !source || !("column" in source) || source.column < columnCount,
+    ),
+  ) as Partial<T>;
 
 export function readSource(source: Source, cells: string[]) {
   if (!source) return "";

@@ -1,8 +1,29 @@
 import { expect, test } from "vitest";
-import { parseStudentRows } from "../../src/client/lib/student-rows.js";
+import {
+  guessStudentSources,
+  looksLikeStudentHeader,
+  readStudents,
+  readStudentTable,
+  type StudentSources,
+} from "../../src/client/lib/student-rows.js";
 
-const read = (text: string, needsClass = false) =>
-  parseStudentRows(text, needsClass).map((row) => [
+function parse(
+  text: string,
+  needsClass: boolean,
+  choices: Partial<StudentSources> = {},
+) {
+  const table = readStudentTable(text);
+  const hasHeader = looksLikeStudentHeader(table);
+  const sources = { ...guessStudentSources(table, hasHeader), ...choices };
+  return readStudents(table, sources, { hasHeader, needsClass });
+}
+
+const read = (
+  text: string,
+  needsClass = false,
+  choices?: Partial<StudentSources>,
+) =>
+  parse(text, needsClass, choices).map((row) => [
     row.firstName,
     row.lastName,
     row.studentNumber,
@@ -43,12 +64,33 @@ test("splits full names at the last word", () => {
   ]);
 });
 
+test("takes chosen columns", () => {
+  expect(
+    read("1\tKaya\tAli\tHafızlık", true, {
+      firstName: { column: 2 },
+      lastName: { column: 1 },
+      className: { column: 3 },
+      studentNumber: null,
+    }),
+  ).toEqual([["Ali", "Kaya", "", "Hafızlık", null]]);
+  const joined = ["Ayşe Nur", "Yılmaz", "", "", null];
+  for (const lastName of [null, { column: 1 }]) {
+    expect(
+      read("1\tAyşe Nur Yılmaz", false, {
+        firstName: { column: 1 },
+        lastName,
+        className: null,
+      }),
+    ).toEqual([joined]);
+  }
+});
+
 test("reports what's wrong with a row, by its line in the text", () => {
-  const rows = parseStudentRows(
+  const rows = parse(
     `\nAli\n,Kaya\nAli,Kaya\n${"x".repeat(201)},Kaya,9-A`,
     true,
   );
-  expect(rows.map(({ line, problem }) => [line, problem])).toEqual([
+  expect(rows.map(({ row, problem }) => [row, problem])).toEqual([
     [2, "Soyad eksik"],
     [3, "Ad eksik"],
     [4, "Sınıf eksik"],
