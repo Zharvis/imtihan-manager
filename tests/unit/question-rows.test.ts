@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   guessSources,
   looksLikeHeader,
+  matchPlaces,
   readQuestions,
   readTable,
   withPlace,
@@ -96,4 +97,40 @@ test("reports what's wrong with a row", () => {
     "Metin çok uzun",
     null,
   ]);
+});
+
+test("offers the saved places below what the rows have, and drops others", () => {
+  const places = [
+    { id: "f1", parentId: null, name: "Fizik" },
+    { id: "f2", parentId: null, name: "Kimya" },
+    { id: "c1", parentId: "f1", name: "Optik" },
+    { id: "c2", parentId: "f2", name: "Asitler" },
+    { id: "t1", parentId: "c1", name: "Ayna" },
+  ];
+  const none = { field: null, course: null, topic: null };
+  const optik = { value: "Optik", saved: true };
+  const match = (text: string, sources: Partial<Sources>) =>
+    matchPlaces({ ...none, ...sources }, readTable(text), false, places);
+
+  expect(match("S", {}).saved).toEqual({
+    field: ["Fizik", "Kimya"],
+    course: [],
+    topic: [],
+  });
+  expect(match("S", { field: { value: " fizik" }, course: optik })).toEqual({
+    sources: { field: { value: " fizik" }, course: optik, topic: null },
+    saved: { field: ["Fizik", "Kimya"], course: ["Optik"], topic: ["Ayna"] },
+  });
+  expect(
+    match("Fizik\tS\nKimya\tS", { field: { column: 0 } }).saved.course,
+  ).toEqual(["Optik", "Asitler"]);
+  expect(
+    match("S", { field: { value: "Kimya", saved: true }, course: optik })
+      .sources.course,
+  ).toBeNull();
+  // A typed name can be new.
+  expect(
+    match("S", { field: { value: "Kimya" }, course: { value: "Optik" } })
+      .sources.course,
+  ).toEqual({ value: "Optik" });
 });

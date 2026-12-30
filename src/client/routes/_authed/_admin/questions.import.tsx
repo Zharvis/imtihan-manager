@@ -25,6 +25,7 @@ import {
   countColumns,
   guessSources,
   looksLikeHeader,
+  matchPlaces,
   pathOfRow,
   QUESTION_PARTS,
   readQuestions,
@@ -35,7 +36,11 @@ import {
   type Source,
   type Sources,
 } from "../../../lib/question-rows.ts";
-import { columnItems, PART_LABELS } from "../../../lib/source-columns.ts";
+import {
+  columnItems,
+  PART_LABELS,
+  SAVED_LABELS,
+} from "../../../lib/source-columns.ts";
 
 export const Route = createFileRoute("/_authed/_admin/questions/import")({
   validateSearch: z.object({
@@ -71,14 +76,15 @@ function ImportQuestions() {
   const table = useMemo(() => readTable(text), [text]);
   const columnCount = countColumns(table);
   const hasHeader = headerChoice ?? looksLikeHeader(table);
-  const sources = useMemo((): Sources => {
-    return {
+  const { sources, saved } = useMemo(() => {
+    const chosen: Sources = {
       ...withPlace(
         guessSources(table, hasHeader),
         placeId ? pathNames(places.data ?? [], placeId) : [],
       ),
       ...usableChoices(choices, columnCount),
     };
+    return matchPlaces(chosen, table, hasHeader, places.data ?? []);
   }, [table, columnCount, hasHeader, choices, placeId, places.data]);
   const rows = useMemo(
     () => readQuestions(table, sources, hasHeader),
@@ -157,6 +163,11 @@ function ImportQuestions() {
                 source={sources[part]}
                 columns={columns}
                 valueLabel={VALUE_LABELS[part]}
+                saved={
+                  part === "text" || part === "modelAnswer"
+                    ? undefined
+                    : { label: SAVED_LABELS[part], names: saved[part] }
+                }
                 disabled={save.isPending}
                 onChange={(source) => choose(part, source)}
               />

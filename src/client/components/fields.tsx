@@ -186,9 +186,19 @@ export function NumberField({
   );
 }
 
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+type SelectItems = (
+  | SelectOption
+  | { type: "group"; label: string; items: SelectOption[] }
+)[];
+
 interface SelectFieldProps {
   label: string;
-  items: { value: string; label: string }[];
+  items: SelectItems;
   name?: string;
   placeholder?: string;
   required?: boolean;

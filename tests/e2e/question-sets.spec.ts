@@ -107,6 +107,13 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByRole("button", { name: "1 seti ekle" }).click();
   await expect(page.getByText("1 soru seti eklendi.")).toBeVisible();
 
+  // Saved places are offered for sets too.
+  await list.fill("Kaç?\tBeş\tHangi?\tİlki");
+  await choose(page, "Alan", "Din");
+  await choose(page, "Ders", "Kur'an");
+  await expect(page.getByText("yeni oluşturulacak")).toHaveCount(0);
+  await expect(page.getByText("Her satır 2 soruluk bir set.")).toBeVisible();
+
   // The search looks inside a set, which the list names by its first question.
   await page.getByRole("link", { name: "Sorular" }).first().click();
   await page.getByLabel("Soru ara").fill("Nas'ı açıklayın");

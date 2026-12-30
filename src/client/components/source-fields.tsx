@@ -6,6 +6,7 @@ import { FieldLegend, FieldSet } from "./ui/field.tsx";
 
 const NONE = "none";
 const TYPED = "typed";
+const SAVED = "saved:";
 
 /** The card where an import's columns are matched to what they hold. */
 export function ColumnsCard({
@@ -35,7 +36,7 @@ export function ColumnsCard({
   );
 }
 
-/** Where one part of a list comes from: a column, one typed value or nowhere. */
+/** Where one part of a list comes from: a column, one value or nowhere. */
 export function SourceFields({
   label,
   required = false,
@@ -43,6 +44,7 @@ export function SourceFields({
   source,
   columns,
   valueLabel,
+  saved,
   disabled,
   onChange,
 }: {
@@ -55,15 +57,20 @@ export function SourceFields({
   columns: { value: string; label: string }[];
   /** Set for a part that can be typed once for the whole list. */
   valueLabel?: string;
+  /** Names that already exist, to choose one for the whole list. */
+  saved?: { label: string; names: string[] };
   disabled: boolean;
   onChange: (source: Source) => void;
 }) {
-  const typed = source && "value" in source ? source.value : null;
+  const typed =
+    source && "value" in source && !source.saved ? source.value : null;
   const selected = !source
     ? NONE
     : "column" in source
       ? String(source.column)
-      : TYPED;
+      : source.saved
+        ? SAVED + source.value
+        : TYPED;
   return (
     <>
       <SelectField
@@ -72,6 +79,18 @@ export function SourceFields({
           ...(required ? [] : [{ value: NONE, label: noneLabel }]),
           ...(valueLabel ? [{ value: TYPED, label: "Elle yaz" }] : []),
           ...columns,
+          ...(saved && saved.names.length > 0
+            ? [
+                {
+                  type: "group" as const,
+                  label: saved.label,
+                  items: saved.names.map((name) => ({
+                    value: SAVED + name,
+                    label: name,
+                  })),
+                },
+              ]
+            : []),
         ]}
         value={required && !source ? null : selected}
         disabled={disabled}
@@ -82,7 +101,9 @@ export function SourceFields({
               ? null
               : value === TYPED
                 ? { value: "" }
-                : { column: Number(value) },
+                : value.startsWith(SAVED)
+                  ? { value: value.slice(SAVED.length), saved: true }
+                  : { column: Number(value) },
           );
         }}
       />

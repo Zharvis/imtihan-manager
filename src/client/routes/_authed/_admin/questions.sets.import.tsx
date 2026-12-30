@@ -25,6 +25,7 @@ import {
   countColumns,
   guessPlaceSources,
   looksLikeHeader,
+  matchPlaces,
   pathOfRow,
   readTable,
   usableChoices,
@@ -35,6 +36,7 @@ import { readSets, type SetColumnRole } from "../../../lib/set-rows.ts";
 import {
   columnItems,
   PART_LABELS,
+  SAVED_LABELS,
   SET_COLUMN_LABELS,
 } from "../../../lib/source-columns.ts";
 
@@ -73,14 +75,15 @@ function ImportQuestionSets() {
   const table = useMemo(() => readTable(text), [text]);
   const columnCount = countColumns(table);
   const hasHeader = headerChoice ?? looksLikeHeader(table);
-  const sources = useMemo((): PlaceSources => {
-    return {
+  const { sources, saved } = useMemo(() => {
+    const chosen: PlaceSources = {
       ...withPlace(
         guessPlaceSources(table, hasHeader),
         placeId ? pathNames(places.data ?? [], placeId) : [],
       ),
       ...usableChoices(choices, columnCount),
     };
+    return matchPlaces(chosen, table, hasHeader, places.data ?? []);
   }, [table, columnCount, hasHeader, choices, placeId, places.data]);
   const list = useMemo(
     () => readSets(table, { withAnswers, hasHeader, sources, choices: roles }),
@@ -170,6 +173,7 @@ function ImportQuestionSets() {
                 source={sources[level]}
                 columns={columns}
                 valueLabel={VALUE_LABELS[level]}
+                saved={{ label: SAVED_LABELS[level], names: saved[level] }}
                 disabled={save.isPending}
                 onChange={(source) => {
                   save.reset();
