@@ -1,7 +1,7 @@
 import { notifyManager, type QueryClient } from "@tanstack/react-query";
 import type { ScoreInput } from "../../shared/schemas/attempt.ts";
+import { applyScore } from "../../shared/scoring.ts";
 import {
-  applyScore,
   clearDraws,
   closeDraws,
   findReplacement,
@@ -208,9 +208,11 @@ export function createAttemptQueue({
           if (!isShown(draw)) return;
           update({ hasLostChange: false });
           changeShown((attempt) =>
-            updateDraw(attempt, draw.id, (current) =>
-              applyScore(current, input),
-            ),
+            // An invalid score is null and changes nothing here. The server refuses it.
+            updateDraw(attempt, draw.id, (current) => ({
+              ...current,
+              ...applyScore(current, input),
+            })),
           );
           await queryClient.cancelQueries({ queryKey });
         },

@@ -1,7 +1,5 @@
 import { findOwner, fixedSlotsOf } from "../../shared/fixed-slots.ts";
 import { fillNumber, type NumberRange } from "../../shared/number-question.ts";
-import type { ScoreInput } from "../../shared/schemas/attempt.ts";
-import { calculatePoints } from "../../shared/scoring.ts";
 import { isFixed } from "../../shared/slot-kinds.ts";
 import type { AttemptDetail, AttemptDraw } from "./queries.ts";
 
@@ -118,21 +116,6 @@ export const keepChanges = (loaded: AttemptDetail, changed: AttemptDraw[]) =>
         updateDraw(attempt, id, (draw) => ({ ...draw, marks, points, note })),
       loaded,
     );
-
-export function applyScore(draw: AttemptDraw, input: ScoreInput): AttemptDraw {
-  const note = input.note ?? draw.note;
-  if (draw.criteria.length === 0) {
-    const points = input.points === undefined ? draw.points : input.points;
-    return { ...draw, points, note };
-  }
-  const marks = { ...draw.marks };
-  for (const [id, mark] of Object.entries(input.marks ?? {})) {
-    if (mark === null) delete marks[id];
-    else marks[id] = mark;
-  }
-  const points = calculatePoints(draw.criteria, marks, draw);
-  return { ...draw, marks, points, note };
-}
 
 /**
  * Whether a set is only called like this question. An untitled one gets the
