@@ -7,6 +7,7 @@ import {
   studentFilterSchema,
   studentSchema,
 } from "../../shared/schemas/student.js";
+import type { NumberRange } from "../../shared/number-question.js";
 import { percentage } from "../../shared/scoring.js";
 import type { Auth } from "../auth.js";
 import { addStudent, addStudents } from "../add-students.js";
@@ -89,6 +90,8 @@ export function createStudentRoutes(auth: Auth, db: Database) {
           .select({
             questionId: draws.questionId,
             questionText: draws.questionText,
+            minNumber: draws.minNumber,
+            maxNumber: draws.maxNumber,
             setTitle: draws.setTitle,
             status: draws.status,
             points: draws.points,
@@ -195,8 +198,9 @@ export function createStudentRoutes(auth: Auth, db: Database) {
     });
 }
 
-interface QuestionDraw {
-  questionId: string;
+interface QuestionDraw extends NumberRange {
+  /** Null for a fixed slot, which isn't a question of the bank. */
+  questionId: string | null;
   questionText: string;
   setTitle: string | null;
   status: string;
@@ -206,8 +210,9 @@ interface QuestionDraw {
 
 /** Takes the newest draw first. Every draw counts as seen; only scored ones have points. */
 function summarizeQuestions(rows: QuestionDraw[]) {
-  return [...Map.groupBy(rows, (row) => row.questionId).values()].map(
-    (seen) => {
+  return [...Map.groupBy(rows, (row) => row.questionId)].flatMap(
+    ([questionId, seen]) => {
+      if (questionId === null) return [];
       const scored = seen.filter((draw) => draw.status === "scored");
       // The same question can be worth different points in different exams.
       const total = scored.reduce(
@@ -215,8 +220,10 @@ function summarizeQuestions(rows: QuestionDraw[]) {
         0,
       );
       return {
-        questionId: seen[0]!.questionId,
+        questionId,
         text: seen[0]!.questionText,
+        minNumber: seen[0]!.minNumber,
+        maxNumber: seen[0]!.maxNumber,
         setTitle: seen[0]!.setTitle,
         timesSeen: seen.length,
         timesScored: scored.length,

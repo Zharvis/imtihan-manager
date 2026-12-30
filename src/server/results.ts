@@ -98,9 +98,14 @@ export async function loadAttempt(
     db
       .select({
         id: draws.id,
+        revision: draws.revision,
         slotId: draws.slotId,
         status: draws.status,
         questionText: draws.questionText,
+        minNumber: draws.minNumber,
+        maxNumber: draws.maxNumber,
+        number: draws.number,
+        replacedNumbers: draws.replacedNumbers,
         setTitle: draws.setTitle,
         modelAnswer: draws.modelAnswer,
         criteria: draws.criteria,
@@ -163,6 +168,7 @@ export async function loadAttempt(
       return {
         id: slot.id,
         linkId: slot.linkId,
+        heading: slot.heading,
         minPoints: slot.minPoints,
         maxPoints: slot.maxPoints ?? 0,
         draw: slotDraws.find((draw) => isCurrent(draw.status)) ?? null,

@@ -29,14 +29,21 @@ export const attemptFilterSchema = z.object({
 export const slotParamSchema = z.object({ id: z.uuid(), slotId: z.uuid() });
 export const drawParamSchema = z.object({ id: z.uuid(), drawId: z.uuid() });
 
-/** Only what changed. Null clears a mark or the points. */
+/**
+ * The draw's revision that the score is meant for, and only what changed. Null
+ * clears a mark or the points.
+ */
 export const scoreSchema = z
   .object({
+    /** A page opened before there were revisions sends none. */
+    revision: z.number().int().min(0).default(0),
     marks: z.record(z.uuid(), z.number().nullable()).optional(),
     points: z.number().nullable().optional(),
     note: z.string().max(5000).optional(),
   })
-  .refine((data) => Object.values(data).some((value) => value !== undefined), {
-    message: "Provide at least one field to update",
-  });
-export type ScoreInput = z.infer<typeof scoreSchema>;
+  .refine(
+    ({ revision: _revision, ...changes }) =>
+      Object.values(changes).some((value) => value !== undefined),
+    { message: "Provide at least one field to update" },
+  );
+export type ScoreInput = Omit<z.infer<typeof scoreSchema>, "revision">;

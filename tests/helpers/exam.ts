@@ -20,6 +20,13 @@ export function createClient(app: TestApp, cookie: string) {
 
 export type Client = ReturnType<typeof createClient>;
 
+/** The input for a number question. */
+export const numberQuestion = (
+  minNumber: number,
+  maxNumber: number,
+  text = "Read page {sayı}",
+) => ({ type: "number" as const, text, minNumber, maxNumber });
+
 export async function addQuestions(
   admin: Client,
   placeId: string | null,
@@ -92,7 +99,8 @@ export const upTo = (...maximums: (number | null)[]): Points[] =>
 
 type SlotInput =
   | (Points & { questionIds: string[] })
-  | { linkedPoints: Points[]; setIds: string[] };
+  | { linkedPoints: Points[]; setIds: string[] }
+  | (Points & { heading: string });
 
 /** A created exam with one class, one student and one section of these slots. */
 export async function createExamWithSets(admin: Client, slots: SlotInput[]) {

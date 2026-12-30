@@ -49,7 +49,12 @@ export async function loadSets(
       placeId: questionSets.placeId,
       archivedAt: questionSets.archivedAt,
       createdAt: questionSets.createdAt,
-      question: { id: questions.id, text: questions.text },
+      question: {
+        id: questions.id,
+        text: questions.text,
+        minNumber: questions.minNumber,
+        maxNumber: questions.maxNumber,
+      },
     })
     .from(questionSets)
     .innerJoin(questions, eq(questions.setId, questionSets.id))
@@ -88,11 +93,11 @@ async function insertQuestion(
   organizationId: string,
   setId: string,
   setPosition: number,
-  { text, modelAnswer, criteria }: SetInput["questions"][number],
+  { criteria, id: _id, ...content }: SetInput["questions"][number],
 ) {
   const [row] = await tx
     .insert(questions)
-    .values({ organizationId, setId, setPosition, text, modelAnswer })
+    .values({ ...content, organizationId, setId, setPosition })
     .returning({ id: questions.id });
   await insertCriteria(tx, organizationId, row!.id, criteria);
 }
@@ -117,7 +122,7 @@ export async function updateSet(
       .for("update");
     if (!set) throw notFound();
     const current = await tx
-      .select({ id: questions.id })
+      .select({ id: questions.id, type: questions.type })
       .from(questions)
       .where(
         and(
@@ -127,13 +132,16 @@ export async function updateSet(
       )
       .orderBy(asc(questions.setPosition));
 
-    const known = new Set(current.map((question) => question.id));
+    const known = new Map(current.map(({ id, type }) => [id, type]));
     const kept = input.flatMap((question) => question.id ?? []);
     if (
       new Set(kept).size !== kept.length ||
       kept.some((questionId) => !known.has(questionId))
     ) {
       throw new ApiError(400, "invalid_reference");
+    }
+    if (input.some(({ id, type }) => id && known.get(id) !== type)) {
+      throw new ApiError(409, "question_type_locked");
     }
     const sameQuestions =
       input.length === current.length &&
@@ -160,7 +168,7 @@ export async function updateSet(
       .update(questionSets)
       .set({ placeId, title })
       .where(ownedSet(id, organizationId));
-    const removed = [...known].filter(
+    const removed = [...known.keys()].filter(
       (questionId) => !kept.includes(questionId),
     );
     if (removed.length > 0) {
@@ -183,6 +191,8 @@ export async function updateSet(
         .set({
           setPosition,
           text: question.text,
+          minNumber: question.minNumber,
+          maxNumber: question.maxNumber,
           modelAnswer: question.modelAnswer,
         })
         .where(
@@ -358,6 +368,8 @@ export async function loadSetForDraw(
       title: questionSets.title,
       id: questions.id,
       text: questions.text,
+      minNumber: questions.minNumber,
+      maxNumber: questions.maxNumber,
       modelAnswer: questions.modelAnswer,
     })
     .from(questions)

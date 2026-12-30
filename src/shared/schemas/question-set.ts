@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { fillNumber, type NumberRange } from "../number-question.js";
 import { optionalText } from "./common.js";
 import {
+  contentWith,
   hasCourse,
   hasField,
   MAX_BULK_QUESTIONS,
   modelAnswer,
   placeNames,
-  questionContentSchema,
   questionText,
 } from "./question.js";
 
@@ -19,7 +20,7 @@ export const questionSetSchema = z.object({
   questions: z
     .array(
       // The ID tells an edited question from a new one.
-      questionContentSchema.extend({ id: z.uuid().optional() }),
+      contentWith({ id: z.uuid().optional() }),
     )
     .min(SET_LENGTH.min)
     .max(SET_LENGTH.max),
@@ -48,7 +49,10 @@ export const bulkQuestionSetsSchema = z
 export type BulkQuestionSetsInput = z.input<typeof bulkQuestionSetsSchema>;
 
 /** What a set is called: its title, or else its first question. */
-export const setName = (set: {
+export const setName = ({
+  title,
+  questions,
+}: {
   title: string | null;
-  questions: { text: string }[];
-}) => set.title ?? set.questions[0]!.text;
+  questions: ({ text: string } & NumberRange)[];
+}) => title ?? fillNumber(questions[0]!.text, questions[0]!);

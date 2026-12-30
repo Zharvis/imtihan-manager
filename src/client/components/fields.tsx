@@ -1,3 +1,5 @@
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Button } from "./ui/button.tsx";
 import {
   Field,
   FieldDescription,
@@ -23,9 +25,16 @@ import {
 } from "./ui/select.tsx";
 
 // The browser's own messages follow its language, not the page's.
-function FieldErrors({ pattern }: { pattern?: string }) {
+function FieldErrors({
+  pattern,
+  problem,
+}: {
+  pattern?: string;
+  problem?: string | null;
+}) {
   return (
     <>
+      <FieldError match="customError">{problem}</FieldError>
       <FieldError match="valueMissing">Bu alan zorunlu.</FieldError>
       <FieldError match="typeMismatch">
         Geçerli bir e-posta adresi girin.
@@ -35,6 +44,15 @@ function FieldErrors({ pattern }: { pattern?: string }) {
       </FieldError>
     </>
   );
+}
+
+/** Makes a control invalid for a reason the browser doesn't know. */
+function useProblem<T extends HTMLInputElement | HTMLTextAreaElement>(
+  problem: string | null | undefined,
+) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => ref.current?.setCustomValidity(problem ?? ""));
+  return ref;
 }
 
 interface TextFieldProps extends InputProps {
@@ -58,23 +76,50 @@ export function TextField({
   );
 }
 
-interface TextareaFieldProps extends TextareaProps {
+interface TextareaFieldProps extends Omit<TextareaProps, "ref"> {
   label: string;
   description?: string;
+  /** What's wrong with the text, shown once someone tries to save it. */
+  problem?: string | null;
+  /** A button that puts this text where the cursor is. */
+  insert?: { label: ReactNode; text: string };
 }
 
 export function TextareaField({
   label,
   description,
+  problem,
+  insert,
   ...props
 }: TextareaFieldProps) {
-  return (
+  const ref = useProblem<HTMLTextAreaElement>(problem);
+  function insertText(text: string) {
+    const textarea = ref.current!;
+    textarea.setRangeText(
+      text,
+      textarea.selectionStart,
+      textarea.selectionEnd,
+      "end",
+    );
+    textarea.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    textarea.focus();
+  }
+  const field = (
     <Field>
       <FieldLabel>{label}</FieldLabel>
-      <Textarea {...props} />
+      <Textarea ref={ref} {...props} />
       {description && <FieldDescription>{description}</FieldDescription>}
-      <FieldErrors />
+      <FieldErrors problem={problem} />
     </Field>
+  );
+  if (!insert) return field;
+  return (
+    <div className="flex flex-col gap-2">
+      {field}
+      <Button className="self-start" onClick={() => insertText(insert.text)}>
+        {insert.label}
+      </Button>
+    </div>
   );
 }
 
@@ -103,6 +148,8 @@ interface NumberFieldProps {
   min: number;
   max: number;
   step: number;
+  /** What's wrong with the value, shown once someone tries to save it. */
+  problem?: string | null;
   /** True unless told otherwise. */
   required?: boolean;
   defaultValue?: number;
@@ -113,19 +160,28 @@ interface NumberFieldProps {
 export function NumberField({
   label,
   description,
+  problem,
   ...props
 }: NumberFieldProps) {
+  const ref = useProblem<HTMLInputElement>(problem);
+  const controlRef = useCallback(
+    (input: HTMLInputElement | null) => {
+      ref.current = input;
+      return acceptDecimalDot(input);
+    },
+    [ref],
+  );
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
       <NumberInput
         required
         format={{ useGrouping: false }}
-        controlRef={acceptDecimalDot}
+        controlRef={controlRef}
         {...props}
       />
       {description && <FieldDescription>{description}</FieldDescription>}
-      <FieldErrors />
+      <FieldErrors problem={problem} />
     </Field>
   );
 }

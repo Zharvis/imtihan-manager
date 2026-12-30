@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { fillNumber, type NumberRange } from "../../../../shared/number-question.ts";
+import { isFixed, isLinked } from "../../../../shared/slot-kinds.ts";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../../components/page.tsx";
 import { formatPointRange, formatPoints, joinNames } from "../../../lib/format.ts";
 import { slotRange } from "../../../lib/labels.ts";
 import { useOrganization } from "../../../lib/organization.ts";
-import { bankSet } from "../../../lib/places.ts";
+import { bankQuestion, bankSet } from "../../../lib/places.ts";
 import { slotMaximum, withNumbers } from "../../../lib/slots.ts";
 import {
   classesQuery,
@@ -56,24 +58,26 @@ function ExamPage() {
           sections: exam.data.sections.map((section) => ({
             ...section,
             slots: section.slots.map((slot) =>
-              "sets" in slot
+              isLinked(slot)
                 ? {
                     id: slot.id,
                     linkedPoints: slot.linkedPoints,
                     setIds: slot.sets.map(({ id }) => id),
                   }
-                : {
-                    id: slot.id,
-                    minPoints: slot.minPoints,
-                    maxPoints: slot.maxPoints,
-                    questionIds: slot.questions.map(({ id }) => id),
-                  },
+                : isFixed(slot)
+                  ? slot
+                  : {
+                      id: slot.id,
+                      minPoints: slot.minPoints,
+                      maxPoints: slot.maxPoints,
+                      questionIds: slot.questions.map(({ id }) => id),
+                    },
             ),
           })),
         }}
         classes={classes.data}
         places={places.data}
-        questions={questions.data}
+        questions={questions.data.map(bankQuestion)}
         sets={[...sets.data, ...archivedSets.data].map(bankSet)}
       />
     );
@@ -109,8 +113,15 @@ function ExamPage() {
           </SectionTitle>
           <ol className="flex flex-col gap-3">
             {withNumbers(section.slots).map(({ slot, first }) =>
-              "sets" in slot ? (
+              isLinked(slot) ? (
                 <LinkedSlots key={slot.id} slot={slot} first={first} />
+              ) : isFixed(slot) ? (
+                <li key={slot.id} className="wrap-anywhere">
+                  {first}. soru{" "}
+                  <Muted>{createdRange(slot)} puan · sabit soru</Muted>
+                  <br />
+                  <bdi>{slot.heading}</bdi>
+                </li>
               ) : (
                 <li key={slot.id}>
                   {first}. soru{" "}
@@ -119,10 +130,10 @@ function ExamPage() {
                     {slot.questions.length} sorudan biri çekilir
                   </Muted>
                   <ul className="list-inside list-disc wrap-anywhere">
-                    {slot.questions.map(({ id, text, archived }) => (
-                      <li key={id}>
-                        <bdi>{text}</bdi>
-                        {archived && <Muted> · arşivde, çekilmez</Muted>}
+                    {slot.questions.map((question) => (
+                      <li key={question.id}>
+                        <bdi>{fillNumber(question.text, question)}</bdi>
+                        {question.archived && <Muted> · arşivde, çekilmez</Muted>}
                       </li>
                     ))}
                   </ul>
@@ -154,7 +165,7 @@ function LinkedSlots({
       id: string;
       title: string | null;
       archived: boolean;
-      questions: { id: string; text: string }[];
+      questions: ({ id: string; text: string } & NumberRange)[];
     }[];
   };
   first: number;
@@ -174,7 +185,7 @@ function LinkedSlots({
             <ol className="ml-6 list-inside list-decimal">
               {questions.map((question) => (
                 <li key={question.id}>
-                  <bdi>{question.text}</bdi>
+                  <bdi>{fillNumber(question.text, question)}</bdi>
                 </li>
               ))}
             </ol>

@@ -61,7 +61,10 @@ export function createQuestionSetRoutes(auth: Auth, db: Database) {
       const rows = await db
         .select({
           id: questions.id,
+          type: questions.type,
           text: questions.text,
+          minNumber: questions.minNumber,
+          maxNumber: questions.maxNumber,
           modelAnswer: questions.modelAnswer,
         })
         .from(questions)

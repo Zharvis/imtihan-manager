@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isLinked } from "../slot-kinds.js";
 import { archivedFilter, nameSchema } from "./common.js";
 import { SET_LENGTH } from "./question-set.js";
 
@@ -14,6 +15,8 @@ const slotPointsSchema = z.object({
   minPoints: points(SLOT_MINIMUM),
   maxPoints: points(SLOT_POINTS).nullable(),
 });
+export const HEADING_LENGTH = 200;
+
 const pickedIds = z
   .array(z.uuid())
   .max(5000)
@@ -32,10 +35,15 @@ const linkedSlotsSchema = z.object({
 
 export const MAX_SLOTS = 100;
 
+/** Asks every student the same. The heading can be blank until the exam is created. */
+const fixedSlotSchema = slotPointsSchema.extend({
+  heading: z.string().trim().max(HEADING_LENGTH),
+});
+
 /** Linked slots count as many times as there are. */
 export const countSlots = (slots: ({ linkedPoints: unknown[] } | object)[]) =>
   slots.reduce(
-    (sum, slot) => sum + ("linkedPoints" in slot ? slot.linkedPoints.length : 1),
+    (sum, slot) => sum + (isLinked(slot) ? slot.linkedPoints.length : 1),
     0,
   );
 
@@ -57,7 +65,7 @@ export const examDraftSchema = z.object({
       z.object({
         title: nameSchema,
         slots: z
-          .array(z.union([slotSchema, linkedSlotsSchema]))
+          .array(z.union([slotSchema, linkedSlotsSchema, fixedSlotSchema]))
           .refine((slots) => countSlots(slots) <= MAX_SLOTS),
       }),
     )
@@ -82,6 +90,7 @@ export type ExamProblem =
   | { code: "empty_section"; section: number }
   | ({ code: "slot_without_points" } & SlotPosition)
   | ({ code: "minimum_not_below_maximum" } & SlotPosition)
+  | ({ code: "slot_without_heading" } & SlotPosition)
   | ({ code: "slot_without_questions" } & SlotPosition)
   /** These slots share fewer questions than there are slots. */
   | { code: "too_few_questions"; slots: SlotPosition[]; available: number }

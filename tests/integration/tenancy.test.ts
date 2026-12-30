@@ -5,6 +5,7 @@ import * as schema from "../../src/server/db/schema.js";
 import {
   createClient,
   createExam,
+  numberQuestion,
   startAttempt,
   upTo,
 } from "../helpers/exam.js";
@@ -22,7 +23,7 @@ async function createOrgWithExam(name: string) {
   const owner = await app.createOrgWithOwner(name);
   const admin = createClient(app, owner.cookie);
   const exam = await createExam(admin, [
-    { maxPoints: 4, questions: [{}, {}, {}] },
+    { maxPoints: 4, questions: [1, 2, 3].map(() => numberQuestion(1, 9)) },
   ]);
   const attempt = await startAttempt(admin, exam);
   const { id: drawId } = await admin(
@@ -82,6 +83,7 @@ function routesInto(org: Org): [string, string, unknown?][] {
     ["GET", attempt],
     ["POST", `${attempt}/slots/${org.attempt.slotIds[0]}/draw`],
     ["POST", `${draw}/reroll`],
+    ["POST", `${draw}/replace-number`],
     ["PATCH", draw, { points: 1 }],
     ["POST", `${attempt}/finish`],
     ["POST", `${attempt}/cancel`],

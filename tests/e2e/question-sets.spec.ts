@@ -24,7 +24,36 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByRole("button", { name: "Kaydet" }).click();
   await expect(page.getByRole("link", { name: "Ayşe Yılmaz" })).toBeVisible();
 
-  // By hand, with a title and criteria.
+  // A number question on its own, with its number in the text and the answer.
+  await page.goto("/questions/new");
+  const text = page.getByLabel("Soru metni");
+  await choose(page, "Soru türü", "Sayı sorusu");
+  await text.fill(". sayfayı oku");
+  await page.getByLabel("En küçük sayı").fill("9");
+  await page.getByLabel("En büyük sayı").fill("8");
+  await page.getByRole("button", { name: "Soruyu kaydet" }).click();
+  const missing = page.getByText("Sayının çıkacağı yere {sayı} ekleyin.");
+  const badRange = page.getByText("En küçük sayıdan büyük olmalı.");
+  await expect(missing).toBeVisible();
+  await expect(text).toBeFocused();
+  await expect(badRange).toBeVisible();
+  // It goes where the cursor is.
+  await text.press("Home");
+  await page.getByRole("button", { name: "Metne sayı ekle" }).click();
+  await expect(text).toHaveValue("{sayı}. sayfayı oku");
+  await expect(missing).toHaveCount(0);
+  await page.getByRole("button", { name: "Örnek cevaba sayı ekle" }).click();
+  await expect(page.getByLabel("Örnek cevap (isteğe bağlı)")).toHaveValue("{sayı}");
+  await page.getByLabel("En büyük sayı").fill("604");
+  await expect(badRange).toHaveCount(0);
+  await page.getByRole("button", { name: "Soruyu kaydet" }).click();
+  await page.getByLabel("Soru ara").fill("9–604. sayfa");
+  await page.getByRole("link", { name: "9–604. sayfayı oku" }).click();
+  await expect(text).toHaveValue("{sayı}. sayfayı oku");
+  await expect(page.getByText("Soru türü: Sayı sorusu")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Soru türü" })).toHaveCount(0);
+
+  // A set by hand, with a title and criteria.
   await page.goto("/questions");
   await page.getByRole("link", { name: "Soru seti ekle" }).click();
   await page.getByLabel("Setin adı").fill("İhlas");

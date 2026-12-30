@@ -214,7 +214,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 
 - **Buttons.** At most one solid button (`variant="solid"`) per view: the main action. Others keep the default outline. `destructive` is for the button that confirms a destructive action; the button that opens the confirmation stays outlined. Labels are verbs: "Sınavı bitir".
 - **Button order.** In dialogs, "Vazgeç" then the action, aligned right.
-- **Forms.** One column, label above the field, hint or error below it. Mark the optional fields, not the required ones.
+- **Forms.** One column, except for two fields that form one range, such as a lowest and highest number, which sit side by side while there is room. Label above the field, hint or error below it. Mark the optional fields, not the required ones.
 - **Tables and lists.** Horizontal lines only, no zebra stripes. Prefer them to a grid of cards. Wide tables scroll inside their own container.
 - **Badges.** Status only, with the status tokens and `text-xs`.
 - **Selection.** Hover uses `--ui-muted`. Selected must be clearer than hover: a primary fill, a full outline or a heavier weight, never a stripe on one edge.

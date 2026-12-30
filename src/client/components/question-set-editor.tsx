@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useState } from "react";
+import type { NumberRange } from "../../shared/number-question.ts";
+import type { QuestionType } from "../../shared/schemas/question.ts";
 import {
   SET_LENGTH,
   type QuestionSetInput,
@@ -13,6 +15,7 @@ import { UNCATEGORIZED } from "../lib/places.ts";
 import { placesQuery } from "../lib/queries.ts";
 import {
   contentInput,
+  EMPTY_CONTENT,
   type CriterionDraft,
   type QuestionContent,
 } from "../lib/question-content.ts";
@@ -31,12 +34,13 @@ interface QuestionSetEditorProps {
     id?: string;
     placeId: string | null;
     title: string | null;
-    questions: {
+    questions: ({
       id: string;
+      type: QuestionType;
       text: string;
       modelAnswer: string | null;
       criteria: CriterionDraft[];
-    }[];
+    } & NumberRange)[];
   };
 }
 
@@ -49,9 +53,7 @@ interface QuestionDraft extends QuestionContent {
 let newQuestions = 0;
 const emptyQuestion = (): QuestionDraft => ({
   key: `new-${newQuestions++}`,
-  text: "",
-  modelAnswer: "",
-  criteria: [],
+  ...EMPTY_CONTENT,
 });
 
 export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
@@ -146,6 +148,7 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
             <SectionTitle>{name}</SectionTitle>
             <QuestionContentFields
               name={name}
+              isSaved={question.id !== undefined}
               value={question}
               onChange={(content) =>
                 changeQuestions(

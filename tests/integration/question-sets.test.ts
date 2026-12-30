@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   createClient,
   createExamWithSets,
+  numberQuestion,
   startAttempt,
   upTo,
   type Client,
@@ -431,4 +432,65 @@ test("deleting a set that a created exam can spare archives it", async () => {
     archived: true,
   });
   expect(await admin("GET", "/question-sets?archived=true")).toHaveLength(1);
+});
+
+test("a set's number question gets its own number, and replacing it keeps the other scores", async () => {
+  await freshAdmin();
+  const questions = [numberQuestion(1, 2), { text: "Explain it" }];
+  await admin("POST", "/question-sets", {
+    questions: [{ ...questions[0], text: "No placeholder" }, questions[1]],
+  }, 400);
+  const { id: setId } = await admin("POST", "/question-sets", { questions });
+  const saved = await admin("GET", `/question-sets/${setId}`);
+  expect(saved.questions).toMatchObject([
+    questions[0]!,
+    { type: "basic", minNumber: null, maxNumber: null },
+  ]);
+  expect((await admin("GET", "/question-sets"))[0].questions[0]).toMatchObject({
+    minNumber: 1,
+    maxNumber: 2,
+  });
+
+  const [page, explain] = saved.questions;
+  expect(
+    await admin(
+      "PUT",
+      `/question-sets/${setId}`,
+      { questions: [{ id: page.id, text: "Basic" }, { id: explain.id, text: "x" }] },
+      409,
+    ),
+  ).toEqual({ error: "question_type_locked" });
+
+  const exam = await createExamWithSets(admin, [
+    { linkedPoints: upTo(4, 4), setIds: [setId] },
+  ]);
+  const picked = (await admin("GET", `/exams/${exam.examId}`)).sections[0]
+    .slots[0].sets[0].questions[0];
+  expect(picked).toMatchObject({ minNumber: 1, maxNumber: 2 });
+  const { id, slotIds } = await startAttempt(admin, exam);
+  await admin("POST", `/attempts/${id}/slots/${slotIds[0]}/draw`);
+  const load = async () => slotsOf(await admin("GET", `/attempts/${id}`));
+  const [first, second] = (await load()).map((slot: any) => slot.draw);
+  expect([1, 2]).toContain(first.number);
+  expect(second.number).toBeNull();
+  // Without a title, the set is called like its first question in the bank.
+  expect(second.setTitle).toBe("Read page 1–2");
+
+  for (const { id: drawId } of [first, second]) {
+    await admin("PATCH", `/attempts/${id}/draws/${drawId}`, { points: 3 });
+  }
+  await admin(
+    "POST",
+    `/attempts/${id}/draws/${first.id}/replace-number`,
+    undefined,
+    200,
+  );
+  const after = await load();
+  expect(after[0].draw).toMatchObject({
+    id: first.id,
+    number: 3 - first.number,
+    replacedNumbers: [first.number],
+    points: null,
+  });
+  expect(after[1].draw).toMatchObject({ id: second.id, points: 3 });
 });

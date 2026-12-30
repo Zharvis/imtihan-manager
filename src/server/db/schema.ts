@@ -124,6 +124,9 @@ export const questions = pgTable(
     setPosition: integer("set_position"),
     type: text("type", { enum: QUESTION_TYPES }).notNull().default("basic"),
     text: text("text").notNull(),
+    // Only for a number question: what its number is drawn from, both included.
+    minNumber: integer("min_number"),
+    maxNumber: integer("max_number"),
     modelAnswer: text("model_answer"),
     archivedAt: timestamp("archived_at"),
     createdAt: createdAt(),
@@ -135,6 +138,10 @@ export const questions = pgTable(
     check(
       "questions_set_check",
       sql`(${table.setId} is null) = (${table.setPosition} is null) and (${table.setId} is null or (${table.placeId} is null and ${table.archivedAt} is null))`,
+    ),
+    check(
+      "questions_number_check",
+      sql`case when ${table.type} = 'number' then ${table.minNumber} is not null and ${table.maxNumber} is not null and ${table.minNumber} < ${table.maxNumber} else ${table.minNumber} is null and ${table.maxNumber} is null end`,
     ),
   ],
 );
@@ -236,6 +243,8 @@ export const examSlots = pgTable(
       onDelete: "cascade",
     }),
     position: integer("position").notNull(),
+    // Only for a fixed slot, which asks this instead of drawing a question.
+    heading: text("heading"),
     // Null in a draft until someone sets it.
     maxPoints: doublePrecision("max_points"),
     minPoints: doublePrecision("min_points").notNull().default(0),
@@ -244,6 +253,10 @@ export const examSlots = pgTable(
     index("exam_slots_organizationId_idx").on(table.organizationId),
     index("exam_slots_sectionId_idx").on(table.sectionId),
     index("exam_slots_linkId_idx").on(table.linkId),
+    check(
+      "exam_slots_heading_check",
+      sql`${table.heading} is null or ${table.linkId} is null`,
+    ),
   ],
 );
 
@@ -377,14 +390,21 @@ export const draws = pgTable(
     studentId: uuid("student_id")
       .notNull()
       .references(() => students.id),
-    questionId: uuid("question_id")
-      .notNull()
-      .references(() => questions.id),
+    // Null for a fixed slot, whose heading is copied as the text.
+    questionId: uuid("question_id").references(() => questions.id),
     // The set that was drawn, when the question came from one.
     setId: uuid("set_id").references(() => questionSets.id),
     status: text("status", { enum: DRAW_STATUSES }).notNull().default("open"),
     // Copies, so editing the question later doesn't change old results.
     questionText: text("question_text").notNull(),
+    // Only for a number question, whose copied texts keep the placeholder.
+    minNumber: integer("min_number"),
+    maxNumber: integer("max_number"),
+    number: integer("number"),
+    replacedNumbers: jsonb("replaced_numbers")
+      .$type<number[]>()
+      .notNull()
+      .default([]),
     setTitle: text("set_title"),
     modelAnswer: text("model_answer"),
     criteria: jsonb("criteria").$type<Criterion[]>().notNull(),
@@ -393,6 +413,9 @@ export const draws = pgTable(
     marks: jsonb("marks").$type<Marks>().notNull().default({}),
     points: doublePrecision("points"),
     note: text("note").notNull().default(""),
+    // Raised when a replacement changes this draw in place, so that a score
+    // meant for what it was before is refused.
+    revision: integer("revision").notNull().default(0),
     drawnAt: timestamp("drawn_at").defaultNow().notNull(),
   },
   (table) => [

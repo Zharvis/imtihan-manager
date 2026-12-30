@@ -23,7 +23,8 @@ Built on this template: your facility is one organization. The interface is Turk
 - Deleting a field, course or topic also deletes what's below it, but never questions: they move up to the parent, or become uncategorized.
 - A question has text, an optional model answer and optional criteria. It has no points of its own. Several can be moved at once.
 - Questions, answers and names can be in Arabic. Each text is shown in its own direction, taken from its first letter, while the interface stays left to right.
-- Every question has a type, which decides how it behaves. The only one so far is the basic question, so the interface doesn't show it.
+- Every question has a type, basic or number, which is chosen when it's added and can't change afterwards. This goes for a set's questions too.
+- A number question has `{sayı}` in its text, at least once, and a range of whole numbers from 0 to 1,000,000, both ends included. Each student gets a random number from it, the same one wherever the placeholder is, also in the model answer. It's scored like a basic question. Lists show the range in place of the number, like "1–604. sayfayı oku". The range can still change, for later draws. Questions added in bulk are always basic, and in those the placeholder is ordinary text.
 - Deleting a question takes it out of drafts. One that a created exam uses is archived instead, so the history stays complete.
 - An archived question is no longer drawn. Archiving is refused while a created exam couldn't fill its slots without it, unless that exam is archived. Such an exam can only come back once it has enough questions again.
 
@@ -38,25 +39,31 @@ Built on this template: your facility is one organization. The interface is Turk
 ## Exams
 - An exam has a title, assigned classes and ordered sections. Each section has ordered slots. A slot has its own minimum and maximum points and a list of questions picked from the bank, of which each student gets one. Slots can be duplicated, and can share questions. Buttons beside each maximum fill in 5, 10, 15, 20 or 25.
 - Linked slots are 2 to 20 slots in a row that one question set fills, each with its own minimum and maximum. They're added, moved, duplicated and removed together. Only sets with exactly that many questions can be picked for them.
+- A fixed slot asks every student the same heading, such as "Tecvid", written in the exam itself and not in the question bank. It has its own minimum and maximum, but no model answer or criteria. It belongs to the nearest question before it in its section, or to the whole set if that one is linked, and several in a row belong to the same one. At the start of a section it stands alone. The draft shows what each belongs to, which follows from the order.
 - **Draft:** editable by admins, not usable yet. **Created:** structure locked and available to examiners.
 - A created exam can be archived, which hides it from examiners. Unfinished attempts can still be completed, and results stay.
-- Creating is blocked if there is no class or section, a section is empty, a slot has no points, a minimum that isn't below its maximum or no active question, the slots can't all get a question of their own, or a set picked for linked slots is missing or has the wrong length. It warns about slots with nothing to spare for a reroll.
+- Creating is blocked if there is no class or section, a section is empty, a slot has no points, a minimum that isn't below its maximum, no active question or, if it's fixed, no heading, the slots can't all get a question of their own, or a set picked for linked slots is missing or has the wrong length. Fixed slots need no question, so they never count as lacking one. It warns about slots with nothing to spare for a reroll.
 
 ## Testing a student
 - The examiner picks an exam and a student from its classes. Students can take the same exam any number of times; mock and real exams aren't distinguished.
 - Opening a question draws it, also the first one when the exam starts. A question that is never opened isn't drawn and doesn't count as seen. The draw picks at random from the slot's questions, never repeating within the attempt and never taking the last question another empty slot could use. The selection rule sits in one server function, ready to be replaced by smarter selection.
 - Reroll draws another of the slot's questions under the same rule, without a limit. If none are left, the screen says so.
+- The number of a number question is drawn with the question and stays the same when the attempt is resumed. The examiner can replace only the number, after being asked if there is a score or note, which are dropped. A number never comes back in the same question of an attempt, and the screen says so when none is left. The rest of a set keeps its scores.
 - The examiner sees the model answer, moves freely between questions, and every change is saved. No timer.
+- A score or note only counts for the question and number it was given to. If those were replaced in the meantime, such as in another tab, it isn't saved, and the screen says so and shows the current question.
 - The same examiner can resume or cancel an unfinished attempt. Finishing requires a score for every slot, 0 included, and locks the attempt. Only an admin can reopen it, and that is recorded.
 - An admin can take over an unfinished attempt, for example when its examiner has left. The admin becomes its examiner, and the change is recorded.
 
 - Opening any linked slot picks a random set, by the same rule, and fills them all in the set's order, starting at the first. A reroll replaces the whole set, and all its scores are dropped, after asking if there are any.
+- A fixed slot is scored like a question without criteria, with the question or set it belongs to shown above its heading. Opening it before that question is drawn goes to the question first. It can't be rerolled. Replacing its question, set or number clears its score and note, after asking if there are any.
 
 ## Results and learning history
 - Results show points and percentage in total and per section, with criteria marks, notes and rerolls. The percentage is always points divided by the maximum. On screen, a question with a minimum above 0 also shows its range; the printout and CSV don't. No grades or pass/fail. The results list downloads as CSV, as filtered, and a single result can be printed.
 - Every draw is stored with student, question, exam, time, status (scored, rerolled or cancelled) and points. Rerolled and cancelled draws count as seen but have no points, not 0.
 - Each question of a set has its own result and its own row in the history, with the set's name beside it.
 - Each draw keeps a copy of the question, criteria and set's name, so later edits don't change old results.
+- Fixed slots count in the points of their section and exam, but aren't questions in the student's history.
+- A number question's result shows the number used and the ones replaced. The history counts it as one question, whatever the number was, and shows its range.
 - A student page lists attempts, and per question the times seen, the average as a percentage and the last points. The average is a percentage because a question can be worth different points in different exams. Examiners see only data from attempts they ran.
 
 ## Build order

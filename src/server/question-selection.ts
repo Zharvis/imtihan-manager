@@ -1,5 +1,7 @@
+import { randomInt } from "node:crypto";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { DrawStatus } from "../shared/schemas/attempt.js";
+import type { NumberRange } from "../shared/number-question.js";
 import type { Criterion } from "../shared/scoring.js";
 import type { Database } from "./db/index.js";
 import {
@@ -66,11 +68,9 @@ export async function selectQuestion(
 
   const chosen = choose({
     picked: picked.map((row) => ({ slot: row.slotId, option: row.questionId })),
-    draws: attemptDraws.map((draw) => ({
-      slot: draw.slotId,
-      option: draw.questionId,
-      status: draw.status,
-    })),
+    draws: attemptDraws.flatMap(({ slotId, questionId, status }) =>
+      questionId ? [{ slot: slotId, option: questionId, status }] : [],
+    ),
     slot: slotId,
     isReroll,
   });
@@ -180,6 +180,25 @@ function choose({
   // Only when something was archived mid-attempt can an empty slot have none
   // that is harmless. One of the slots goes without either way.
   return harmless ?? (isReroll ? undefined : candidates[0]);
+}
+
+/**
+ * A random number from the range that wasn't used yet. Undefined when none is
+ * left, and null for a question that takes no number.
+ */
+export function selectNumber(
+  { minNumber, maxNumber }: NumberRange,
+  used: number[] = [],
+) {
+  if (minNumber === null || maxNumber === null) return null;
+  const left = maxNumber - minNumber + 1 - used.length;
+  if (left <= 0) return undefined;
+  // Counts through the unused ones, by stepping over each used one below it.
+  let number = minNumber + randomInt(left);
+  for (const skipped of used.toSorted((a, b) => a - b)) {
+    if (skipped <= number) number++;
+  }
+  return number;
 }
 
 export function loadCriteria(

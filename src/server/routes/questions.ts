@@ -104,6 +104,8 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
         .select({
           id: questions.id,
           text: questions.text,
+          minNumber: questions.minNumber,
+          maxNumber: questions.maxNumber,
           placeId: questions.placeId,
           type: questions.type,
           archivedAt: questions.archivedAt,
@@ -204,12 +206,19 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
         const organizationId = c.get("organizationId");
         await assertPlace(db, organizationId, values.placeId);
         await db.transaction(async (tx) => {
-          const [row] = await tx
+          const [question] = await tx
+            .select({ type: questions.type })
+            .from(questions)
+            .where(ownedQuestion(id, organizationId))
+            .for("update");
+          if (!question) throw notFound();
+          if (question.type !== values.type) {
+            throw new ApiError(409, "question_type_locked");
+          }
+          await tx
             .update(questions)
             .set(values)
-            .where(ownedQuestion(id, organizationId))
-            .returning({ id: questions.id });
-          if (!row) throw notFound();
+            .where(ownedQuestion(id, organizationId));
           await replaceCriteria(tx, organizationId, id, input);
         });
         return c.json({ id });

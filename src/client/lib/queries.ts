@@ -203,7 +203,7 @@ export const attemptsQuery = (
 export const attemptKey = (organizationId: string, id: string) =>
   [...orgKey(organizationId), "attempts", id] as const;
 
-const getAttempt = (id: string) =>
+export const getAttempt = (id: string) =>
   request(parseResponse(api.attempts[":id"].$get({ param: { id } })));
 export type AttemptDetail = Awaited<ReturnType<typeof getAttempt>>;
 export type AttemptDraw = NonNullable<

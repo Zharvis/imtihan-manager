@@ -1,4 +1,5 @@
 import { countSlots } from "../../shared/schemas/exam.ts";
+import { isLinked } from "../../shared/slot-kinds.ts";
 
 /** Null while its field is empty. An empty minimum is saved as 0. */
 export interface SlotPoints {
@@ -15,7 +16,7 @@ type Slot =
 
 /** The most points these slots can earn. */
 export const slotMaximum = (slot: Slot) =>
-  ("linkedPoints" in slot ? slot.linkedPoints : [slot]).reduce(
+  (isLinked(slot) ? slot.linkedPoints : [slot]).reduce(
     (sum, { maxPoints }) => sum + (maxPoints ?? 0),
     0,
   );

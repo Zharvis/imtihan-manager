@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { PageHeader } from "../../../components/page.tsx";
 import { QuestionEditor } from "../../../components/question-editor.tsx";
+import { EMPTY_CONTENT } from "../../../lib/question-content.ts";
 
 export const Route = createFileRoute("/_authed/_admin/questions/new")({
   validateSearch: z.object({
@@ -18,9 +19,7 @@ function NewQuestion() {
       <QuestionEditor
         question={{
           placeId: place ?? null,
-          text: "",
-          modelAnswer: null,
-          criteria: [],
+          ...EMPTY_CONTENT,
         }}
       />
     </div>

@@ -6,6 +6,7 @@ import type {
   SlotPosition,
 } from "../shared/schemas/exam.js";
 import { setName } from "../shared/schemas/question-set.js";
+import { isFixed } from "../shared/slot-kinds.js";
 import type { Database } from "./db/index.js";
 import {
   examClasses,
@@ -43,6 +44,7 @@ export async function loadSections(
       id: examSlots.id,
       sectionId: examSlots.sectionId,
       linkId: examSlots.linkId,
+      heading: examSlots.heading,
       minPoints: examSlots.minPoints,
       maxPoints: examSlots.maxPoints,
     })
@@ -89,6 +91,8 @@ export async function loadSlotQuestions(
       slotId: slotQuestions.slotId,
       id: questions.id,
       text: questions.text,
+      minNumber: questions.minNumber,
+      maxNumber: questions.maxNumber,
       archived: sql<boolean>`${isNotNull(questions.archivedAt)}`,
     })
     .from(slotQuestions)
@@ -104,11 +108,9 @@ export async function loadSlotQuestions(
     .orderBy(asc(questions.createdAt), asc(questions.id));
   const bySlot = Map.groupBy(rows, (row) => row.slotId);
   return (slotId: string) =>
-    (bySlot.get(slotId) ?? []).map(({ id, text, archived }) => ({
-      id,
-      text,
-      archived,
-    }));
+    (bySlot.get(slotId) ?? []).map(
+      ({ slotId: _slotId, ...question }) => question,
+    );
 }
 
 /** The sets picked for each of an exam's linked slots, archived ones included. */
@@ -123,7 +125,12 @@ export async function loadLinkSets(
       id: questionSets.id,
       title: questionSets.title,
       archived: sql<boolean>`${isNotNull(questionSets.archivedAt)}`,
-      question: { id: questions.id, text: questions.text },
+      question: {
+        id: questions.id,
+        text: questions.text,
+        minNumber: questions.minNumber,
+        maxNumber: questions.maxNumber,
+      },
     })
     .from(linkSets)
     .innerJoin(questionSets, eq(questionSets.id, linkSets.setId))
@@ -191,6 +198,8 @@ async function loadOptions(
       const position = { section: sectionIndex + 1, slot };
       const { length } = group.slots;
       slot += length;
+      // A fixed slot draws nothing.
+      if (isFixed(group.slots[0]!)) continue;
       if (group.linkId === null) {
         slots.push({ position, options: active(picked(group.slots[0]!.id)) });
         continue;
@@ -230,8 +239,11 @@ export async function checkExam(
     if (section.slots.length === 0) {
       problems.push({ code: "empty_section", section: number });
     }
-    section.slots.forEach(({ minPoints, maxPoints }, slotIndex) => {
+    section.slots.forEach(({ heading, minPoints, maxPoints }, slotIndex) => {
       const position = { section: number, slot: slotIndex + 1 };
+      if (heading === "") {
+        problems.push({ code: "slot_without_heading", ...position });
+      }
       if (maxPoints === null) {
         problems.push({ code: "slot_without_points", ...position });
       } else if (minPoints >= maxPoints) {

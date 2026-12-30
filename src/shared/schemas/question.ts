@@ -1,8 +1,13 @@
 import { z } from "zod";
+import { NUMBER_LIMITS, NUMBER_PLACEHOLDER } from "../number-question.js";
 import { archivedFilter, nameSchema, optionalText } from "./common.js";
 
-/** How a question behaves in an exam. A basic one is asked aloud and scored. */
-export const QUESTION_TYPES = ["basic"] as const;
+/**
+ * How a question behaves in an exam. A basic one is asked aloud and scored. A
+ * number question is too, with a random number from its range in its text.
+ */
+export const QUESTION_TYPES = ["basic", "number"] as const;
+export type QuestionType = (typeof QUESTION_TYPES)[number];
 
 const base = {
   label: nameSchema,
@@ -22,13 +27,47 @@ const criterionSchema = z.discriminatedUnion("kind", [
 export const questionText = z.string().trim().min(1).max(5000);
 export const modelAnswer = optionalText(10_000);
 
-export const questionContentSchema = z.object({
+const rangeEnd = z
+  .number()
+  .int()
+  .min(NUMBER_LIMITS.min)
+  .max(NUMBER_LIMITS.max)
+  .nullable()
+  .default(null);
+
+const uncheckedContent = z.object({
+  type: z.enum(QUESTION_TYPES).default("basic"),
   text: questionText,
+  minNumber: rangeEnd,
+  maxNumber: rangeEnd,
   modelAnswer,
   criteria: z.array(criterionSchema).max(50).default([]),
 });
 
-export const questionSchema = questionContentSchema.extend({
+export type QuestionContentInput = z.input<typeof uncheckedContent>;
+export type Content = z.output<typeof uncheckedContent>;
+
+export const hasNumber = ({ type, text }: Pick<Content, "type" | "text">) =>
+  type !== "number" || text.includes(NUMBER_PLACEHOLDER);
+/** A number question has one, and no other question does. */
+export const hasRange = ({
+  type,
+  minNumber,
+  maxNumber,
+}: Pick<Content, "type" | "minNumber" | "maxNumber">) =>
+  type === "number"
+    ? minNumber !== null && maxNumber !== null && minNumber < maxNumber
+    : minNumber === null && maxNumber === null;
+
+/** A question's content with more fields, and its number and range checked. */
+export const contentWith = <T extends z.ZodRawShape>(fields: T) =>
+  uncheckedContent
+    .extend(fields)
+    // TypeScript can't tell that the added fields leave the content's own alone.
+    .refine((content) => hasNumber(content as Content), { path: ["text"] })
+    .refine((content) => hasRange(content as Content), { path: ["maxNumber"] });
+
+export const questionSchema = contentWith({
   /** Null for uncategorized. */
   placeId: z.uuid().nullable().default(null),
 });
