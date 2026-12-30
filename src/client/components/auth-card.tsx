@@ -12,6 +12,7 @@ export function AuthCard({
 }) {
   return (
     <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-4">
+      <header className="text-center font-semibold">Imtihan Manager</header>
       <Card className="flex flex-col gap-6 p-6">
         <PageHeader title={title} />
         {children}
