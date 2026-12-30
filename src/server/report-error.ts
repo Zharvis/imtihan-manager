@@ -13,7 +13,7 @@ export function reportError(error: unknown, where: string) {
 
   // IDs in paths would make every notice look new.
   const place = where.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ":id");
-  const text = `Oral exam app: ${errorName(error)} in ${place}`;
+  const text = `Imtihan Manager: ${errorName(error)} in ${place}`;
   const now = Date.now();
   if (now - (lastSent.get(text) ?? -Infinity) < REPEAT_AFTER) return;
   if (lastSent.size >= 1000) lastSent.clear();

@@ -13,7 +13,7 @@ function Privacy() {
   return (
     <LegalPage title="Gizlilik politikası" updated="30 Aralık 2026">
       <p>
-        Sözlü Sınav, okulların sözlü sınav hazırlayıp yapmasını sağlayan bir
+        Imtihan Manager, okulların sözlü sınav hazırlayıp yapmasını sağlayan bir
         uygulamadır. Bu sayfa hangi verilerin neden işlendiğini anlatır.
       </p>
       <LegalSection title="Sorumlular">

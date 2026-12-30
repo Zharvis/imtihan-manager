@@ -1,4 +1,4 @@
-# Oral exam app: spec for the working skeleton
+# Imtihan Manager: spec for the working skeleton
 
 Built on this template: your facility is one organization. The interface is Turkish; code, database and docs are English. Students have no accounts.
 
