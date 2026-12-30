@@ -44,6 +44,33 @@ export const listSlots = ({ sections }: AttemptDetail) =>
     }),
   );
 
+/** Only a question's number, or the whole question or set. */
+export type ReplacedPart = "number" | "question";
+
+export interface Replacement {
+  /** The question, or every question of a set. */
+  replaced: AttemptDraw[];
+  /** The fixed slots that belong to it, which lose their score too. */
+  fixed: AttemptDraw[];
+}
+
+/** What goes when a draw's question or number is replaced. */
+export function findReplacement(
+  attempt: AttemptDetail,
+  { id: drawId }: AttemptDraw,
+  part: ReplacedPart,
+): Replacement {
+  const slots = listSlots(attempt);
+  const slot = slots.find(({ draw }) => draw?.id === drawId);
+  if (!slot) return { replaced: [], fixed: [] };
+  const drawsOf = (ids: string[]) =>
+    slots.flatMap(({ id, draw }) => (draw && ids.includes(id) ? draw : []));
+  return {
+    replaced: drawsOf(part === "number" ? [slot.id] : slot.togetherIds),
+    fixed: drawsOf(slot.fixedSlotIds),
+  };
+}
+
 export const updateDraw = (
   attempt: AttemptDetail,
   drawId: string,
