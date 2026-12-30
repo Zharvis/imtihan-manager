@@ -3,17 +3,22 @@ import { PLACE_LEVELS, type PlaceLevel } from "../../shared/schemas/place.ts";
 import { modelAnswer, questionText } from "../../shared/schemas/question.ts";
 import {
   countColumns,
-  findPlaceProblem,
-  readHeader,
   readSource,
-  type PlaceSources,
+  type ListKind,
+  type PastedRow,
   type TableRow,
+} from "./pasted-list.ts";
+import type { PlaceNode } from "./places.ts";
+import {
+  findPlaceProblem,
+  guessPlaceSources,
+  placeListKind,
+  readHeader,
+  type PlaceSources,
 } from "./question-rows.ts";
 
-export interface SetRow extends Record<PlaceLevel, string> {
-  row: number;
+export interface SetRow extends PastedRow, Record<PlaceLevel, string> {
   questions: { text: string; modelAnswer: string }[];
-  problem: string | null;
 }
 
 export type SetColumnRole = "text" | "modelAnswer" | "skip";
@@ -25,7 +30,7 @@ export interface SetColumn {
 
 interface Options {
   withAnswers: boolean;
-  hasHeader: boolean;
+  header: TableRow | undefined;
   /** Their columns aren't read as questions. */
   sources: PlaceSources;
   /** What the admin chose for a column, by its index. */
@@ -37,9 +42,10 @@ interface Options {
  * names the questions, a question's column is followed by its answer's.
  */
 function readColumns(
-  table: TableRow[],
-  { withAnswers, hasHeader, sources, choices = {} }: Options,
+  data: TableRow[],
+  { withAnswers, header, sources, choices = {} }: Options,
 ): SetColumn[] {
+  const table = header ? [header, ...data] : data;
   const placeColumns = new Set(
     PLACE_LEVELS.flatMap((level) => {
       const source = sources[level];
@@ -54,13 +60,13 @@ function readColumns(
   const last = available.findLastIndex((column) =>
     table.some(({ cells }) => cells[column]),
   );
-  const header = hasHeader ? readHeader(table) : [];
+  const parts = header ? readHeader(table) : [];
   const isNamed =
-    header.filter((part) => part === "text").length >= SET_LENGTH.min;
+    parts.filter((part) => part === "text").length >= SET_LENGTH.min;
 
   let previous: SetColumnRole = "modelAnswer";
   return available.slice(0, last + 1).map((column) => {
-    const part = header[column];
+    const part = parts[column];
     const named = part === "text" || part === "modelAnswer" ? part : "skip";
     const next =
       withAnswers && previous === "text" ? "modelAnswer" : "text";
@@ -71,24 +77,37 @@ function readColumns(
   });
 }
 
-/** Reads one question set per row. Every set in a list has the same length. */
-export function readSets(
-  table: TableRow[],
-  options: Options,
-): {
+interface SetListContent {
   length: number;
-  columns: SetColumn[];
+  /** All questions of the list, which the limit is for. */
+  count: number;
+  /** The columns that hold no place. */
+  setColumns: SetColumn[];
   rows: SetRow[];
   problem: string | null;
-} {
-  const { withAnswers, hasHeader, sources } = options;
-  const columns = readColumns(table, options);
-  const data = table.slice(hasHeader ? 1 : 0);
+}
+
+/** One question set per row. Every set in a list has the same length. */
+export const setList = (
+  places: PlaceNode[] | undefined,
+  placeId: string | undefined,
+  options: Pick<Options, "withAnswers" | "choices">,
+): ListKind<PlaceSources, SetListContent> => ({
+  ...placeListKind(places, placeId, guessPlaceSources),
+  read: (rows, sources, header) =>
+    readSets(rows, { ...options, sources, header }),
+});
+
+function readSets(data: TableRow[], options: Options): SetListContent {
+  const { withAnswers, sources } = options;
+  const setColumns = readColumns(data, options);
   if (data.length === 0) {
-    return { length: 0, columns, rows: [], problem: null };
+    return { length: 0, count: 0, setColumns, rows: [], problem: null };
   }
   const columnsOf = (wanted: SetColumnRole) =>
-    columns.filter(({ role }) => role === wanted).map(({ column }) => column);
+    setColumns
+      .filter(({ role }) => role === wanted)
+      .map(({ column }) => column);
   const questions = columnsOf("text");
   const answers = columnsOf("modelAnswer");
 
@@ -106,7 +125,8 @@ export function readSets(
   });
   return {
     length: questions.length,
-    columns,
+    count: rows.length * questions.length,
+    setColumns,
     rows,
     problem: findListProblem(questions.length, answers.length, withAnswers),
   };

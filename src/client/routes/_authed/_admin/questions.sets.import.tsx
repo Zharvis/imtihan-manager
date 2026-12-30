@@ -3,7 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useMemo, useState } from "react";
 import { z } from "zod";
-import { missingPaths, placeIdsByPath } from "../../../../shared/place-paths.ts";
 import { PLACE_LEVELS, type PlaceLevel } from "../../../../shared/schemas/place.ts";
 import type { BulkQuestionSetsInput } from "../../../../shared/schemas/question-set.ts";
 import { MAX_BULK_QUESTIONS } from "../../../../shared/schemas/question.ts";
@@ -18,27 +17,17 @@ import { Switch } from "../../../components/ui/switch.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
-import { listPaths, pathNames } from "../../../lib/places.ts";
+import { listProblems } from "../../../lib/pasted-list.ts";
+import { listPaths } from "../../../lib/places.ts";
 import { placesQuery } from "../../../lib/queries.ts";
+import { findNewPlaces } from "../../../lib/question-rows.ts";
+import { setList, type SetColumnRole } from "../../../lib/set-rows.ts";
 import {
-  countColumns,
-  guessPlaceSources,
-  listProblems,
-  looksLikeHeader,
-  matchPlaces,
-  pathOfRow,
-  readTable,
-  usableChoices,
-  withPlace,
-  type PlaceSources,
-} from "../../../lib/question-rows.ts";
-import { readSets, type SetColumnRole } from "../../../lib/set-rows.ts";
-import {
-  columnItems,
   PART_LABELS,
   SAVED_LABELS,
   SET_COLUMN_LABELS,
 } from "../../../lib/source-columns.ts";
+import { usePastedList } from "../../../lib/use-pasted-list.ts";
 
 export const Route = createFileRoute("/_authed/_admin/questions/sets/import")({
   validateSearch: z.object({
@@ -57,47 +46,23 @@ function ImportQuestionSets() {
   const { place: placeId } = Route.useSearch();
   const organization = useOrganization();
   const places = useQuery(placesQuery(organization.id));
-  const [text, setText] = useState("");
   const [withAnswers, setWithAnswers] = useState(true);
-  const [headerChoice, setHeaderChoice] = useState<boolean | null>(null);
-  const [choices, setChoices] = useState<Partial<PlaceSources>>({});
   const [roles, setRoles] = useState<Record<number, SetColumnRole>>({});
   const save = useOrgMutation((json: BulkQuestionSetsInput) =>
     request(parseResponse(api["question-sets"].bulk.$post({ json }))),
   );
 
-  const table = useMemo(() => readTable(text), [text]);
-  const columnCount = countColumns(table);
-  const hasHeader = headerChoice ?? looksLikeHeader(table);
-  const { sources, saved } = useMemo(() => {
-    const chosen: PlaceSources = {
-      ...withPlace(
-        guessPlaceSources(table, hasHeader),
-        placeId ? pathNames(places.data ?? [], placeId) : [],
-      ),
-      ...usableChoices(choices, columnCount),
-    };
-    return matchPlaces(chosen, table, hasHeader, places.data ?? []);
-  }, [table, columnCount, hasHeader, choices, placeId, places.data]);
-  const list = useMemo(
-    () => readSets(table, { withAnswers, hasHeader, sources, choices: roles }),
-    [table, withAnswers, hasHeader, sources, roles],
+  const kind = useMemo(
+    () => setList(places.data, placeId, { withAnswers, choices: roles }),
+    [places.data, placeId, withAnswers, roles],
   );
-  const columns = columnItems(table);
-  const { rows, length } = list;
+  const { list, change, clear, canSave, textProps, headerProps, sourceProps } =
+    usePastedList(kind, save);
+  const { rows, length, saved } = list;
   const newPlaces = useMemo(
-    () =>
-      places.data
-        ? missingPaths(
-            rows.filter(({ problem }) => !problem).map(pathOfRow),
-            placeIdsByPath(places.data),
-          )
-        : [],
+    () => (places.data ? findNewPlaces(rows, places.data) : []),
     [rows, places.data],
   );
-  const problems = list.problem ? [] : rows.filter(({ problem }) => problem);
-  const tooMany = rows.length * length > MAX_BULK_QUESTIONS;
-  const isReadable = rows.length > 0 && !list.problem && !tooMany;
 
   return (
     <div className="flex flex-col gap-6">
@@ -115,12 +80,7 @@ function ImportQuestionSets() {
                 ({ row: _row, problem: _problem, ...set }) => set,
               ),
             },
-            {
-              onSuccess: () => {
-                setText("");
-                setHeaderChoice(null);
-              },
-            },
+            { onSuccess: clear },
           );
         }}
       >
@@ -128,10 +88,9 @@ function ImportQuestionSets() {
           <Switch
             checked={withAnswers}
             disabled={save.isPending}
-            onCheckedChange={(checked) => {
-              save.reset();
-              setWithAnswers(checked);
-            }}
+            onCheckedChange={(checked) =>
+              change(() => setWithAnswers(checked))
+            }
           />
           Cevaplar da var
         </label>
@@ -143,36 +102,17 @@ function ImportQuestionSets() {
               : "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir ve her sütunda bir soru vardır. Soru olmayan sütunları aşağıda değiştirebilirsiniz."
           }
           rows={8}
-          value={text}
-          readOnly={save.isPending}
-          onValueChange={(value: string) => {
-            setText(value);
-            if (!value.trim()) setHeaderChoice(null);
-            if (!save.isPending) save.reset();
-          }}
+          {...textProps}
         />
-        {table.length > 0 && (
-          <ColumnsCard
-            hasHeader={hasHeader}
-            disabled={save.isPending}
-            onHeaderChange={(checked) => {
-              save.reset();
-              setHeaderChoice(checked);
-            }}
-          >
+        {list.columns.length > 0 && (
+          <ColumnsCard {...headerProps}>
             {PLACE_LEVELS.map((level) => (
               <SourceFields
                 key={level}
                 label={PART_LABELS[level]}
-                source={sources[level]}
-                columns={columns}
                 valueLabel={VALUE_LABELS[level]}
-                saved={{ label: SAVED_LABELS[level], names: saved[level] }}
-                disabled={save.isPending}
-                onChange={(source) => {
-                  save.reset();
-                  setChoices({ ...choices, [level]: source });
-                }}
+                saved={{ label: SAVED_LABELS[level], names: saved[level] ?? [] }}
+                {...sourceProps(level)}
               />
             ))}
             <Muted>
@@ -180,10 +120,10 @@ function ImportQuestionSets() {
                 ? "Kalan sütunların ne olduğunu seçin. Sorular soldan sağa sıralanır; ilk cevap ilk sorunun, ikinci cevap ikinci sorunundur."
                 : "Kalan sütunların ne olduğunu seçin. Sorular soldan sağa sıralanır."}
             </Muted>
-            {list.columns.map(({ column, role }) => (
+            {list.setColumns.map(({ column, role }) => (
               <SelectField
                 key={column}
-                label={columns[column]!.label}
+                label={list.columns[column]!.label}
                 items={(["text", "modelAnswer", "skip"] as const)
                   .filter((value) => withAnswers || value !== "modelAnswer")
                   .map((value) => ({
@@ -194,8 +134,9 @@ function ImportQuestionSets() {
                 disabled={save.isPending}
                 onValueChange={(value) => {
                   if (!value || value === role) return;
-                  save.reset();
-                  setRoles({ ...roles, [column]: value as SetColumnRole });
+                  change(() =>
+                    setRoles({ ...roles, [column]: value as SetColumnRole }),
+                  );
                 }}
               />
             ))}
@@ -206,17 +147,17 @@ function ImportQuestionSets() {
             {list.problem}
           </Message>
         )}
-        {tooMany && (
+        {list.tooMany && (
           <Message status="danger" role="alert">
             Bir seferde en çok {MAX_BULK_QUESTIONS} soru eklenebilir. Listede{" "}
-            {rows.length * length} soru var; listeyi bölün.
+            {list.count} soru var; listeyi bölün.
           </Message>
         )}
-        {problems.length > 0 && (
+        {list.problems.length > 0 && (
           <Message status="warning" role="status">
             Bütün setlerde aynı sayıda soru olmalı. Eklemeden önce şu satırları
             ya da sütun seçimini düzeltin:{" "}
-            {listProblems(problems)}.
+            {listProblems(list.problems)}.
           </Message>
         )}
         {newPlaces.length > 0 && (
@@ -235,23 +176,18 @@ function ImportQuestionSets() {
               ` Aynı yerde aynı sorularla zaten kayıtlı olan ${save.data.skipped} set atlandı.`}
           </Message>
         )}
-        {isReadable && <p>Her satır {length} soruluk bir set.</p>}
+        {list.isReadable && <p>Her satır {length} soruluk bir set.</p>}
         <div>
           <Button
             type="submit"
             variant="solid"
-            disabled={
-              save.isPending ||
-              !places.data ||
-              !isReadable ||
-              problems.length > 0
-            }
+            disabled={!canSave}
           >
             {rows.length > 0 ? `${rows.length} seti ekle` : "Setleri ekle"}
           </Button>
         </div>
       </form>
-      {isReadable && (
+      {list.isReadable && (
         <Table
           label="Önizleme"
           columns={[

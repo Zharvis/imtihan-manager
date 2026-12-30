@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { z } from "zod";
-import { missingPaths, placeIdsByPath } from "../../../../shared/place-paths.ts";
 import {
   MAX_BULK_QUESTIONS,
   type BulkQuestionsInput,
@@ -18,29 +17,17 @@ import { Message } from "../../../components/ui/status.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
-import { listPaths, pathNames } from "../../../lib/places.ts";
+import { listProblems } from "../../../lib/pasted-list.ts";
+import { listPaths } from "../../../lib/places.ts";
 import { placesQuery } from "../../../lib/queries.ts";
 import {
-  countColumns,
-  guessSources,
-  listProblems,
-  looksLikeHeader,
-  matchPlaces,
-  pathOfRow,
+  findNewPlaces,
   QUESTION_PARTS,
-  readQuestions,
-  readTable,
-  usableChoices,
-  withPlace,
+  questionList,
   type QuestionPart,
-  type Source,
-  type Sources,
 } from "../../../lib/question-rows.ts";
-import {
-  columnItems,
-  PART_LABELS,
-  SAVED_LABELS,
-} from "../../../lib/source-columns.ts";
+import { PART_LABELS, SAVED_LABELS } from "../../../lib/source-columns.ts";
+import { usePastedList } from "../../../lib/use-pasted-list.ts";
 
 export const Route = createFileRoute("/_authed/_admin/questions/import")({
   validateSearch: z.object({
@@ -60,48 +47,21 @@ function ImportQuestions() {
   const { place: placeId } = Route.useSearch();
   const organization = useOrganization();
   const places = useQuery(placesQuery(organization.id));
-  const [text, setText] = useState("");
-  const [headerChoice, setHeaderChoice] = useState<boolean | null>(null);
-  const [choices, setChoices] = useState<Partial<Sources>>({});
   const save = useOrgMutation((json: BulkQuestionsInput) =>
     request(parseResponse(api.questions.bulk.$post({ json }))),
   );
 
-  const table = useMemo(() => readTable(text), [text]);
-  const columnCount = countColumns(table);
-  const hasHeader = headerChoice ?? looksLikeHeader(table);
-  const { sources, saved } = useMemo(() => {
-    const chosen: Sources = {
-      ...withPlace(
-        guessSources(table, hasHeader),
-        placeId ? pathNames(places.data ?? [], placeId) : [],
-      ),
-      ...usableChoices(choices, columnCount),
-    };
-    return matchPlaces(chosen, table, hasHeader, places.data ?? []);
-  }, [table, columnCount, hasHeader, choices, placeId, places.data]);
-  const rows = useMemo(
-    () => readQuestions(table, sources, hasHeader),
-    [table, sources, hasHeader],
+  const kind = useMemo(
+    () => questionList(places.data, placeId),
+    [places.data, placeId],
   );
+  const { list, clear, canSave, textProps, headerProps, sourceProps } =
+    usePastedList(kind, save);
+  const { rows, saved } = list;
   const newPlaces = useMemo(
-    () =>
-      places.data
-        ? missingPaths(
-            rows.filter(({ problem }) => !problem).map(pathOfRow),
-            placeIdsByPath(places.data),
-          )
-        : [],
+    () => (places.data ? findNewPlaces(rows, places.data) : []),
     [rows, places.data],
   );
-
-  const problems = rows.filter(({ problem }) => problem);
-  const tooMany = rows.length > MAX_BULK_QUESTIONS;
-  const columns = columnItems(table);
-  const choose = (part: QuestionPart, source: Source) => {
-    save.reset();
-    setChoices({ ...choices, [part]: source });
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -119,12 +79,7 @@ function ImportQuestions() {
                 ({ row: _row, problem: _problem, ...question }) => question,
               ),
             },
-            {
-              onSuccess: () => {
-                setText("");
-                setHeaderChoice(null);
-              },
-            },
+            { onSuccess: clear },
           );
         }}
       >
@@ -132,52 +87,36 @@ function ImportQuestions() {
           label="Soru listesi"
           description="Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Başlık satırı yoksa sütunlar alan, ders, konu, soru, örnek cevap sırasıyla okunur; daha az sütun varsa son sütun sorudur. Listede olmayan bir alanı, dersi ya da konuyu aşağıda elle yazabilirsiniz."
           rows={8}
-          value={text}
-          readOnly={save.isPending}
-          onValueChange={(value: string) => {
-            setText(value);
-            if (!value.trim()) setHeaderChoice(null);
-            if (!save.isPending) save.reset();
-          }}
+          {...textProps}
         />
-        {table.length > 0 && (
-          <ColumnsCard
-            hasHeader={hasHeader}
-            disabled={save.isPending}
-            onHeaderChange={(checked) => {
-              save.reset();
-              setHeaderChoice(checked);
-            }}
-          >
+        {list.columns.length > 0 && (
+          <ColumnsCard {...headerProps}>
             {QUESTION_PARTS.map((part) => (
               <SourceFields
                 key={part}
                 label={PART_LABELS[part]}
                 required={part === "text"}
-                source={sources[part]}
-                columns={columns}
                 valueLabel={VALUE_LABELS[part]}
                 saved={
                   part === "text" || part === "modelAnswer"
                     ? undefined
-                    : { label: SAVED_LABELS[part], names: saved[part] }
+                    : { label: SAVED_LABELS[part], names: saved[part] ?? [] }
                 }
-                disabled={save.isPending}
-                onChange={(source) => choose(part, source)}
+                {...sourceProps(part)}
               />
             ))}
           </ColumnsCard>
         )}
-        {tooMany && (
+        {list.tooMany && (
           <Message status="danger" role="alert">
             Bir seferde en çok {MAX_BULK_QUESTIONS} soru eklenebilir. Listede{" "}
             {rows.length} soru var; listeyi bölün.
           </Message>
         )}
-        {problems.length > 0 && (
+        {list.problems.length > 0 && (
           <Message status="warning" role="status">
             Eklemeden önce şu satırları ya da sütun seçimini düzeltin:{" "}
-            {listProblems(problems)}.
+            {listProblems(list.problems)}.
           </Message>
         )}
         {newPlaces.length > 0 && (
@@ -199,19 +138,13 @@ function ImportQuestions() {
           <Button
             type="submit"
             variant="solid"
-            disabled={
-              save.isPending ||
-              !places.data ||
-              rows.length === 0 ||
-              problems.length > 0 ||
-              tooMany
-            }
+            disabled={!canSave}
           >
             {rows.length > 0 ? `${rows.length} soruyu ekle` : "Soruları ekle"}
           </Button>
         </div>
       </form>
-      {rows.length > 0 && !tooMany && (
+      {list.isReadable && (
         <Table
           label="Önizleme"
           columns={[

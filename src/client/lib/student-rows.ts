@@ -1,11 +1,17 @@
-import { bulkStudentRowSchema } from "../../shared/schemas/student.ts";
+import { nameKey } from "../../shared/names.ts";
+import {
+  bulkStudentRowSchema,
+  MAX_BULK_STUDENTS,
+} from "../../shared/schemas/student.ts";
 import {
   countColumns,
   readSource,
-  splitCells,
+  splitRows,
+  type ListKind,
+  type PastedRow,
   type Source,
   type TableRow,
-} from "./question-rows.ts";
+} from "./pasted-list.ts";
 
 export const STUDENT_PARTS = [
   "firstName",
@@ -20,10 +26,7 @@ export type StudentSources = Record<StudentPart, Source>;
 
 type Column = StudentPart | "fullName";
 
-export interface StudentRow extends Record<StudentPart, string> {
-  row: number;
-  problem: string | null;
-}
+export interface StudentRow extends PastedRow, Record<StudentPart, string> {}
 
 const HEADERS: Record<string, Column> = {
   ad: "firstName",
@@ -57,10 +60,10 @@ const namesStudents = (columns: (Column | undefined)[]) =>
   columns.some((column) => column?.endsWith("Name") && column !== "className");
 
 /** Reads rows copied from a spreadsheet, or typed with commas or semicolons. */
-export function readStudentTable(text: string): TableRow[] {
+function readStudentTable(text: string): TableRow[] {
   const separator =
     (["\t", ";"] as const).find((mark) => text.includes(mark)) ?? ",";
-  return splitCells(text, separator)
+  return splitRows(text, separator)
     .map(({ row, cells }) => ({
       row,
       // Typed quotes can have spaces around them, which splitting leaves alone.
@@ -70,7 +73,7 @@ export function readStudentTable(text: string): TableRow[] {
 }
 
 /** Whether the first row names the columns. */
-export const looksLikeStudentHeader = (table: TableRow[]) =>
+const looksLikeStudentHeader = (table: TableRow[]) =>
   namesStudents(readHeader(table));
 
 function defaultColumns(rows: TableRow[]): Column[] {
@@ -84,7 +87,7 @@ function defaultColumns(rows: TableRow[]): Column[] {
 }
 
 /** Finds the columns by their header, or else by their order. */
-export function guessStudentSources(
+function guessStudentSources(
   table: TableRow[],
   hasHeader: boolean,
 ): StudentSources {
@@ -110,16 +113,16 @@ export function guessStudentSources(
 const columnOf = (source: Source) =>
   source && "column" in source ? source.column : null;
 
-export function readStudents(
-  table: TableRow[],
+function readStudents(
+  data: TableRow[],
   sources: StudentSources,
-  { hasHeader, needsClass }: { hasHeader: boolean; needsClass: boolean },
+  needsClass: boolean,
 ): StudentRow[] {
   const isJoined =
     sources.firstName !== null &&
     (!sources.lastName ||
       columnOf(sources.lastName) === columnOf(sources.firstName));
-  return table.slice(hasHeader ? 1 : 0).map(({ row, cells }) => {
+  return data.map(({ row, cells }) => {
     const name = readSource(sources.firstName, cells);
     // The last word is the surname, so second names stay with the first.
     const [, first, last] = (isJoined && /^(.*)\s+(\S+)$/s.exec(name)) || [
@@ -148,3 +151,48 @@ function findProblem(
     ? null
     : "Metin çok uzun";
 }
+
+type SavedClass = { name: string };
+
+/** A renamed class is still the same if only case or spacing changed. */
+function matchClass(sources: StudentSources, classes: SavedClass[]) {
+  const names = classes.map(({ name }) => name);
+  const saved = { className: names };
+  const { className: source } = sources;
+  if (!source || !("value" in source) || !source.saved) {
+    return { sources, saved };
+  }
+  const value = names.includes(source.value)
+    ? source.value
+    : names.find((name) => nameKey(name) === nameKey(source.value));
+  const className = value === undefined ? null : { value, saved: true };
+  return { sources: { ...sources, className }, saved };
+}
+
+/** The classes the usable rows name that don't exist yet. */
+export function findNewClasses(rows: StudentRow[], classes: SavedClass[]) {
+  const known = new Set(classes.map(({ name }) => nameKey(name)));
+  const added = new Map<string, string>();
+  for (const { className, problem } of rows) {
+    const key = nameKey(className);
+    if (problem || !key || known.has(key) || added.has(key)) continue;
+    added.set(key, className);
+  }
+  return [...added.values()];
+}
+
+/** One student per row. Each needs a class of its own unless there's one for all. */
+export const studentList = (
+  classes: SavedClass[] | undefined,
+  { needsClass }: { needsClass: boolean },
+): ListKind<StudentSources, { rows: StudentRow[] }> => ({
+  split: readStudentTable,
+  looksLikeHeader: looksLikeStudentHeader,
+  guessSources: guessStudentSources,
+  matchSaved: (sources) => matchClass(sources, classes ?? []),
+  read: (rows, sources) => ({
+    rows: readStudents(rows, sources, needsClass),
+  }),
+  max: MAX_BULK_STUDENTS,
+  isLoaded: classes !== undefined,
+});
