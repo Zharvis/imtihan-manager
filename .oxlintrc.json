@@ -7,6 +7,7 @@
   ],
   "rules": {
     "react/rules-of-hooks": "error",
+    "typescript/no-import-type-side-effects": "error",
     "react/only-export-components": [
       "warn",
       {
@@ -21,6 +22,37 @@
       ],
       "rules": {
         "react/only-export-components": "off"
+      }
+    },
+    {
+      "files": [
+        "src/client/**",
+        "src/shared/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tanstack/react-router",
+                "importNames": [
+                  "Link"
+                ],
+                "message": "Use AppLink or ButtonLink from components/ui. Agents can't see a bare Link."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/server/**"
+                ],
+                "allowTypeImports": true,
+                "message": "The client bundle must not contain server code. Use import type."
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -42,6 +74,22 @@
                   "@ui-sdk/**"
                 ],
                 "message": "Use src/client/components/ui, and wrap a missing component there first."
+              },
+              {
+                "group": [
+                  "**/server/**"
+                ],
+                "allowTypeImports": true,
+                "message": "The client bundle must not contain server code. Use import type."
+              }
+            ],
+            "paths": [
+              {
+                "name": "@tanstack/react-router",
+                "importNames": [
+                  "Link"
+                ],
+                "message": "Use AppLink or ButtonLink from components/ui. Agents can't see a bare Link."
               }
             ]
           }
