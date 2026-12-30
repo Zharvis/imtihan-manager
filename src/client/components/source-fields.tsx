@@ -1,20 +1,56 @@
-import type { QuestionPart, Source } from "../lib/question-rows.ts";
-import { PART_LABELS } from "../lib/source-columns.ts";
+import type { ReactNode } from "react";
+import type { Source } from "../lib/question-rows.ts";
 import { SelectField, TextField } from "./fields.tsx";
+import { Checkbox } from "./ui/checkbox.tsx";
+import { FieldLegend, FieldSet } from "./ui/field.tsx";
 
 const NONE = "none";
 const TYPED = "typed";
 
+/** The card where an import's columns are matched to what they hold. */
+export function ColumnsCard({
+  hasHeader,
+  disabled,
+  onHeaderChange,
+  children,
+}: {
+  hasHeader: boolean;
+  disabled: boolean;
+  onHeaderChange: (hasHeader: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <FieldSet card>
+      <FieldLegend>Sütunlar</FieldLegend>
+      <label className="flex items-center gap-2">
+        <Checkbox
+          checked={hasHeader}
+          disabled={disabled}
+          onCheckedChange={(checked) => onHeaderChange(checked === true)}
+        />
+        İlk satır başlık
+      </label>
+      {children}
+    </FieldSet>
+  );
+}
+
 /** Where one part of a list comes from: a column, one typed value or nowhere. */
 export function SourceFields({
-  part,
+  label,
+  required = false,
+  noneLabel = "Boş bırak",
   source,
   columns,
   valueLabel,
   disabled,
   onChange,
 }: {
-  part: QuestionPart;
+  label: string;
+  /** Set for a part that must have a source. */
+  required?: boolean;
+  /** What having no source means. */
+  noneLabel?: string;
   source: Source;
   columns: { value: string; label: string }[];
   /** Set for a part that can be typed once for the whole list. */
@@ -31,13 +67,13 @@ export function SourceFields({
   return (
     <>
       <SelectField
-        label={PART_LABELS[part]}
+        label={label}
         items={[
-          ...(part === "text" ? [] : [{ value: NONE, label: "Boş bırak" }]),
+          ...(required ? [] : [{ value: NONE, label: noneLabel }]),
           ...(valueLabel ? [{ value: TYPED, label: "Elle yaz" }] : []),
           ...columns,
         ]}
-        value={part === "text" && !source ? null : selected}
+        value={required && !source ? null : selected}
         disabled={disabled}
         onValueChange={(value) => {
           if (!value || value === selected) return;

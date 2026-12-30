@@ -1,4 +1,6 @@
 import { countColumns, type QuestionPart, type TableRow } from "./question-rows.ts";
+import type { SetColumnRole } from "./set-rows.ts";
+import type { StudentPart } from "./student-rows.ts";
 
 export const PART_LABELS: Record<QuestionPart, string> = {
   text: "Soru metni",
@@ -6,6 +8,19 @@ export const PART_LABELS: Record<QuestionPart, string> = {
   field: "Alan",
   course: "Ders",
   topic: "Konu",
+};
+
+export const STUDENT_PART_LABELS: Record<StudentPart, string> = {
+  firstName: "Ad",
+  lastName: "Soyad",
+  className: "Sınıf",
+  studentNumber: "Numara",
+};
+
+export const SET_COLUMN_LABELS: Record<SetColumnRole, string> = {
+  text: "Soru",
+  modelAnswer: "Cevap",
+  skip: "Kullanma",
 };
 
 const shorten = (text: string) =>

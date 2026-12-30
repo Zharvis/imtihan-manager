@@ -1,13 +1,26 @@
 import { bulkStudentRowSchema } from "../../shared/schemas/student.ts";
+import {
+  countColumns,
+  readSource,
+  type Source,
+  type TableRow,
+} from "./question-rows.ts";
 
-type Column = "firstName" | "lastName" | "fullName" | "studentNumber" | "className";
+export const STUDENT_PARTS = [
+  "firstName",
+  "lastName",
+  "className",
+  "studentNumber",
+] as const;
+export type StudentPart = (typeof STUDENT_PARTS)[number];
 
-export interface StudentRow {
-  line: number;
-  firstName: string;
-  lastName: string;
-  studentNumber: string;
-  className: string;
+/** Without a source of its own, the last name is split off the first name's. */
+export type StudentSources = Record<StudentPart, Source>;
+
+type Column = StudentPart | "fullName";
+
+export interface StudentRow extends Record<StudentPart, string> {
+  row: number;
   problem: string | null;
 }
 
@@ -34,61 +47,104 @@ const HEADERS: Record<string, Column> = {
   sınıfşube: "className",
 };
 
-const readHeader = (cells: string[]) => {
-  const columns = cells.map(
+const readHeader = (table: TableRow[]) =>
+  (table[0]?.cells ?? []).map(
     (cell) => HEADERS[cell.toLocaleLowerCase("tr").replace(/[^\p{L}]/gu, "")],
   );
-  return columns.some((column) => column?.endsWith("Name") && column !== "className")
-    ? columns
-    : null;
-};
 
-function defaultColumns(cells: string[]): Column[] {
-  const joinedName = !cells[1] || /\d/.test(cells[1]);
-  return joinedName && /\s/.test(cells[0] ?? "")
-    ? ["fullName", "className", "studentNumber"]
-    : ["firstName", "lastName", "className", "studentNumber"];
-}
+const namesStudents = (columns: (Column | undefined)[]) =>
+  columns.some((column) => column?.endsWith("Name") && column !== "className");
 
 /** Reads rows copied from a spreadsheet, or typed with commas or semicolons. */
-export function parseStudentRows(text: string, needsClass: boolean): StudentRow[] {
+export function readStudentTable(text: string): TableRow[] {
   const separator = ["\t", ";"].find((mark) => text.includes(mark)) ?? ",";
-  const lines = text
+  return text
     .split(/\r\n|\r|\n/)
     .map((line, index) => ({
-      line: index + 1,
+      row: index + 1,
       cells: line
         .split(separator)
         .map((cell) => cell.trim().replace(/^"(.*)"$/, "$1").trim()),
     }))
     .filter(({ cells }) => cells.some(Boolean));
+}
 
-  const header = lines[0] ? readHeader(lines[0].cells) : null;
-  return (header ? lines.slice(1) : lines).map(({ line, cells }) => {
-    const columns = header ?? defaultColumns(cells);
-    const cell = (column: Column) => cells[columns.indexOf(column)] ?? "";
+/** Whether the first row names the columns. */
+export const looksLikeStudentHeader = (table: TableRow[]) =>
+  namesStudents(readHeader(table));
+
+function defaultColumns(rows: TableRow[]): Column[] {
+  const joined = rows.filter(
+    ({ cells }) =>
+      /\s/.test(cells[0] ?? "") && (!cells[1] || /\d/.test(cells[1])),
+  );
+  return joined.length > rows.length / 2
+    ? ["fullName", "className", "studentNumber"]
+    : ["firstName", "lastName", "className", "studentNumber"];
+}
+
+/** Finds the columns by their header, or else by their order. */
+export function guessStudentSources(
+  table: TableRow[],
+  hasHeader: boolean,
+): StudentSources {
+  const header = hasHeader ? readHeader(table) : [];
+  const columns = namesStudents(header)
+    ? header
+    : defaultColumns(table.slice(hasHeader ? 1 : 0));
+  const find = (part: Column): Source => {
+    const column = columns.indexOf(part);
+    return column >= 0 && column < countColumns(table) ? { column } : null;
+  };
+  const names = { firstName: find("firstName"), lastName: find("lastName") };
+  const fullName = find("fullName");
+  return {
+    ...(fullName && !(names.firstName && names.lastName)
+      ? { firstName: fullName, lastName: null }
+      : names),
+    className: find("className"),
+    studentNumber: find("studentNumber"),
+  };
+}
+
+const columnOf = (source: Source) =>
+  source && "column" in source ? source.column : null;
+
+export function readStudents(
+  table: TableRow[],
+  sources: StudentSources,
+  { hasHeader, needsClass }: { hasHeader: boolean; needsClass: boolean },
+): StudentRow[] {
+  const isJoined =
+    sources.firstName !== null &&
+    (!sources.lastName ||
+      columnOf(sources.lastName) === columnOf(sources.firstName));
+  return table.slice(hasHeader ? 1 : 0).map(({ row, cells }) => {
+    const name = readSource(sources.firstName, cells);
     // The last word is the surname, so second names stay with the first.
-    const [, first, last] = /^(.*)\s+(\S+)$/.exec(cell("fullName")) ?? [
+    const [, first, last] = (isJoined && /^(.*)\s+(\S+)$/.exec(name)) || [
       "",
-      cell("fullName"),
-      "",
+      name,
+      isJoined ? "" : readSource(sources.lastName, cells),
     ];
-    const row = {
-      firstName: cell("firstName") || first!,
-      lastName: cell("lastName") || last!,
-      studentNumber: cell("studentNumber"),
-      className: cell("className"),
+    const student = {
+      firstName: first!,
+      lastName: last!,
+      className: readSource(sources.className, cells),
+      studentNumber: readSource(sources.studentNumber, cells),
     };
-    return { line, ...row, problem: findProblem(row, needsClass) };
+    return { row, ...student, problem: findProblem(student, needsClass) };
   });
 }
 
 function findProblem(
-  row: Omit<StudentRow, "line" | "problem">,
+  student: Record<StudentPart, string>,
   needsClass: boolean,
 ) {
-  if (!row.firstName) return "Ad eksik";
-  if (!row.lastName) return "Soyad eksik";
-  if (needsClass && !row.className) return "Sınıf eksik";
-  return bulkStudentRowSchema.safeParse(row).success ? null : "Metin çok uzun";
+  if (!student.firstName) return "Ad eksik";
+  if (!student.lastName) return "Soyad eksik";
+  if (needsClass && !student.className) return "Sınıf eksik";
+  return bulkStudentRowSchema.safeParse(student).success
+    ? null
+    : "Metin çok uzun";
 }

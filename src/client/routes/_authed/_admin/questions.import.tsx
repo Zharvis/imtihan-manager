@@ -11,11 +11,9 @@ import {
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { TextareaField } from "../../../components/fields.tsx";
 import { Muted, PageHeader } from "../../../components/page.tsx";
-import { SourceFields } from "../../../components/source-fields.tsx";
+import { ColumnsCard, SourceFields } from "../../../components/source-fields.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { Checkbox } from "../../../components/ui/checkbox.tsx";
-import { FieldLegend, FieldSet } from "../../../components/ui/field.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
@@ -31,6 +29,7 @@ import {
   QUESTION_PARTS,
   readQuestions,
   readTable,
+  usableChoices,
   withPlace,
   type QuestionPart,
   type Source,
@@ -72,19 +71,14 @@ function ImportQuestions() {
   const table = useMemo(() => readTable(text), [text]);
   const columnCount = countColumns(table);
   const hasHeader = headerChoice ?? looksLikeHeader(table);
-  const sources = useMemo(() => {
-    // A choice from an earlier list can point past this one's columns.
-    const usable = Object.entries(choices).filter(
-      ([, source]) =>
-        !source || !("column" in source) || source.column < columnCount,
-    );
+  const sources = useMemo((): Sources => {
     return {
       ...withPlace(
         guessSources(table, hasHeader),
         placeId ? pathNames(places.data ?? [], placeId) : [],
       ),
-      ...Object.fromEntries(usable),
-    } as Sources;
+      ...usableChoices(choices, columnCount),
+    };
   }, [table, columnCount, hasHeader, choices, placeId, places.data]);
   const rows = useMemo(
     () => readQuestions(table, sources, hasHeader),
@@ -147,23 +141,19 @@ function ImportQuestions() {
           }}
         />
         {table.length > 0 && (
-          <FieldSet card>
-            <FieldLegend>Sütunlar</FieldLegend>
-            <label className="flex items-center gap-2">
-              <Checkbox
-                checked={hasHeader}
-                disabled={save.isPending}
-                onCheckedChange={(checked) => {
-                  save.reset();
-                  setHeaderChoice(checked === true);
-                }}
-              />
-              İlk satır başlık
-            </label>
+          <ColumnsCard
+            hasHeader={hasHeader}
+            disabled={save.isPending}
+            onHeaderChange={(checked) => {
+              save.reset();
+              setHeaderChoice(checked);
+            }}
+          >
             {QUESTION_PARTS.map((part) => (
               <SourceFields
                 key={part}
-                part={part}
+                label={PART_LABELS[part]}
+                required={part === "text"}
                 source={sources[part]}
                 columns={columns}
                 valueLabel={VALUE_LABELS[part]}
@@ -171,7 +161,7 @@ function ImportQuestions() {
                 onChange={(source) => choose(part, source)}
               />
             ))}
-          </FieldSet>
+          </ColumnsCard>
         )}
         {tooMany && (
           <Message status="danger" role="alert">

@@ -5,19 +5,24 @@ import {
   readTable,
   type PlaceSources,
 } from "../../src/client/lib/question-rows.js";
-import { readSets } from "../../src/client/lib/set-rows.js";
+import { readSets, type SetColumnRole } from "../../src/client/lib/set-rows.js";
 
 const nowhere = { field: "", course: "", topic: "" };
 
-function read(text: string, withAnswers: boolean, chosen?: PlaceSources) {
+function read(
+  text: string,
+  withAnswers: boolean,
+  chosen?: PlaceSources,
+  choices?: Record<number, SetColumnRole>,
+) {
   const table = readTable(text);
   const hasHeader = looksLikeHeader(table);
   const sources = chosen ?? guessPlaceSources(table, hasHeader);
-  return readSets(table, { withAnswers, hasHeader, sources });
+  return readSets(table, { withAnswers, hasHeader, sources, choices });
 }
 
 test("reads each row as a set, with answers beside their questions", () => {
-  expect(read("Q1\tA1\tQ2\tA2\t\nQ3\tA3\tQ4\tA4", true)).toEqual({
+  expect(read("Q1\tA1\tQ2\tA2\t\nQ3\tA3\tQ4\tA4", true)).toMatchObject({
     length: 2,
     problem: null,
     rows: [
@@ -76,12 +81,17 @@ test("names what a row is missing", () => {
 });
 
 test("refuses columns that can't make a set", () => {
-  expect(read("Q1\tA1\tQ2", true).problem).toContain("3 sütun");
+  expect(read("Q1\tA1\tQ2", true).problem).toContain("2 soru ve 1 cevap");
   expect(read("Q1\tA1", true).problem).toContain("en az 2 soru");
   expect(read(Array(21).fill("Q").join("\t"), false).problem).toContain(
     "en çok 20 soru",
   );
-  expect(read("", true)).toEqual({ length: 0, rows: [], problem: null });
+  expect(read("", true)).toEqual({
+    length: 0,
+    columns: [],
+    rows: [],
+    problem: null,
+  });
 });
 
 test("leaves the columns of places out of the questions", () => {
@@ -100,6 +110,34 @@ test("leaves the columns of places out of the questions", () => {
   const named = read("Alan\t1. soru\t2. soru\nDin\tQ1\tQ2", false);
   expect(named.length).toBe(2);
   expect(named.rows[0]!.field).toBe("Din");
+});
+
+test("takes chosen roles, and alternates the columns after them", () => {
+  const questions = [
+    { text: "Q1", modelAnswer: "A1" },
+    { text: "Q2", modelAnswer: "A2" },
+  ];
+  const skipped = read("7\tQ1\tA1\tQ2\tA2", true, undefined, { 0: "skip" });
+  expect(skipped.problem).toBeNull();
+  expect(skipped.rows[0]!.questions).toEqual(questions);
+  const grouped = read("Q1\tQ2\tA1\tA2", true, undefined, {
+    1: "text",
+    2: "modelAnswer",
+    3: "modelAnswer",
+  });
+  expect(grouped.rows[0]!.questions).toEqual(questions);
+});
+
+test("follows a header that names the questions", () => {
+  const text = "No\tSoru 1\tSoru 2\tCevap 1\tCevap 2\n7\tQ1\tQ2\tA1\tA2";
+  expect(read(text, true).rows[0]!.questions).toEqual([
+    { text: "Q1", modelAnswer: "A1" },
+    { text: "Q2", modelAnswer: "A2" },
+  ]);
+  expect(read(text, false).rows[0]!.questions).toEqual([
+    { text: "Q1", modelAnswer: "" },
+    { text: "Q2", modelAnswer: "" },
+  ]);
 });
 
 test("a place needs the ones above it", () => {

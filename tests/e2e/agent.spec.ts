@@ -139,6 +139,8 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByRole("button", { name: "2 öğrenciyi ekle" })).toBeDisabled();
   await run(page, [[list, "setValue", "Ece\tKurt\t\t41\nEfe\tAk\t7-D"]]);
   await expect(page.getByText("yeni oluşturulacak: 7-D")).toBeVisible();
+  await run(page, [["Numara", "setValue", "Boş bırak"]]);
+  await run(page, [["Numara", "setValue", "4. sütun: 41"]]);
   await readLabels(page);
   await run(page, [["2 öğrenciyi ekle", "press"]]);
   await expect(page.getByText("2 öğrenci eklendi.")).toBeVisible();
@@ -251,6 +253,9 @@ test("an agent can use every page, and asks before it matters", async ({
     ["Soru seti listesi", "setValue", "Sevr nedir?\tNeden uygulanmadı?"],
   ]);
   await expect(page.getByText("Her satır 2 soruluk bir set.")).toBeVisible();
+  await run(page, [["1. sütun: Sevr nedir?", "setValue", "Kullanma"]]);
+  await expect(page.getByText("Bir sette en az 2 soru olmalı")).toBeVisible();
+  await run(page, [["1. sütun: Sevr nedir?", "setValue", "Soru"]]);
   await run(page, [["Alan", "setValue", "Elle yaz"]]);
   await run(page, [["Tüm setlerin alanı", "setValue", "Tarih"]]);
   await readLabels(page);

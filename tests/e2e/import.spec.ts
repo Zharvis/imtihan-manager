@@ -25,6 +25,26 @@ test("students are added by pasting a list", async ({ page }) => {
   await page.getByRole("link", { name: "Sınıflar", exact: true }).click();
   await page.getByRole("link", { name: "7-D" }).click();
   await expect(page.getByRole("link", { name: "Efe Ak" })).toBeVisible();
+
+  // Columns in another order are chosen by hand.
+  await page.getByRole("link", { name: "Öğrenci listesi yapıştır" }).click();
+  await list.fill("1\tTaş\tCan");
+  await choose(page, "Soyad", "2. sütun: Taş");
+  await page.getByRole("combobox", { name: "Ad", exact: true }).click();
+  await page.getByRole("option", { name: "3. sütun: Can" }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Sınıf", exact: true }).click();
+  await page.getByRole("option", { name: "Boş bırak" }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("table", { name: "Önizleme" })
+      .getByRole("row")
+      .nth(1)
+      .getByRole("cell"),
+  ).toHaveText(["1", "Can", "Taş", "7-D", "Otomatik"]);
+  await page.getByRole("button", { name: "1 öğrenciyi ekle" }).click();
+  await expect(page.getByText("1 öğrenci eklendi.")).toBeVisible();
   await page.getByRole("link", { name: "Sınıflar", exact: true }).click();
   await page.getByRole("link", { name: "7-C" }).click();
   await expect(page.getByRole("link", { name: "Ece Kurt" })).toBeVisible();

@@ -4,6 +4,7 @@ import { modelAnswer, questionText } from "../../shared/schemas/question.ts";
 import {
   countColumns,
   findPlaceProblem,
+  readHeader,
   readSource,
   type PlaceSources,
   type TableRow,
@@ -15,21 +16,30 @@ export interface SetRow extends Record<PlaceLevel, string> {
   problem: string | null;
 }
 
+export type SetColumnRole = "text" | "modelAnswer" | "skip";
+
+export interface SetColumn {
+  column: number;
+  role: SetColumnRole;
+}
+
 interface Options {
-  /** Each question's column is followed by its answer's. */
   withAnswers: boolean;
   hasHeader: boolean;
   /** Their columns aren't read as questions. */
   sources: PlaceSources;
+  /** What the admin chose for a column, by its index. */
+  choices?: Record<number, SetColumnRole>;
 }
 
-/** Reads one question set per row. Every set in a list has the same length. */
-export function readSets(
+/**
+ * What each column that holds no place is. Without a choice or a header that
+ * names the questions, a question's column is followed by its answer's.
+ */
+function readColumns(
   table: TableRow[],
-  { withAnswers, hasHeader, sources }: Options,
-): { length: number; rows: SetRow[]; problem: string | null } {
-  const data = table.slice(hasHeader ? 1 : 0);
-  if (data.length === 0) return { length: 0, rows: [], problem: null };
+  { withAnswers, hasHeader, sources, choices = {} }: Options,
+): SetColumn[] {
   const placeColumns = new Set(
     PLACE_LEVELS.flatMap((level) => {
       const source = sources[level];
@@ -44,33 +54,71 @@ export function readSets(
   const last = available.findLastIndex((column) =>
     table.some(({ cells }) => cells[column]),
   );
-  const columns = available.slice(0, last + 1);
-  const width = withAnswers ? 2 : 1;
-  const length = Math.ceil(columns.length / width);
+  const header = hasHeader ? readHeader(table) : [];
+  const isNamed =
+    header.filter((part) => part === "text").length >= SET_LENGTH.min;
+
+  let previous: SetColumnRole = "modelAnswer";
+  return available.slice(0, last + 1).map((column) => {
+    const part = header[column];
+    const named = part === "text" || part === "modelAnswer" ? part : "skip";
+    const next =
+      withAnswers && previous === "text" ? "modelAnswer" : "text";
+    const wanted = choices[column] ?? (isNamed ? named : next);
+    const role = wanted === "modelAnswer" && !withAnswers ? "skip" : wanted;
+    if (role !== "skip") previous = role;
+    return { column, role };
+  });
+}
+
+/** Reads one question set per row. Every set in a list has the same length. */
+export function readSets(
+  table: TableRow[],
+  options: Options,
+): {
+  length: number;
+  columns: SetColumn[];
+  rows: SetRow[];
+  problem: string | null;
+} {
+  const { withAnswers, hasHeader, sources } = options;
+  const columns = readColumns(table, options);
+  const data = table.slice(hasHeader ? 1 : 0);
+  if (data.length === 0) {
+    return { length: 0, columns, rows: [], problem: null };
+  }
+  const columnsOf = (wanted: SetColumnRole) =>
+    columns.filter(({ role }) => role === wanted).map(({ column }) => column);
+  const questions = columnsOf("text");
+  const answers = columnsOf("modelAnswer");
 
   const rows = data.map(({ row, cells }) => {
-    const read = (index: number) => cells[columns[index]!] ?? "";
     const set = {
       field: readSource(sources.field, cells),
       course: readSource(sources.course, cells),
       topic: readSource(sources.topic, cells),
-      questions: Array.from({ length }, (_, index) => ({
-        text: read(index * width),
-        modelAnswer: withAnswers ? read(index * width + 1) : "",
+      questions: questions.map((column, index) => ({
+        text: cells[column] ?? "",
+        modelAnswer: cells[answers[index] ?? -1] ?? "",
       })),
     };
     return { row, ...set, problem: findProblem(set, withAnswers) };
   });
   return {
-    length,
+    length: questions.length,
+    columns,
     rows,
-    problem: findListProblem(columns.length, length, width),
+    problem: findListProblem(questions.length, answers.length, withAnswers),
   };
 }
 
-function findListProblem(columns: number, length: number, width: number) {
-  if (columns % width !== 0) {
-    return `Listede sorular ve cevaplar için ${columns} sütun var, ama her sorunun yanında bir cevap sütunu olmalı. Listede cevap yoksa “Cevaplar da var” ayarını kapatın.`;
+function findListProblem(
+  length: number,
+  answers: number,
+  withAnswers: boolean,
+) {
+  if (withAnswers && answers !== length) {
+    return `Listede ${length} soru ve ${answers} cevap sütunu var, ama her sorunun bir cevap sütunu olmalı. Sütun seçimini düzeltin. Listede cevap yoksa “Cevaplar da var” ayarını kapatın.`;
   }
   if (length < SET_LENGTH.min) {
     return `Bir sette en az ${SET_LENGTH.min} soru olmalı. Her soru ayrı bir sütunda durmalı.`;

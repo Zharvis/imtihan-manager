@@ -96,9 +96,13 @@ test("a question set goes from the bank or a list to a result", async ({
   await answers.click();
   // A column can hold the place instead, and is no question then.
   await list.fill("Tarih\tKim?\tO\tNe?\tBu\tNerede?\tOrada");
-  await expect(page.getByText("7 sütun var")).toBeVisible();
+  await expect(page.getByText("4 soru ve 3 cevap sütunu var")).toBeVisible();
   await choose(page, "Alan", "1. sütun: Tarih");
   await choose(page, "Ders", "Boş bırak");
+  await expect(page.getByText("Her satır 3 soruluk bir set.")).toBeVisible();
+  // A column that is nothing of the set can be left out.
+  await list.fill("Tarih\tKim?\tO\tNe?\tBu\tNerede?\tOrada\tNot");
+  await choose(page, "8. sütun: Not", "Kullanma");
   await expect(page.getByText("Her satır 3 soruluk bir set.")).toBeVisible();
   await page.getByRole("button", { name: "1 seti ekle" }).click();
   await expect(page.getByText("1 soru seti eklendi.")).toBeVisible();
