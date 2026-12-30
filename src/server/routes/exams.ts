@@ -15,7 +15,10 @@ import {
   examSections,
   examSlots,
   exams,
+  linkSets,
   questions,
+  questionSets,
+  slotLinks,
   slotQuestions,
   students,
 } from "../db/schema.js";
@@ -23,9 +26,12 @@ import { ApiError, deleteUnused, notFound } from "../errors.js";
 import {
   assertCanFill,
   checkExam,
+  groupSlots,
   loadClassIds,
+  loadLinkSets,
   loadSections,
   loadSlotQuestions,
+  lockSetsOfExam,
 } from "../exam-structure.js";
 import {
   requireAdmin,
@@ -42,6 +48,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
     organizationId: string,
     classIds: string[],
     questionIds: string[],
+    setIds: string[],
   ) {
     if (classIds.length > 0) {
       const [row] = await db
@@ -65,9 +72,24 @@ export function createExamRoutes(auth: Auth, db: Database) {
           and(
             eq(questions.organizationId, organizationId),
             inArray(questions.id, questionIds),
+            isNull(questions.setId),
           ),
         );
       if (row!.found !== questionIds.length) {
+        throw new ApiError(400, "invalid_reference");
+      }
+    }
+    if (setIds.length > 0) {
+      const [row] = await db
+        .select({ found: count() })
+        .from(questionSets)
+        .where(
+          and(
+            eq(questionSets.organizationId, organizationId),
+            inArray(questionSets.id, setIds),
+          ),
+        );
+      if (row!.found !== setIds.length) {
         throw new ApiError(400, "invalid_reference");
       }
     }
@@ -155,20 +177,30 @@ export function createExamRoutes(auth: Auth, db: Database) {
         .from(exams)
         .where(ownedExam(id, organizationId));
       if (!exam) throw notFound();
-      const [classIds, sections, picked] = await Promise.all([
+      const [classIds, sections, picked, pickedSets] = await Promise.all([
         loadClassIds(db, organizationId, id),
         loadSections(db, organizationId, id),
         loadSlotQuestions(db, organizationId, id),
+        loadLinkSets(db, organizationId, id),
       ]);
       return c.json({
         ...exam,
         classIds,
         sections: sections.map((section) => ({
           ...section,
-          slots: section.slots.map((slot) => ({
-            ...slot,
-            questions: picked(slot.id),
-          })),
+          slots: groupSlots(section.slots).map(({ linkId, slots }) =>
+            linkId === null
+              ? {
+                  id: slots[0]!.id,
+                  maxPoints: slots[0]!.maxPoints,
+                  questions: picked(slots[0]!.id),
+                }
+              : {
+                  id: linkId,
+                  linkedPoints: slots.map(({ maxPoints }) => maxPoints),
+                  sets: pickedSets(linkId),
+                },
+          ),
         })),
       });
     })
@@ -208,10 +240,22 @@ export function createExamRoutes(auth: Auth, db: Database) {
         const organizationId = c.get("organizationId");
         const questionIds = new Set(
           sections.flatMap(({ slots }) =>
-            slots.flatMap((slot) => slot.questionIds),
+            slots.flatMap((slot) =>
+              "questionIds" in slot ? slot.questionIds : [],
+            ),
           ),
         );
-        await assertReferences(organizationId, classIds, [...questionIds]);
+        const setIds = new Set(
+          sections.flatMap(({ slots }) =>
+            slots.flatMap((slot) => ("setIds" in slot ? slot.setIds : [])),
+          ),
+        );
+        await assertReferences(
+          organizationId,
+          classIds,
+          [...questionIds],
+          [...setIds],
+        );
 
         await db.transaction(async (tx) => {
           await lockDraft(tx, id, organizationId);
@@ -256,13 +300,42 @@ export function createExamRoutes(auth: Auth, db: Database) {
                 title: section.title,
               })
               .returning({ id: examSections.id });
-            for (const [slotPosition, slot] of section.slots.entries()) {
+            let slotPosition = 0;
+            for (const slot of section.slots) {
+              if ("linkedPoints" in slot) {
+                const [link] = await tx
+                  .insert(slotLinks)
+                  .values({ organizationId, sectionId: row!.id })
+                  .returning({ id: slotLinks.id });
+                const linkId = link!.id;
+                for (const maxPoints of slot.linkedPoints) {
+                  await tx.insert(examSlots).values({
+                    organizationId,
+                    sectionId: row!.id,
+                    linkId,
+                    position: slotPosition++,
+                    maxPoints,
+                  });
+                }
+                if (slot.setIds.length > 0) {
+                  await tx
+                    .insert(linkSets)
+                    .values(
+                      slot.setIds.map((setId) => ({
+                        organizationId,
+                        linkId,
+                        setId,
+                      })),
+                    );
+                }
+                continue;
+              }
               const [slotRow] = await tx
                 .insert(examSlots)
                 .values({
                   organizationId,
                   sectionId: row!.id,
-                  position: slotPosition,
+                  position: slotPosition++,
                   maxPoints: slot.maxPoints,
                 })
                 .returning({ id: examSlots.id });
@@ -291,6 +364,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
         const organizationId = c.get("organizationId");
         await db.transaction(async (tx) => {
           await lockDraft(tx, id, organizationId);
+          await lockSetsOfExam(tx, organizationId, id);
           const { problems } = await checkExam(tx, organizationId, id);
           if (problems.length > 0) throw new ApiError(409, "exam_not_ready");
           await tx

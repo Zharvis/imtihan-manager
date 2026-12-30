@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import type { DrawStatus } from "../shared/schemas/attempt.js";
 import type { Criterion } from "../shared/scoring.js";
 import type { Database } from "./db/index.js";
 import {
@@ -6,7 +7,10 @@ import {
   draws,
   examSections,
   examSlots,
+  linkSets,
   questions,
+  questionSets,
+  slotLinks,
   slotQuestions,
 } from "./db/schema.js";
 import { matchSlots } from "./slot-matching.js";
@@ -16,7 +20,6 @@ interface SelectionContext {
   attemptId: string;
   examId: string;
   studentId: string;
-  slotId: string;
   /** Whether the slot already has a question, which is being replaced. */
   isReroll: boolean;
 }
@@ -28,7 +31,7 @@ interface SelectionContext {
  */
 export async function selectQuestion(
   db: Database,
-  { organizationId, attemptId, examId, slotId, isReroll }: SelectionContext,
+  { organizationId, attemptId, examId, slotId, isReroll }: SelectionContext & { slotId: string },
 ) {
   const attemptDraws = await db
     .select({
@@ -61,32 +64,16 @@ export async function selectQuestion(
     )
     .orderBy(sql`random()`);
 
-  const drawn = new Set(attemptDraws.map(({ questionId }) => questionId));
-  const filled = new Set(
-    attemptDraws
-      .filter(({ status }) => status === "open" || status === "scored")
-      .map((draw) => draw.slotId),
-  );
-  const undrawn = picked.filter(({ questionId }) => !drawn.has(questionId));
-  const candidates = undrawn
-    .filter((row) => row.slotId === slotId)
-    .map(({ questionId }) => questionId);
-  const others = [
-    ...Map.groupBy(
-      undrawn.filter((row) => row.slotId !== slotId && !filled.has(row.slotId)),
-      (row) => row.slotId,
-    ).values(),
-  ].map((rows) => rows.map(({ questionId }) => questionId));
-
-  const fillable = matchSlots(others).filled;
-  const harmless = candidates.find(
-    (candidate) =>
-      matchSlots(others.map((ids) => ids.filter((id) => id !== candidate)))
-        .filled === fillable,
-  );
-  // Only when a question was archived mid-attempt can an empty slot have none
-  // that is harmless. One of the slots goes without either way.
-  const chosen = harmless ?? (isReroll ? undefined : candidates[0]);
+  const chosen = choose({
+    picked: picked.map((row) => ({ slot: row.slotId, option: row.questionId })),
+    draws: attemptDraws.map((draw) => ({
+      slot: draw.slotId,
+      option: draw.questionId,
+      status: draw.status,
+    })),
+    slot: slotId,
+    isReroll,
+  });
   if (!chosen) return undefined;
   const [question] = await db
     .select()
@@ -98,6 +85,101 @@ export async function selectQuestion(
       ),
     );
   return question;
+}
+
+/** The same rule for linked slots, which get a whole question set. */
+export async function selectSet(
+  db: Database,
+  {
+    organizationId,
+    attemptId,
+    examId,
+    linkId,
+    isReroll,
+  }: SelectionContext & { linkId: string },
+) {
+  const attemptDraws = await db
+    .select({
+      linkId: examSlots.linkId,
+      setId: draws.setId,
+      status: draws.status,
+    })
+    .from(draws)
+    .innerJoin(examSlots, eq(examSlots.id, draws.slotId))
+    .where(
+      and(
+        eq(draws.attemptId, attemptId),
+        eq(draws.organizationId, organizationId),
+      ),
+    );
+  const picked = await db
+    .select({ slot: linkSets.linkId, option: linkSets.setId })
+    .from(linkSets)
+    .innerJoin(questionSets, eq(questionSets.id, linkSets.setId))
+    .innerJoin(slotLinks, eq(slotLinks.id, linkSets.linkId))
+    .innerJoin(examSections, eq(examSections.id, slotLinks.sectionId))
+    .where(
+      and(
+        eq(examSections.examId, examId),
+        eq(linkSets.organizationId, organizationId),
+        isNull(questionSets.archivedAt),
+      ),
+    )
+    .orderBy(sql`random()`);
+  return choose({
+    picked,
+    draws: attemptDraws.flatMap((draw) =>
+      draw.linkId && draw.setId
+        ? [{ slot: draw.linkId, option: draw.setId, status: draw.status }]
+        : [],
+    ),
+    slot: linkId,
+    isReroll,
+  });
+}
+
+/**
+ * The first option for the slot that wasn't drawn before and takes nothing the
+ * other empty slots need. Linked slots count as one slot, and a set as one
+ * option. Pass `picked` in random order.
+ */
+function choose({
+  picked,
+  draws: attemptDraws,
+  slot,
+  isReroll,
+}: {
+  picked: { slot: string; option: string }[];
+  draws: { slot: string; option: string; status: DrawStatus }[];
+  slot: string;
+  isReroll: boolean;
+}) {
+  const drawn = new Set(attemptDraws.map(({ option }) => option));
+  const filled = new Set(
+    attemptDraws
+      .filter(({ status }) => status === "open" || status === "scored")
+      .map((draw) => draw.slot),
+  );
+  const undrawn = picked.filter(({ option }) => !drawn.has(option));
+  const candidates = undrawn
+    .filter((row) => row.slot === slot)
+    .map(({ option }) => option);
+  const others = [
+    ...Map.groupBy(
+      undrawn.filter((row) => row.slot !== slot && !filled.has(row.slot)),
+      (row) => row.slot,
+    ).values(),
+  ].map((rows) => rows.map(({ option }) => option));
+
+  const fillable = matchSlots(others).filled;
+  const harmless = candidates.find(
+    (candidate) =>
+      matchSlots(others.map((ids) => ids.filter((id) => id !== candidate)))
+        .filled === fillable,
+  );
+  // Only when something was archived mid-attempt can an empty slot have none
+  // that is harmless. One of the slots goes without either way.
+  return harmless ?? (isReroll ? undefined : candidates[0]);
 }
 
 export function loadCriteria(

@@ -4,11 +4,15 @@ import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../../components/page.tsx";
 import { formatPoints, joinNames } from "../../../lib/format.ts";
+import { slotRange } from "../../../lib/labels.ts";
 import { useOrganization } from "../../../lib/organization.ts";
+import { bankSet } from "../../../lib/places.ts";
+import { slotPoints, withNumbers } from "../../../lib/slots.ts";
 import {
   classesQuery,
   examQuery,
   placesQuery,
+  questionSetsQuery,
   questionsQuery,
 } from "../../../lib/queries.ts";
 
@@ -23,9 +27,24 @@ function ExamPage() {
   const classes = useQuery(classesQuery(organization.id));
   const places = useQuery(placesQuery(organization.id));
   const questions = useQuery(questionsQuery(organization.id));
+  const sets = useQuery(questionSetsQuery(organization.id));
+  const archivedSets = useQuery(questionSetsQuery(organization.id, true));
 
-  if (!exam.data || !classes.data || !places.data || !questions.data) {
-    const error = exam.error ?? classes.error ?? places.error ?? questions.error;
+  if (
+    !exam.data ||
+    !classes.data ||
+    !places.data ||
+    !questions.data ||
+    !sets.data ||
+    !archivedSets.data
+  ) {
+    const error =
+      exam.error ??
+      classes.error ??
+      places.error ??
+      questions.error ??
+      sets.error ??
+      archivedSets.error;
     return error ? <ErrorMessage error={error} /> : <p>Yükleniyor…</p>;
   }
   if (exam.data.status === "draft") {
@@ -36,16 +55,25 @@ function ExamPage() {
           ...exam.data,
           sections: exam.data.sections.map((section) => ({
             ...section,
-            slots: section.slots.map((slot) => ({
-              id: slot.id,
-              maxPoints: slot.maxPoints,
-              questionIds: slot.questions.map(({ id }) => id),
-            })),
+            slots: section.slots.map((slot) =>
+              "sets" in slot
+                ? {
+                    id: slot.id,
+                    linkedPoints: slot.linkedPoints,
+                    setIds: slot.sets.map(({ id }) => id),
+                  }
+                : {
+                    id: slot.id,
+                    maxPoints: slot.maxPoints,
+                    questionIds: slot.questions.map(({ id }) => id),
+                  },
+            ),
           })),
         }}
         classes={classes.data}
         places={places.data}
         questions={questions.data}
+        sets={[...sets.data, ...archivedSets.data].map(bankSet)}
       />
     );
   }
@@ -53,7 +81,7 @@ function ExamPage() {
   const { title, classIds, sections } = exam.data;
   const total = sections
     .flatMap(({ slots }) => slots)
-    .reduce((sum, slot) => sum + (slot.maxPoints ?? 0), 0);
+    .reduce((sum, slot) => sum + slotPoints(slot), 0);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={title}>
@@ -79,26 +107,71 @@ function ExamPage() {
             <bdi>{section.title}</bdi>
           </SectionTitle>
           <ol className="flex flex-col gap-3">
-            {section.slots.map((slot, index) => (
-              <li key={slot.id}>
-                {index + 1}. soru{" "}
-                <Muted>
-                  {formatPoints(slot.maxPoints ?? 0)} puan ·{" "}
-                  {slot.questions.length} sorudan biri çekilir
-                </Muted>
-                <ul className="list-inside list-disc wrap-anywhere">
-                  {slot.questions.map(({ id, text, archived }) => (
-                    <li key={id}>
-                      <bdi>{text}</bdi>
-                      {archived && <Muted> · arşivde, çekilmez</Muted>}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+            {withNumbers(section.slots).map(({ slot, first }) =>
+              "sets" in slot ? (
+                <LinkedSlots key={slot.id} slot={slot} first={first} />
+              ) : (
+                <li key={slot.id}>
+                  {first}. soru{" "}
+                  <Muted>
+                    {formatPoints(slot.maxPoints ?? 0)} puan ·{" "}
+                    {slot.questions.length} sorudan biri çekilir
+                  </Muted>
+                  <ul className="list-inside list-disc wrap-anywhere">
+                    {slot.questions.map(({ id, text, archived }) => (
+                      <li key={id}>
+                        <bdi>{text}</bdi>
+                        {archived && <Muted> · arşivde, çekilmez</Muted>}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ),
+            )}
           </ol>
         </section>
       ))}
     </div>
+  );
+}
+
+function LinkedSlots({
+  slot,
+  first,
+}: {
+  slot: {
+    linkedPoints: (number | null)[];
+    sets: {
+      id: string;
+      title: string | null;
+      archived: boolean;
+      questions: { id: string; text: string }[];
+    }[];
+  };
+  first: number;
+}) {
+  return (
+    <li>
+      {slotRange(first, slot.linkedPoints.length)} soru{" "}
+      <Muted>
+        {slot.linkedPoints.map((points) => formatPoints(points ?? 0)).join(" + ")}{" "}
+        puan · {slot.sets.length} soru setinden biri çekilir
+      </Muted>
+      <ul className="list-inside list-disc wrap-anywhere">
+        {slot.sets.map(({ id, title, archived, questions }) => (
+          <li key={id}>
+            {title ? <bdi>{title}</bdi> : "Adsız set"}
+            {archived && <Muted> · arşivde, çekilmez</Muted>}
+            <ol className="ml-6 list-inside list-decimal">
+              {questions.map((question) => (
+                <li key={question.id}>
+                  <bdi>{question.text}</bdi>
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 }

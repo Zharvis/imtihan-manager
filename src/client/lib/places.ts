@@ -1,4 +1,5 @@
 import type { PlaceLevel } from "../../shared/schemas/place.ts";
+import { setName } from "../../shared/schemas/question-set.ts";
 import { includesText, joinNames } from "./format.ts";
 
 export interface Place {
@@ -8,13 +9,46 @@ export interface Place {
   name: string;
   /** Directly in it, archived ones included. */
   questionCount: number;
+  setCount: number;
 }
 
 export interface BankQuestion {
   id: string;
   text: string;
   placeId: string | null;
+  /** Where searching looks, if not just in the text. */
+  searchText?: string;
 }
+
+/** A question set as a row of the bank, named by its title or first question. */
+export interface BankSet extends BankQuestion {
+  length: number;
+  archived: boolean;
+}
+
+export const bankSet = (set: {
+  id: string;
+  title: string | null;
+  placeId: string | null;
+  archivedAt: string | null;
+  questions: { text: string }[];
+}): BankSet => ({
+  id: set.id,
+  text: setName(set),
+  placeId: set.placeId,
+  searchText: [set.title, ...set.questions.map(({ text }) => text)].join("\n"),
+  length: set.questions.length,
+  archived: set.archivedAt !== null,
+});
+
+/** Like "3 soru ve 1 soru seti". */
+export const countText = (questions: number, sets: number) =>
+  [
+    (questions > 0 || sets === 0) && `${questions} soru`,
+    sets > 0 && `${sets} soru seti`,
+  ]
+    .filter(Boolean)
+    .join(" ve ");
 
 /** What the tree can show besides a place's ID. */
 export const ALL = "all";
@@ -70,4 +104,6 @@ export function questionsIn<T extends BankQuestion>(
 export const searchQuestions = <T extends BankQuestion>(
   questions: T[],
   search: string,
-) => questions.filter(({ text }) => includesText(text, search));
+) => questions.filter(({ text, searchText }) =>
+    includesText(searchText ?? text, search),
+  );

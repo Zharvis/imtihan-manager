@@ -9,9 +9,13 @@ const API_ERRORS: Record<ErrorCode, string> = {
   exam_not_ready: "Sınavda giderilmesi gereken eksikler var.",
   exam_not_available: "Bu sınav henüz kullanıma açılmadı.",
   exam_cannot_fill:
-    "Sınavın bazı sıralarına yetecek etkin soru kalmamış. Önce arşivlenen sorularını geri alın.",
+    "Sınavın bazı sıralarına yetecek etkin soru ya da soru seti kalmamış. Önce arşivlenenleri geri alın.",
   question_needed:
     "Bu soru olmadan oluşturulmuş bir sınavın soruları yetmiyor. Önce o sınavı arşivleyin.",
+  set_needed:
+    "Bu set olmadan oluşturulmuş bir sınavın soru setleri yetmiyor. Önce o sınavı arşivleyin.",
+  set_in_exam:
+    "Bu set oluşturulmuş bir sınavda kullanılıyor. Soru eklenemez, çıkarılamaz ve sırası değiştirilemez.",
   place_name_taken: "Aynı yerde bu adda bir kayıt zaten var.",
   student_not_in_exam: "Öğrencinin sınıfı bu sınava atanmamış.",
   student_archived: "Öğrenci arşivlenmiş. Önce arşivden çıkarın.",
@@ -22,6 +26,7 @@ const API_ERRORS: Record<ErrorCode, string> = {
   already_drawn: "Bu sıra için zaten bir soru çekildi.",
   draw_closed: "Bu soru değiştirilmiş. Sayfayı yenileyin.",
   no_questions_left: "Bu sıra için çekilecek başka soru kalmadı.",
+  no_sets_left: "Bu sıralar için çekilecek başka soru seti kalmadı.",
   invalid_score: "Puan geçersiz.",
   reset_not_allowed: "Bu hesabın parolası buradan sıfırlanamaz.",
   member_elsewhere:
@@ -69,6 +74,12 @@ export function apiErrorMessage(
 ) {
   if (code === "question_needed" && typeof detail === "string") {
     return `Bu soru olmadan “${detail}” sınavının soruları yetmiyor. Önce sınavı arşivleyin.`;
+  }
+  if (code === "set_needed" && typeof detail === "string") {
+    return `Bu set olmadan “${detail}” sınavının soru setleri yetmiyor. Önce sınavı arşivleyin.`;
+  }
+  if (code === "set_in_exam" && typeof detail === "string") {
+    return `Bu set “${detail}” sınavında kullanılıyor. Soru eklenemez, çıkarılamaz ve sırası değiştirilemez. Farklı sorular için yeni bir set oluşturun.`;
   }
   if (typeof code === "string" && code in API_ERRORS) {
     return API_ERRORS[code as ErrorCode];

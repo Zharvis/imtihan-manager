@@ -3,36 +3,20 @@ import { useNavigate } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useState } from "react";
 import type { QuestionInput } from "../../shared/schemas/question.ts";
-import { criterionPoints, type CriterionKind } from "../../shared/scoring.ts";
 import { api, request } from "../lib/api.ts";
-import { formatPercent } from "../lib/format.ts";
-import { CRITERION_KIND_OPTIONS } from "../lib/labels.ts";
-import { moveItem } from "../lib/list.ts";
 import { useOrganization, useOrgMutation } from "../lib/organization.ts";
-import { placesQuery } from "../lib/queries.ts";
 import { UNCATEGORIZED } from "../lib/places.ts";
-import { notBlank } from "../lib/validation.ts";
+import { placesQuery } from "../lib/queries.ts";
+import {
+  contentInput,
+  type CriterionDraft,
+  type QuestionContent,
+} from "../lib/question-content.ts";
 import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
-import {
-  NumberField,
-  SelectField,
-  TextareaField,
-  TextField,
-} from "./fields.tsx";
-import { MoveButtons } from "./move-buttons.tsx";
-import { FieldLegend, FieldSet } from "./ui/field.tsx";
-import { Muted, SectionTitle } from "./page.tsx";
 import { PlaceSelect } from "./question-browser.tsx";
+import { QuestionContentFields } from "./question-content.tsx";
 import { Button } from "./ui/button.tsx";
-
-interface CriterionDraft {
-  id: string;
-  label: string;
-  kind: CriterionKind;
-  weight: number | null;
-  maxCount: number | null;
-}
 
 interface QuestionEditorProps {
   question: {
@@ -45,17 +29,17 @@ interface QuestionEditorProps {
   };
 }
 
-let newCriteria = 0;
-
 export function QuestionEditor({ question }: QuestionEditorProps) {
   const organization = useOrganization();
   const navigate = useNavigate();
   const unsavedRef = useUnsavedChanges();
   const places = useQuery(placesQuery(organization.id));
   const [placeId, setPlaceId] = useState(question.placeId);
-  const [text, setText] = useState(question.text);
-  const [modelAnswer, setModelAnswer] = useState(question.modelAnswer ?? "");
-  const [criteria, setCriteria] = useState(question.criteria);
+  const [content, setContent] = useState<QuestionContent>({
+    text: question.text,
+    modelAnswer: question.modelAnswer ?? "",
+    criteria: question.criteria,
+  });
   const save = useOrgMutation(async (json: QuestionInput) => {
     const { id } = question;
     await request<unknown>(
@@ -65,44 +49,23 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
     );
   });
 
-  const weights = criteria.map(({ weight }) => weight ?? 0);
-
-  function changeCriteria(next: CriterionDraft[]) {
-    unsavedRef.current = true;
-    setCriteria(next);
-  }
-  const updateCriterion = (id: string, change: Partial<CriterionDraft>) =>
-    changeCriteria(
-      criteria.map((criterion) =>
-        criterion.id === id ? { ...criterion, ...change } : criterion,
-      ),
-    );
-
   return (
     <form
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        const json: QuestionInput = {
-          placeId,
-          text,
-          modelAnswer,
-          criteria: criteria.map(({ label, kind, weight, maxCount }) => {
-            const base = { label, weight: weight ?? undefined };
-            return kind === "count"
-              ? { ...base, kind, maxCount: maxCount ?? 1 }
-              : { ...base, kind };
-          }),
-        };
-        save.mutate(json, {
-          onSuccess: () => {
-            unsavedRef.current = false;
-            return navigate({
-              to: "/questions",
-              search: { place: placeId ?? UNCATEGORIZED },
-            });
+        save.mutate(
+          { placeId, ...contentInput(content) },
+          {
+            onSuccess: () => {
+              unsavedRef.current = false;
+              return navigate({
+                to: "/questions",
+                search: { place: placeId ?? UNCATEGORIZED },
+              });
+            },
           },
-        });
+        );
       }}
     >
       <ErrorMessage error={places.error} />
@@ -114,121 +77,13 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
           setPlaceId(value);
         }}
       />
-      <TextareaField
-        label="Soru metni"
-        value={text}
-        onValueChange={(value: string) => {
+      <QuestionContentFields
+        value={content}
+        onChange={(next) => {
           unsavedRef.current = true;
-          setText(value);
+          setContent(next);
         }}
-        maxLength={5000}
-        required
       />
-      <TextareaField
-        label="Örnek cevap (isteğe bağlı)"
-        value={modelAnswer}
-        onValueChange={(value: string) => {
-          unsavedRef.current = true;
-          setModelAnswer(value);
-        }}
-        maxLength={10_000}
-      />
-
-      <section className="flex flex-col gap-4">
-        <SectionTitle>Ölçütler (isteğe bağlı)</SectionTitle>
-        <Muted>
-          Ölçüt eklerseniz puan işaretlerden hesaplanır. Yüzdeler, sınavda
-          soruya verilen puandan alınan payı gösterir. Eklemezseniz görevli
-          puanı kendisi verir.
-        </Muted>
-        {criteria.map((criterion, index) => {
-          const position = index + 1;
-          return (
-            <FieldSet key={criterion.id} card>
-              <FieldLegend>
-                {position}. ölçüt
-                {` · ${formatPercent(criterionPoints(criterion.weight ?? 0, weights, 100))}`}
-              </FieldLegend>
-              <TextField
-                label={`${position}. ölçütün adı`}
-                value={criterion.label}
-                onValueChange={(label: string) =>
-                  updateCriterion(criterion.id, { label })
-                }
-                autoComplete="off"
-                {...notBlank}
-              />
-              <div className="flex flex-wrap items-start gap-4">
-                <SelectField
-                  label={`${position}. ölçütün türü`}
-                  items={CRITERION_KIND_OPTIONS}
-                  value={criterion.kind}
-                  onValueChange={(kind) =>
-                    kind &&
-                    updateCriterion(criterion.id, {
-                      kind: kind as CriterionKind,
-                      maxCount:
-                        kind === "count" ? (criterion.maxCount ?? 5) : null,
-                    })
-                  }
-                />
-                {criterion.kind === "count" && (
-                  <NumberField
-                    label={`${position}. ölçütün toplam sayısı`}
-                    min={1}
-                    max={100}
-                    step={1}
-                    value={criterion.maxCount}
-                    onValueChange={(maxCount) =>
-                      updateCriterion(criterion.id, { maxCount })
-                    }
-                  />
-                )}
-                <NumberField
-                  label={`${position}. ölçütün ağırlığı`}
-                  min={0.5}
-                  max={100}
-                  step={0.5}
-                  value={criterion.weight}
-                  onValueChange={(weight) =>
-                    updateCriterion(criterion.id, { weight })
-                  }
-                />
-              </div>
-              <MoveButtons
-                name={`${position}. ölçüt`}
-                index={index}
-                count={criteria.length}
-                onMove={(to) => changeCriteria(moveItem(criteria, index, to))}
-                onRemove={() =>
-                  changeCriteria(
-                    criteria.filter(({ id }) => id !== criterion.id),
-                  )
-                }
-              />
-            </FieldSet>
-          );
-        })}
-        <Button
-          className="self-start"
-          disabled={criteria.length >= 50}
-          onClick={() =>
-            changeCriteria([
-              ...criteria,
-              {
-                id: `new-${newCriteria++}`,
-                label: "",
-                kind: "yes_no",
-                weight: 1,
-                maxCount: null,
-              },
-            ])
-          }
-        >
-          Ölçüt ekle
-        </Button>
-      </section>
-
       <ErrorMessage error={save.error} />
       <Button
         type="submit"

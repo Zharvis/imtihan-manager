@@ -1,5 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
+import type { PgInsertValue } from "drizzle-orm/pg-core";
 import { Hono, type Context } from "hono";
 import {
   attemptFilterSchema,
@@ -34,7 +35,12 @@ import {
   requireTenant,
   type TenantEnv,
 } from "../middleware/auth.js";
-import { loadCriteria, selectQuestion } from "../question-selection.js";
+import {
+  loadCriteria,
+  selectQuestion,
+  selectSet,
+} from "../question-selection.js";
+import { loadSetForDraw } from "../question-sets.js";
 import { listAttempts, loadAttempt } from "../results.js";
 
 type Attempt = typeof attempts.$inferSelect;
@@ -88,7 +94,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
     return draw;
   }
 
-  /** Pass the draw being replaced on a reroll. */
+  /** Pass the draw being replaced on a reroll. Linked slots are filled together. */
   async function drawQuestion(
     tx: Database,
     attempt: Attempt,
@@ -97,7 +103,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
   ) {
     const { organizationId } = attempt;
     const [slot] = await tx
-      .select({ maxPoints: examSlots.maxPoints })
+      .select({ maxPoints: examSlots.maxPoints, linkId: examSlots.linkId })
       .from(examSlots)
       .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
       .where(
@@ -109,14 +115,19 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
       );
     if (!slot || slot.maxPoints === null) throw notFound();
 
-    const question = await selectQuestion(tx, {
+    const context = {
       organizationId,
       attemptId: attempt.id,
       examId: attempt.examId,
       studentId: attempt.studentId,
-      slotId,
       isReroll: replaced !== undefined,
-    });
+    };
+    if (slot.linkId) {
+      const setId = await selectSet(tx, { ...context, linkId: slot.linkId });
+      if (!setId) throw new ApiError(409, "no_sets_left");
+      return drawSet(tx, attempt, slot.linkId, setId, replaced);
+    }
+    const question = await selectQuestion(tx, { ...context, slotId });
     if (!question) throw new ApiError(409, "no_questions_left");
 
     if (replaced) {
@@ -141,6 +152,60 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
       })
       .returning({ id: draws.id });
     return draw!;
+  }
+
+  /** Gives each linked slot its question of the set. Returns the first draw. */
+  async function drawSet(
+    tx: Database,
+    attempt: Attempt,
+    linkId: string,
+    setId: string,
+    replaced?: Draw,
+  ) {
+    const { organizationId } = attempt;
+    if (replaced?.setId) {
+      await tx
+        .update(draws)
+        .set({ status: "rerolled", points: null })
+        .where(
+          and(
+            eq(draws.attemptId, attempt.id),
+            eq(draws.organizationId, organizationId),
+            eq(draws.setId, replaced.setId),
+          ),
+        );
+    }
+    const { name, slots } = await loadSetForDraw(
+      tx,
+      organizationId,
+      linkId,
+      setId,
+    );
+    const values: PgInsertValue<typeof draws>[] = [];
+    for (const [index, { id, maxPoints, question }] of slots.entries()) {
+      if (maxPoints === null) throw notFound();
+      values.push({
+        organizationId,
+        attemptId: attempt.id,
+        examId: attempt.examId,
+        slotId: id,
+        studentId: attempt.studentId,
+        questionId: question.id,
+        setId,
+        questionText: question.text,
+        setTitle: name,
+        modelAnswer: question.modelAnswer,
+        criteria: await loadCriteria(tx, organizationId, question.id),
+        maxPoints,
+        // The history shows the newest first, so this keeps the set's order.
+        drawnAt: sql`now() - ${index}::int * interval '1 microsecond'`,
+      });
+    }
+    const rows = await tx
+      .insert(draws)
+      .values(values)
+      .returning({ id: draws.id });
+    return rows[0]!;
   }
 
   return new Hono<TenantEnv>()

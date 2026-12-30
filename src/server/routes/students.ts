@@ -89,6 +89,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
           .select({
             questionId: draws.questionId,
             questionText: draws.questionText,
+            setTitle: draws.setTitle,
             status: draws.status,
             points: draws.points,
             maxPoints: draws.maxPoints,
@@ -197,6 +198,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
 interface QuestionDraw {
   questionId: string;
   questionText: string;
+  setTitle: string | null;
   status: string;
   points: number | null;
   maxPoints: number;
@@ -215,6 +217,7 @@ function summarizeQuestions(rows: QuestionDraw[]) {
       return {
         questionId: seen[0]!.questionId,
         text: seen[0]!.questionText,
+        setTitle: seen[0]!.setTitle,
         timesSeen: seen.length,
         timesScored: scored.length,
         averagePercent: scored.length > 0 ? total / scored.length : null,

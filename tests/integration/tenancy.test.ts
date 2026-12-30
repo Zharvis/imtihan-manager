@@ -11,6 +11,8 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(() => app?.close());
 
+const setBody = { questions: [{ text: "x" }, { text: "y" }] };
+
 async function createOrgWithExam(name: string) {
   const owner = await app.createOrgWithOwner(name);
   const admin = createClient(app, owner.cookie);
@@ -22,6 +24,7 @@ async function createOrgWithExam(name: string) {
     "POST",
     `/attempts/${attempt.id}/slots/${attempt.slotIds[0]}/draw`,
   );
+  const { id: setId } = await admin("POST", "/question-sets", setBody);
   const { userId } = await app.addMember(owner.organizationId);
   const [examiner] = await app.db
     .select({ id: schema.member.id })
@@ -33,6 +36,7 @@ async function createOrgWithExam(name: string) {
     admin,
     attempt,
     drawId: drawId as string,
+    setId: setId as string,
     memberId: examiner!.id,
   };
 }
@@ -58,6 +62,10 @@ function routesInto(org: Org): [string, string, unknown?][] {
     ["GET", question],
     ["PUT", `${question}/archived`, { archived: true }],
     ["DELETE", question],
+    ["GET", `/question-sets/${org.setId}`],
+    ["PUT", `/question-sets/${org.setId}`, setBody],
+    ["PUT", `/question-sets/${org.setId}/archived`, { archived: true }],
+    ["DELETE", `/question-sets/${org.setId}`],
     ["GET", `/exams/${org.examId}`],
     ["GET", `/exams/${org.examId}/check`],
     ["GET", `/exams/${org.examId}/students`],
@@ -90,6 +98,7 @@ test("one organization can't read, change or delete another's rows", async () =>
     "/students",
     "/places",
     "/questions",
+    "/question-sets",
     "/exams",
     "/attempts",
   ]) {
@@ -102,6 +111,7 @@ test("one organization can't read, change or delete another's rows", async () =>
 
   expect(await b.admin("GET", `/attempts/${b.attempt.id}`)).toEqual(before);
   await b.admin("GET", `/questions/${b.questionIds[0]![0]}`);
+  await b.admin("GET", `/question-sets/${b.setId}`);
 });
 
 test("rows can't point at another organization's rows", async () => {
@@ -125,12 +135,19 @@ test("rows can't point at another organization's rows", async () => {
   for (const move of [
     { ids: mine, placeId: b.placeIds[0] },
     { ids: [mine[0], theirs[0]], placeId: null },
+    { setIds: [a.setId, b.setId], placeId: null },
   ]) {
     await a.admin("POST", "/questions/move", move, 400);
   }
   expect((await a.admin("GET", `/questions/${mine[0]}`)).placeId).toBe(
     a.placeIds[0],
   );
+  const set = { ...setBody, placeId: b.placeIds[0] };
+  await a.admin("POST", "/question-sets", set, 400);
+  await a.admin("PUT", `/question-sets/${a.setId}`, set, 400);
+  const { questions } = await b.admin("GET", `/question-sets/${b.setId}`);
+  const stolen = { questions: [{ id: questions[0].id, text: "x" }, { text: "y" }] };
+  await a.admin("PUT", `/question-sets/${a.setId}`, stolen, 400);
   const under = { name: "x", parentId: b.placeIds[0] };
   await a.admin("POST", "/places", under, 400);
   await a.admin("PUT", `/places/${a.placeIds[0]}`, under, 400);
@@ -146,6 +163,13 @@ test("rows can't point at another organization's rows", async () => {
   const slots = [{ maxPoints: 1, questionIds: [theirs[0]] }];
   const sections = [{ title: "x", slots }];
   await a.admin("PUT", `/exams/${id}`, { ...draft, sections }, 400);
+  const linked = [{ linkedPoints: [1, 1], setIds: [b.setId] }];
+  await a.admin(
+    "PUT",
+    `/exams/${id}`,
+    { ...draft, sections: [{ title: "x", slots: linked }] },
+    400,
+  );
 
   await a.admin(
     "POST",
@@ -194,6 +218,20 @@ test("bulk adding neither reads nor fills another organization's places", async 
   expect(await read()).toEqual(before);
 });
 
+test("bulk adding neither reads nor fills another organization's sets", async () => {
+  const a = await createOrgWithExam("SetsOne");
+  const b = await createOrgWithExam("SetsTwo");
+  const body = { sets: [{ field: "Shared", ...setBody }] };
+  await b.admin("POST", "/question-sets/bulk", body);
+  const before = await b.admin("GET", "/question-sets");
+  expect(await a.admin("POST", "/question-sets/bulk", body)).toEqual({
+    added: 1,
+    skipped: 0,
+    createdPlaces: [["Shared"]],
+  });
+  expect(await b.admin("GET", "/question-sets")).toEqual(before);
+});
+
 test("ignores an organizationId sent by the client", async () => {
   const a = await app.createOrgWithOwner("Five");
   const b = await app.createOrgWithOwner("Six");
@@ -213,11 +251,13 @@ test("every route needs a session", async () => {
     "/students",
     "/places",
     "/questions",
+    "/question-sets",
     "/exams",
     "/attempts",
   ].map((path) => ["GET", path]);
   lists.push(["POST", "/students/bulk", { students: [] }]);
   lists.push(["POST", "/questions/bulk", { questions: [] }]);
+  lists.push(["POST", "/question-sets/bulk", { sets: [] }]);
   for (const [method, path, body] of [...lists, ...routesInto(org)]) {
     const res = await app.request(method, `/api${path}`, { body });
     expect(res.status, `${method} ${path}`).toBe(401);
@@ -274,6 +314,7 @@ test("deleting an organization deletes everything in it", async () => {
     schema.students,
     schema.places,
     schema.questions,
+    schema.questionSets,
     schema.exams,
     schema.slotQuestions,
     schema.attempts,

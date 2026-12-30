@@ -31,6 +31,8 @@ interface QuestionBrowserProps {
   onFilterChange: (filter: string) => void;
   search: string;
   onSearchChange: (search: string) => void;
+  /** What the list holds. A question unless told otherwise. */
+  noun?: string;
   /** Shown under the tree. */
   treeActions?: ReactNode;
   children: ReactNode;
@@ -44,6 +46,7 @@ export function QuestionBrowser({
   onFilterChange,
   search,
   onSearchChange,
+  noun = "soru",
   treeActions,
   children,
 }: QuestionBrowserProps) {
@@ -78,13 +81,14 @@ export function QuestionBrowser({
               onFilterChange(value);
             }}
           >
-            <PlaceRow value={ALL} name="Tüm sorular" count={count(ALL)} />
+            <PlaceRow value={ALL} name="Tüm sorular" count={count(ALL)} noun={noun} />
             <PlaceRow
               value={UNCATEGORIZED}
               name="Kategorisiz"
               count={count(UNCATEGORIZED)}
+              noun={noun}
             />
-            <PlaceRows places={places} parentId={null} count={count} />
+            <PlaceRows places={places} parentId={null} count={count} noun={noun} />
           </Tree>
           {treeActions}
         </div>
@@ -127,15 +131,17 @@ function PlaceRows({
   places,
   parentId,
   count,
+  noun,
 }: {
   places: Place[];
   parentId: string | null;
   count: (id: string) => number;
+  noun: string;
 }) {
   return childrenOf(places, parentId).map(({ id, name }) => (
-    <PlaceRow key={id} value={id} name={name} count={count(id)}>
+    <PlaceRow key={id} value={id} name={name} count={count(id)} noun={noun}>
       {childrenOf(places, id).length > 0 && (
-        <PlaceRows places={places} parentId={id} count={count} />
+        <PlaceRows places={places} parentId={id} count={count} noun={noun} />
       )}
     </PlaceRow>
   ));
@@ -145,11 +151,13 @@ function PlaceRow({
   value,
   name,
   count,
+  noun,
   children,
 }: {
   value: string;
   name: string;
   count: number;
+  noun: string;
   children?: ReactNode;
 }) {
   return (
@@ -161,7 +169,7 @@ function PlaceRow({
         </span>
         <Muted className="shrink-0 text-xs font-normal tabular-nums">
           {count}
-          <span className="sr-only"> soru</span>
+          <span className="sr-only"> {noun}</span>
         </Muted>
       </TreeItemLabel>
       {children && <TreeGroup>{children}</TreeGroup>}

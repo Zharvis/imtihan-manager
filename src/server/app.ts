@@ -14,6 +14,7 @@ import { createExamRoutes } from "./routes/exams.js";
 import { createMeRoutes } from "./routes/me.js";
 import { createMemberRoutes } from "./routes/members.js";
 import { createPlaceRoutes } from "./routes/places.js";
+import { createQuestionSetRoutes } from "./routes/question-sets.js";
 import { createQuestionRoutes } from "./routes/questions.js";
 import { createStudentRoutes } from "./routes/students.js";
 
@@ -54,6 +55,7 @@ function createApiRoutes(auth: Auth, db: Database) {
     .route("/students", createStudentRoutes(auth, db))
     .route("/places", createPlaceRoutes(auth, db))
     .route("/questions", createQuestionRoutes(auth, db))
+    .route("/question-sets", createQuestionSetRoutes(auth, db))
     .route("/exams", createExamRoutes(auth, db))
     .route("/attempts", createAttemptRoutes(auth, db));
 }

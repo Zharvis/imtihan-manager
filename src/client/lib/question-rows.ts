@@ -8,8 +8,9 @@ export type QuestionPart = (typeof QUESTION_PARTS)[number];
 /** A column of the list, or one value for every question. */
 export type Source = { column: number } | { value: string } | null;
 export type Sources = Record<QuestionPart, Source>;
+export type PlaceSources = Record<PlaceLevel, Source>;
 
-interface TableRow {
+export interface TableRow {
   /** As a spreadsheet counts: a cell with line breaks is still one row. */
   row: number;
   cells: string[];
@@ -117,15 +118,40 @@ export function guessSources(table: TableRow[], hasHeader: boolean): Sources {
   };
 }
 
+/** The places a header names. The other columns of a set list are its questions. */
+export function guessPlaceSources(
+  table: TableRow[],
+  hasHeader: boolean,
+): PlaceSources {
+  const header = hasHeader ? readHeader(table) : [];
+  const find = (level: PlaceLevel): Source => {
+    const column = header.indexOf(level);
+    return column >= 0 ? { column } : null;
+  };
+  return {
+    field: find("field"),
+    course: find("course"),
+    topic: find("topic"),
+  };
+}
+
 /** Fills the levels above the list's own columns from a place's path. */
-export function withPlace(sources: Sources, path: PlacePath): Sources {
-  const filled = { ...sources };
+export function withPlace<T extends PlaceSources>(
+  sources: T,
+  path: PlacePath,
+): T {
+  const filled: PlaceSources = { ...sources };
   for (const [depth, level] of PLACE_LEVELS.entries()) {
     const value = path[depth];
     if (sources[level] || value === undefined) break;
     filled[level] = { value };
   }
-  return filled;
+  return { ...sources, ...filled };
+}
+
+export function readSource(source: Source, cells: string[]) {
+  if (!source) return "";
+  return "value" in source ? source.value.trim() : (cells[source.column] ?? "");
 }
 
 export function readQuestions(
@@ -134,13 +160,7 @@ export function readQuestions(
   hasHeader: boolean,
 ): QuestionRow[] {
   return table.slice(hasHeader ? 1 : 0).map(({ row, cells }) => {
-    const read = (part: QuestionPart) => {
-      const source = sources[part];
-      if (!source) return "";
-      return "value" in source
-        ? source.value.trim()
-        : (cells[source.column] ?? "");
-    };
+    const read = (part: QuestionPart) => readSource(sources[part], cells);
     const question = {
       text: read("text"),
       modelAnswer: read("modelAnswer"),
@@ -152,12 +172,18 @@ export function readQuestions(
   });
 }
 
+export function findPlaceProblem(row: Record<PlaceLevel, string>) {
+  if (row.course && !row.field) return "Alan eksik";
+  if (row.topic && !row.course) {
+    return row.field ? "Ders eksik" : "Alan ve ders eksik";
+  }
+  return null;
+}
+
 function findProblem(question: Record<QuestionPart, string>) {
   if (!question.text) return "Soru eksik";
-  if (question.course && !question.field) return "Alan eksik";
-  if (question.topic && !question.course) {
-    return question.field ? "Ders eksik" : "Alan ve ders eksik";
-  }
+  const placeProblem = findPlaceProblem(question);
+  if (placeProblem) return placeProblem;
   return bulkQuestionRowSchema.safeParse(question).success
     ? null
     : "Metin çok uzun";

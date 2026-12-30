@@ -92,13 +92,36 @@ export const places = pgTable(
   ],
 );
 
+// Connected questions that are always asked together. They live in `questions`.
+export const questionSets = pgTable(
+  "question_sets",
+  {
+    id: id(),
+    organizationId: organizationId(),
+    // For all its questions. Null while uncategorized.
+    placeId: uuid("place_id").references(() => places.id),
+    title: text("title"),
+    archivedAt: timestamp("archived_at"),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("question_sets_organizationId_idx").on(table.organizationId),
+    index("question_sets_placeId_idx").on(table.placeId),
+  ],
+);
+
 export const questions = pgTable(
   "questions",
   {
     id: id(),
     organizationId: organizationId(),
-    // A field, course or topic. Null while uncategorized.
+    // A field, course or topic. Null while uncategorized, or in a set.
     placeId: uuid("place_id").references(() => places.id),
+    // Only for a question of a set, which holds its place and is archived whole.
+    setId: uuid("set_id").references(() => questionSets.id, {
+      onDelete: "cascade",
+    }),
+    setPosition: integer("set_position"),
     type: text("type", { enum: QUESTION_TYPES }).notNull().default("basic"),
     text: text("text").notNull(),
     modelAnswer: text("model_answer"),
@@ -108,6 +131,11 @@ export const questions = pgTable(
   (table) => [
     index("questions_organizationId_idx").on(table.organizationId),
     index("questions_placeId_idx").on(table.placeId),
+    index("questions_setId_idx").on(table.setId),
+    check(
+      "questions_set_check",
+      sql`(${table.setId} is null) = (${table.setPosition} is null) and (${table.setId} is null or (${table.placeId} is null and ${table.archivedAt} is null))`,
+    ),
   ],
 );
 
@@ -179,6 +207,22 @@ export const examSections = pgTable(
   ],
 );
 
+// Linked slots: consecutive slots of a section that one question set fills.
+export const slotLinks = pgTable(
+  "slot_links",
+  {
+    id: id(),
+    organizationId: organizationId(),
+    sectionId: uuid("section_id")
+      .notNull()
+      .references(() => examSections.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("slot_links_organizationId_idx").on(table.organizationId),
+    index("slot_links_sectionId_idx").on(table.sectionId),
+  ],
+);
+
 export const examSlots = pgTable(
   "exam_slots",
   {
@@ -187,6 +231,10 @@ export const examSlots = pgTable(
     sectionId: uuid("section_id")
       .notNull()
       .references(() => examSections.id, { onDelete: "cascade" }),
+    // Null for a slot that draws a question of its own.
+    linkId: uuid("link_id").references(() => slotLinks.id, {
+      onDelete: "cascade",
+    }),
     position: integer("position").notNull(),
     // Null in a draft until someone sets it.
     maxPoints: doublePrecision("max_points"),
@@ -194,6 +242,7 @@ export const examSlots = pgTable(
   (table) => [
     index("exam_slots_organizationId_idx").on(table.organizationId),
     index("exam_slots_sectionId_idx").on(table.sectionId),
+    index("exam_slots_linkId_idx").on(table.linkId),
   ],
 );
 
@@ -213,6 +262,25 @@ export const slotQuestions = pgTable(
     primaryKey({ columns: [table.slotId, table.questionId] }),
     index("slot_questions_organizationId_idx").on(table.organizationId),
     index("slot_questions_questionId_idx").on(table.questionId),
+  ],
+);
+
+// The question sets picked for linked slots.
+export const linkSets = pgTable(
+  "link_sets",
+  {
+    organizationId: organizationId(),
+    linkId: uuid("link_id")
+      .notNull()
+      .references(() => slotLinks.id, { onDelete: "cascade" }),
+    setId: uuid("set_id")
+      .notNull()
+      .references(() => questionSets.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.linkId, table.setId] }),
+    index("link_sets_organizationId_idx").on(table.organizationId),
+    index("link_sets_setId_idx").on(table.setId),
   ],
 );
 
@@ -311,9 +379,12 @@ export const draws = pgTable(
     questionId: uuid("question_id")
       .notNull()
       .references(() => questions.id),
+    // The set that was drawn, when the question came from one.
+    setId: uuid("set_id").references(() => questionSets.id),
     status: text("status", { enum: DRAW_STATUSES }).notNull().default("open"),
     // Copies, so editing the question later doesn't change old results.
     questionText: text("question_text").notNull(),
+    setTitle: text("set_title"),
     modelAnswer: text("model_answer"),
     criteria: jsonb("criteria").$type<Criterion[]>().notNull(),
     maxPoints: doublePrecision("max_points").notNull(),
@@ -326,6 +397,7 @@ export const draws = pgTable(
     index("draws_organizationId_idx").on(table.organizationId),
     index("draws_studentId_idx").on(table.studentId),
     index("draws_questionId_idx").on(table.questionId),
+    index("draws_setId_idx").on(table.setId),
     uniqueIndex("draws_attemptId_questionId_idx").on(
       table.attemptId,
       table.questionId,

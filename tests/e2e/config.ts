@@ -27,4 +27,5 @@ export const serverEnv = {
 export const password = "e2e-password-123";
 export const owner = { email: "owner@example.com", orgs: ["Acme", "Globex"] };
 export const agentOwner = { email: "agent@example.com", org: "Umbrella" };
+export const setsOwner = { email: "sets@example.com", org: "Hooli" };
 export const outsider = { email: "outsider@example.com", org: "Initech" };

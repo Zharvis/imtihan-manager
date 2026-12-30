@@ -9,12 +9,9 @@ import {
   type BulkQuestionsInput,
 } from "../../../../shared/schemas/question.ts";
 import { ErrorMessage } from "../../../components/error-message.tsx";
-import {
-  SelectField,
-  TextareaField,
-  TextField,
-} from "../../../components/fields.tsx";
+import { TextareaField } from "../../../components/fields.tsx";
 import { Muted, PageHeader } from "../../../components/page.tsx";
+import { SourceFields } from "../../../components/source-fields.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
@@ -39,6 +36,7 @@ import {
   type Source,
   type Sources,
 } from "../../../lib/question-rows.ts";
+import { columnItems, PART_LABELS } from "../../../lib/source-columns.ts";
 
 export const Route = createFileRoute("/_authed/_admin/questions/import")({
   validateSearch: z.object({
@@ -46,14 +44,6 @@ export const Route = createFileRoute("/_authed/_admin/questions/import")({
   }),
   component: ImportQuestions,
 });
-
-const PART_LABELS: Record<QuestionPart, string> = {
-  text: "Soru metni",
-  modelAnswer: "Örnek cevap",
-  field: "Alan",
-  course: "Ders",
-  topic: "Konu",
-};
 
 /** For the parts that can be one typed value instead of a column. */
 const VALUE_LABELS: Partial<Record<QuestionPart, string>> = {
@@ -63,9 +53,6 @@ const VALUE_LABELS: Partial<Record<QuestionPart, string>> = {
 };
 
 const SHOWN = 10;
-
-const shorten = (text: string) =>
-  text.length > 40 ? `${text.slice(0, 40).trimEnd()}…` : text;
 
 const listPaths = (paths: string[][]) =>
   joinNames(paths.slice(0, SHOWN).map(pathText), ", ") +
@@ -116,13 +103,7 @@ function ImportQuestions() {
 
   const problems = rows.filter(({ problem }) => problem);
   const tooMany = rows.length > MAX_BULK_QUESTIONS;
-  const columns = Array.from({ length: columnCount }, (_, index) => {
-    const sample = table.find(({ cells }) => cells[index])?.cells[index] ?? "";
-    return {
-      value: String(index),
-      label: `${index + 1}. sütun${sample && `: ${shorten(sample)}`}`,
-    };
-  });
+  const columns = columnItems(table);
   const choose = (part: QuestionPart, source: Source) => {
     save.reset();
     setChoices({ ...choices, [part]: source });
@@ -185,6 +166,7 @@ function ImportQuestions() {
                 part={part}
                 source={sources[part]}
                 columns={columns}
+                valueLabel={VALUE_LABELS[part]}
                 disabled={save.isPending}
                 onChange={(source) => choose(part, source)}
               />
@@ -265,64 +247,5 @@ function ImportQuestions() {
         </Table>
       )}
     </div>
-  );
-}
-
-const NONE = "none";
-const TYPED = "typed";
-
-function SourceFields({
-  part,
-  source,
-  columns,
-  disabled,
-  onChange,
-}: {
-  part: QuestionPart;
-  source: Source;
-  columns: { value: string; label: string }[];
-  disabled: boolean;
-  onChange: (source: Source) => void;
-}) {
-  const valueLabel = VALUE_LABELS[part];
-  const typed = source && "value" in source ? source.value : null;
-  const selected = !source
-    ? NONE
-    : "column" in source
-      ? String(source.column)
-      : TYPED;
-  return (
-    <>
-      <SelectField
-        label={PART_LABELS[part]}
-        items={[
-          ...(part === "text" ? [] : [{ value: NONE, label: "Boş bırak" }]),
-          ...(valueLabel ? [{ value: TYPED, label: "Elle yaz" }] : []),
-          ...columns,
-        ]}
-        value={part === "text" && !source ? null : selected}
-        disabled={disabled}
-        onValueChange={(value) => {
-          if (!value || value === selected) return;
-          onChange(
-            value === NONE
-              ? null
-              : value === TYPED
-                ? { value: "" }
-                : { column: Number(value) },
-          );
-        }}
-      />
-      {valueLabel && typed !== null && (
-        <TextField
-          label={valueLabel}
-          autoComplete="off"
-          maxLength={200}
-          value={typed}
-          disabled={disabled}
-          onValueChange={(value: string) => onChange({ value })}
-        />
-      )}
-    </>
   );
 }

@@ -3,7 +3,7 @@ import { PLACE_LEVELS, type PlaceLevel } from "../../shared/schemas/place.ts";
 import { api, request } from "../lib/api.ts";
 import { PLACE_LABELS } from "../lib/labels.ts";
 import { useOrgMutation } from "../lib/organization.ts";
-import { ALL, placePath, subtree, type Place } from "../lib/places.ts";
+import { ALL, countText, placePath, subtree, type Place } from "../lib/places.ts";
 import { notBlank } from "../lib/validation.ts";
 import { ConfirmButton } from "./confirm-button.tsx";
 import { ErrorMessage } from "./error-message.tsx";
@@ -149,14 +149,15 @@ function NameField({
 function describeRemoval(places: Place[], place: Place) {
   const removed = subtree(places, place.id);
   const questions = removed.reduce((sum, row) => sum + row.questionCount, 0);
+  const sets = removed.reduce((sum, row) => sum + row.setCount, 0);
   const below = removed.length - 1;
   const parent = places.find(({ id }) => id === place.parentId);
   return [
     below > 0
       ? `“${place.name}” ve altındaki ${below} kayıt silinir.`
       : `“${place.name}” silinir.`,
-    questions > 0 &&
-      `İçindeki ${questions} soru silinmez, ${parent ? `“${parent.name}” altına taşınır` : "kategorisiz kalır"}.`,
+    questions + sets > 0 &&
+      `İçindeki ${countText(questions, sets)} silinmez, ${parent ? `“${parent.name}” altına taşınır` : "kategorisiz kalır"}.`,
   ]
     .filter(Boolean)
     .join(" ");

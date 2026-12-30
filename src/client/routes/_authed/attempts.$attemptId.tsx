@@ -13,6 +13,7 @@ import { Choice } from "../../components/choice.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { TextareaField } from "../../components/fields.tsx";
+import { SetTitle } from "../../components/set-title.tsx";
 import { Muted, PageHeader, SectionTitle, WrittenText } from "../../components/page.tsx";
 import { Card } from "../../components/ui/card.tsx";
 import { Badge, Message } from "../../components/ui/status.tsx";
@@ -109,7 +110,7 @@ function useAttemptActions(attemptId: string) {
     setUnsaved(next);
   }
 
-  // Questions that were replaced. A score queued behind the reroll is dropped.
+  // Questions that were replaced, a whole set at a time. A score queued behind the reroll is dropped.
   const replacedRef = useRef(new Set<string>());
 
   // Refetching earlier would undo changes still waiting to be saved.
@@ -202,17 +203,19 @@ function useAttemptActions(attemptId: string) {
   const reroll = useMutation({
     mutationKey,
     scope,
-    mutationFn: ({ drawId }: { slotId: string; drawId: string }) =>
+    mutationFn: ({ drawIds }: { slotId: string; drawIds: string[] }) =>
       request(
         parseResponse(
           api.attempts[":id"].draws[":drawId"].reroll.$post({
-            param: { ...param, drawId },
+            param: { ...param, drawId: drawIds[0]! },
           }),
         ),
       ),
-    onSuccess: (_draw, { drawId }) => {
-      replacedRef.current.add(drawId);
-      markUnsaved(drawId, false);
+    onSuccess: (_draw, { drawIds }) => {
+      for (const drawId of drawIds) {
+        replacedRef.current.add(drawId);
+        markUnsaved(drawId, false);
+      }
     },
     onSettled: refresh,
   });
@@ -266,11 +269,20 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
     ),
   );
   const slot = slots[index]!;
+  // A question set fills all of these at once, and is replaced as a whole.
+  const together = slot.linkId
+    ? slots.filter(({ linkId }) => linkId === slot.linkId)
+    : [slot];
+  const togetherIds = together.map(({ id }) => id);
+  const togetherDraws = together.flatMap(({ draw }) => draw ?? []);
+  const showFirst = () => setIndex(slots.indexOf(together[0]!));
   const unscored = slots.filter((candidate) => !isScored(candidate)).length;
   const total = slots.reduce((sum, { draw }) => sum + (draw?.points ?? 0), 0);
   const drawError =
-    (actions.draw.variables === slot.id && actions.draw.error) ||
-    (actions.reroll.variables?.slotId === slot.id && actions.reroll.error) ||
+    (togetherIds.includes(actions.draw.variables ?? "") &&
+      actions.draw.error) ||
+    (togetherIds.includes(actions.reroll.variables?.slotId ?? "") &&
+      actions.reroll.error) ||
     null;
   const isDrawing = actions.draw.isPending || actions.reroll.isPending;
 
@@ -317,6 +329,8 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           <bdi>{slot.sectionTitle}</bdi> · {index + 1}. soru{" "}
           <Muted className="text-sm font-normal">
             · {formatPoints(slot.maxPoints)} puan
+            {slot.linkId &&
+              ` · setin ${together.indexOf(slot) + 1}/${together.length}. sorusu`}
           </Muted>
         </SectionTitle>
         {slot.draw ? (
@@ -324,7 +338,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
             key={slot.draw.id}
             inert={
               actions.reroll.isPending &&
-              actions.reroll.variables.drawId === slot.draw.id
+              actions.reroll.variables.drawIds.includes(slot.draw.id)
             }
             className="flex flex-col gap-4 inert:opacity-60"
           >
@@ -340,22 +354,28 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
             variant="solid"
             className="self-start"
             disabled={isDrawing}
-            onClick={() => actions.draw.mutate(slot.id)}
+            onClick={() =>
+              actions.draw.mutate(slot.id, { onSuccess: showFirst })
+            }
           >
-            Soru çek
+            {slot.linkId ? "Soru seti çek" : "Soru çek"}
           </Button>
         )}
         <ErrorMessage error={drawError} />
         <div className="flex flex-wrap gap-2">
           {slot.draw && (
             <RerollButton
-              draw={slot.draw}
+              draws={togetherDraws}
+              isSet={slot.linkId !== null}
               disabled={isDrawing}
               onReroll={() =>
-                actions.reroll.mutate({
-                  slotId: slot.id,
-                  drawId: slot.draw!.id,
-                })
+                actions.reroll.mutate(
+                  {
+                    slotId: slot.id,
+                    drawIds: togetherDraws.map(({ id }) => id),
+                  },
+                  { onSuccess: showFirst },
+                )
               }
             />
           )}
@@ -435,23 +455,30 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
 }
 
 function RerollButton({
-  draw,
+  draws,
+  isSet,
   disabled,
   onReroll,
 }: {
-  draw: AttemptDraw;
+  /** More than one for a question set. */
+  draws: AttemptDraw[];
+  isSet: boolean;
   disabled: boolean;
   onReroll: () => void;
 }) {
-  const label = "Başka soru çek";
-  const hasScore =
-    draw.points !== null ||
-    draw.note !== "" ||
-    Object.keys(draw.marks).length > 0;
+  const label = isSet ? "Başka set çek" : "Başka soru çek";
+  const hasScore = draws.some(
+    ({ points, note, marks }) =>
+      points !== null || note !== "" || Object.keys(marks).length > 0,
+  );
   if (!hasScore) {
     return (
       <Button
-        data-agent-confirm="Çekilen soruyu değiştirir. Eski soru görülmüş sayılır."
+        data-agent-confirm={
+          isSet
+            ? "Çekilen setin bütün sorularını değiştirir. Eski sorular görülmüş sayılır."
+            : "Çekilen soruyu değiştirir. Eski soru görülmüş sayılır."
+        }
         disabled={disabled}
         onClick={onReroll}
       >
@@ -461,8 +488,12 @@ function RerollButton({
   }
   return (
     <ConfirmButton
-      title="Soru değiştirilsin mi?"
-      description="Bu soruya verdiğiniz puan sayılmaz."
+      title={isSet ? "Soru seti değiştirilsin mi?" : "Soru değiştirilsin mi?"}
+      description={
+        isSet
+          ? "Setin bütün soruları değişir ve verdiğiniz puanlar sayılmaz."
+          : "Bu soruya verdiğiniz puan sayılmaz."
+      }
       confirmLabel="Evet, değiştir"
       disabled={disabled}
       onConfirm={onReroll}
@@ -481,6 +512,7 @@ function DrawPanel({
 }) {
   return (
     <>
+      <SetTitle draw={draw} />
       <WrittenText className="text-xl">{draw.questionText}</WrittenText>
       {draw.modelAnswer && (
         <div>
