@@ -66,7 +66,7 @@ In development, an agent built into the browser can use the app through the brid
 
 ## Commits
 
-Write commit messages and pull request titles as [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `type(optional scope): description`. A pull request is squashed into one commit, and its title becomes the message on `main`.
+Write commit messages and pull request titles as [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `type(optional scope): description`. A pull request is usually squashed into one commit, and its title becomes the message on `main`. It can be rebased instead when each of its commits is a complete change worth keeping on its own. Then every commit message lands on `main`, so each must follow these rules.
 
 - Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`.
 - Start the description with a lowercase imperative verb and say what changes for the user or developer: `feat: let admins create password reset links`.
