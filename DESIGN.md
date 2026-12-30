@@ -16,7 +16,7 @@ A clean, modern SaaS tool: calm, precise and quick.
 
 Avoid gradients, glass effects, glows, colored shadows, illustrations, emoji and oversized marketing headings.
 
-## Color
+## Colors
 
 Rules:
 
@@ -201,14 +201,14 @@ Don't use weights below 400 or above 700.
 
 ## Icons
 
-Most buttons need only text. For the rest, use Lucide shapes as inline SVG in `currentColor`: 16px, stroke width 2, with square line ends to match the icons ui-sdk draws. An icon-only button needs an `aria-label`. They are in `ui/icons.tsx`. No icon package is installed.
+Most buttons need only text. For the rest, use Lucide shapes as inline SVG in `currentColor`: 16px, stroke width 2, with square line ends to match the icons ui-sdk draws. An icon-only button needs an `aria-label`. They are in `src/client/components/ui/icons.tsx`. No icon package is installed.
 
 ## Components
 
 Pages and shared components never import `@ui-sdk/react` or style its parts. They use our wrappers in `src/client/components/ui/`, which hold the tokens, variants, states and transitions once. Lint enforces this.
 
 - **Missing a component?** Wrap it in `ui/` first, with only the parts and variants the app needs, then use the wrapper.
-- **How a wrapper is styled.** ui-sdk's `web.css` gives the base look from the tokens. The wrapper adds only what differs, in Tailwind, with `cva` for variants. Classes that several wrappers share are in `ui/styles.ts`.
+- **How a wrapper is styled.** ui-sdk's `web.css` gives the base look from the tokens. The wrapper adds only what differs, in Tailwind, with `cva` for variants. Classes that several wrappers share are in `src/client/components/ui/styles.ts`.
 - **`className` on a wrapper is for layout**, like width or alignment. A new look is a new variant.
 - **Forms** use the labelled fields in `src/client/components/fields.tsx`, which put the wrappers together with labels and Turkish errors.
 
@@ -248,7 +248,7 @@ The interface is Turkish and stays left to right. What people type can be Arabic
 - **Dark isn't light inverted.** In dark, raised surfaces get lighter, because shadows barely show.
 - **Light is the default.** The picker in the footer switches to dark or to the system's theme, and the browser remembers it. `public/theme.js` applies it before the first paint. Check every UI change in both themes.
 - **`--ui-primary-foreground` must stay set.** ui-sdk's default is `--ui-background`, which would put dark text on blue in the dark theme.
-- **The solid button's hover is overridden** with `--app-primary-hover` in `ui/styles.ts`. In light, ui-sdk fades it towards the background, which makes white text too hard to read.
+- **The solid button's hover is overridden** with `--app-primary-hover` in `src/client/components/ui/styles.ts`. In light, ui-sdk fades it towards the background, which makes white text too hard to read.
 - **Switch themes only with `color-scheme` on `:root`**, as `styles.css` does. `light-dark()` follows it, also where the build rewrites it. Don't use Tailwind's `dark:`, which follows the system.
 - **No `uppercase` class.** Sentence case is the rule, and Turkish capitals go wrong easily: `i` becomes `İ`, `ı` becomes `I`.
 - **Turkish text is long.** Let labels wrap, and don't give text buttons a fixed width.
