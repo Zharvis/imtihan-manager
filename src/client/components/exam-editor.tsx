@@ -1,6 +1,11 @@
 import { parseResponse } from "hono/client";
 import { useState } from "react";
-import { countSlots, MAX_SLOTS } from "../../shared/schemas/exam.ts";
+import { findOwner } from "../../shared/fixed-slots.ts";
+import {
+  countSlots,
+  HEADING_LENGTH,
+  MAX_SLOTS,
+} from "../../shared/schemas/exam.ts";
 import { SET_LENGTH } from "../../shared/schemas/question-set.ts";
 import { api, request } from "../lib/api.ts";
 import { formatPoints } from "../lib/format.ts";
@@ -52,7 +57,13 @@ interface LinkDraft {
   setIds: string[];
 }
 
-type ItemDraft = SlotDraft | LinkDraft;
+/** A fixed slot, which asks every student its heading. */
+interface FixedDraft extends SlotPoints {
+  id: string;
+  heading: string;
+}
+
+type ItemDraft = SlotDraft | LinkDraft | FixedDraft;
 
 interface SectionDraft {
   id: string;
@@ -95,7 +106,21 @@ const savedPoints = ({ minPoints, maxPoints }: SlotPoints) => ({
 const savedSlot = (item: ItemDraft) =>
   "linkedPoints" in item
     ? { linkedPoints: item.linkedPoints.map(savedPoints), setIds: item.setIds }
-    : { ...savedPoints(item), questionIds: item.questionIds };
+    : {
+        ...savedPoints(item),
+        ...("heading" in item
+          ? { heading: item.heading }
+          : { questionIds: item.questionIds }),
+      };
+
+/** What a fixed slot belongs to, which follows from the order. */
+function ownerText(numbered: { slot: ItemDraft; first: number }[], index: number) {
+  const owner = findOwner(numbered, index, ({ slot }) => "heading" in slot);
+  if (!owner) return "Başka soruya bağlı değil.";
+  return "linkedPoints" in owner.slot
+    ? `${slotRange(owner.first, owner.slot.linkedPoints.length)} sorulardaki sete bağlı.`
+    : `${owner.first}. soruya bağlı.`;
+}
 
 /** The sets that fill these slots, and picked ones that can't, to take out. */
 const setRows = (sets: BankSet[], link: LinkDraft): PickerRow[] =>
@@ -192,10 +217,11 @@ export function ExamEditor({
     );
   const picking = sections
     .flatMap(({ slots }, sectionIndex) =>
-      withNumbers(slots).map(({ slot, first }) => ({
-        slot,
-        name: itemName(sectionIndex, first, slot),
-      })),
+      withNumbers(slots).flatMap(({ slot, first }) =>
+        "heading" in slot
+          ? []
+          : { slot, name: itemName(sectionIndex, first, slot) },
+      ),
     )
     .find(({ slot }) => slot.id === pickingId);
 
@@ -267,6 +293,7 @@ export function ExamEditor({
         {sections.map((section, sectionIndex) => {
           const sectionName = `${sectionIndex + 1}. bölüm`;
           const slotCount = countSlots(section.slots);
+          const numbered = withNumbers(section.slots);
           return (
             <FieldSet
               key={section.id}
@@ -285,7 +312,7 @@ export function ExamEditor({
                 aria-label={`${sectionName} soruları`}
                 className="flex flex-col gap-4"
               >
-                {withNumbers(section.slots).map(({ slot, first }, slotIndex) => {
+                {numbered.map(({ slot, first }, slotIndex) => {
                   const slotName = itemName(sectionIndex, first, slot);
                   const setSlots = (slots: ItemDraft[]) =>
                     updateSection(section.id, { slots });
@@ -308,6 +335,15 @@ export function ExamEditor({
                             updateSlot(slot.id, () => ({ ...slot, ...change }))
                           }
                           onPick={() => openPicker(slot.id)}
+                        />
+                      ) : "heading" in slot ? (
+                        <FixedFields
+                          name={slotName}
+                          slot={slot}
+                          owner={ownerText(numbered, slotIndex)}
+                          onChange={(change) =>
+                            updateSlot(slot.id, () => ({ ...slot, ...change }))
+                          }
                         />
                       ) : (
                         <>
@@ -393,6 +429,20 @@ export function ExamEditor({
                   }
                 >
                   Soru seti için sıra ekle
+                  <span className="sr-only"> {sectionName}</span>
+                </Button>
+                <Button
+                  disabled={slotCount >= MAX_SLOTS}
+                  onClick={() =>
+                    updateSection(section.id, {
+                      slots: [
+                        ...section.slots,
+                        { id: newId(), ...NEW_SLOT_POINTS, heading: "" },
+                      ],
+                    })
+                  }
+                >
+                  Sabit soru ekle
                   <span className="sr-only"> {sectionName}</span>
                 </Button>
               </div>
@@ -511,6 +561,36 @@ export function ExamEditor({
         onClose={() => setPickerOpen(false)}
       />
     </>
+  );
+}
+
+function FixedFields({
+  name,
+  slot,
+  owner,
+  onChange,
+}: {
+  name: string;
+  slot: FixedDraft;
+  /** What it belongs to, as a sentence. */
+  owner: string;
+  onChange: (change: Partial<FixedDraft>) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={`${name}: sabit soru`}
+      className="flex w-full flex-col gap-2"
+    >
+      <TextField
+        label={`${name} başlığı`}
+        description={`Sabit soru: her öğrenciye aynısı sorulur. ${owner}`}
+        maxLength={HEADING_LENGTH}
+        value={slot.heading}
+        onValueChange={(heading: string) => onChange({ heading })}
+      />
+      <SlotPointsFields name={name} value={slot} onChange={onChange} />
+    </div>
   );
 }
 

@@ -7,6 +7,11 @@ import {
 import { createFileRoute, Navigate, useBlocker } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  findOwner,
+  fixedSlotsOf,
+  isFixedSlot,
+} from "../../../shared/fixed-slots.ts";
 import { fillNumber } from "../../../shared/number-question.ts";
 import type { ScoreInput } from "../../../shared/schemas/attempt.ts";
 import { calculatePoints } from "../../../shared/scoring.ts";
@@ -91,9 +96,58 @@ const updateDraw = (
   })),
 });
 
-/** Tells what's asked apart: replacing its number keeps the draw's ID. */
-const askedKey = ({ id, number }: Pick<AttemptDraw, "id" | "number">) =>
-  `${id} ${number}`;
+const clearDraws = (attempt: AttemptDetail, drawIds: string[]) =>
+  drawIds.reduce(
+    (changed, drawId) =>
+      updateDraw(changed, drawId, (draw) => ({
+        ...draw,
+        points: null,
+        note: "",
+      })),
+    attempt,
+  );
+
+/** A draw as it was on screen. */
+interface Asked {
+  draw: AttemptDraw;
+  /**
+   * Changes with what's asked, which the draw's ID alone doesn't: its number
+   * can be replaced, and so can the question a fixed slot belongs to.
+   */
+  key: string;
+}
+
+const askedKey = (draws: AttemptDraw[]) =>
+  draws.map(({ id, number }) => `${id} ${number}`).join(" ");
+
+/** Every slot in order, with what the ones in its section mean for it. */
+const listSlots = ({ sections }: AttemptDetail) =>
+  sections.flatMap(({ title, slots }) =>
+    slots.map((slot, index) => {
+      const togetherWith = ({ id, linkId }: typeof slot) =>
+        slots.filter((other) =>
+          linkId ? other.linkId === linkId : other.id === id,
+        );
+      const owner = isFixedSlot(slot)
+        ? findOwner(slots, index, isFixedSlot)
+        : undefined;
+      /** The question or whole set that a fixed slot belongs to. */
+      const owners = owner ? togetherWith(owner) : [];
+      const asked: Asked | null = slot.draw && {
+        draw: slot.draw,
+        key: askedKey([slot.draw, ...owners.flatMap(({ draw }) => draw ?? [])]),
+      };
+      return {
+        ...slot,
+        sectionTitle: title,
+        asked,
+        owners,
+        /** A question set fills all of these at once, and is replaced as a whole. */
+        togetherIds: togetherWith(slot).map(({ id }) => id),
+        fixedSlotIds: fixedSlotsOf(slots, slot).map(({ id }) => id),
+      };
+    }),
+  );
 
 /** Shows each change at once, and saves them one after another in order. */
 function useAttemptActions(attemptId: string) {
@@ -116,11 +170,16 @@ function useAttemptActions(attemptId: string) {
     setUnsaved(next);
   }
 
-  // Questions and numbers that were replaced, by `askedKey`. A score queued
-  // behind that is dropped.
+  // The keys of what was replaced, and of the fixed slots cleared with it. A
+  // score queued behind that is dropped.
   const replacedRef = useRef(new Set<string>());
-  const isReplaced = (draw: AttemptDraw) =>
-    replacedRef.current.has(askedKey(draw));
+  const isReplaced = ({ key }: Asked) => replacedRef.current.has(key);
+  function dropChanges(dropped: Asked[]) {
+    for (const { draw, key } of dropped) {
+      replacedRef.current.add(key);
+      markUnsaved(draw.id, false);
+    }
+  }
 
   // Refetching earlier would undo changes still waiting to be saved.
   async function refresh() {
@@ -154,26 +213,25 @@ function useAttemptActions(attemptId: string) {
     mutationKey,
     scope,
     mutationFn: async ({
-      draw,
+      asked,
       input,
     }: {
-      /** As it was on screen when the score was given. */
-      draw: AttemptDraw;
+      asked: Asked;
       input: ScoreInput;
     }) => {
-      if (!isReplaced(draw)) await saveScore(draw.id, input);
+      if (!isReplaced(asked)) await saveScore(asked.draw.id, input);
     },
-    onMutate: async ({ draw: scored, input }) => {
-      if (isReplaced(scored)) return;
+    onMutate: async ({ asked, input }) => {
+      if (isReplaced(asked)) return;
       queryClient.setQueryData<AttemptDetail>(
         queryKey,
         (attempt) =>
           attempt &&
-          updateDraw(attempt, scored.id, (draw) => applyScore(draw, input)),
+          updateDraw(attempt, asked.draw.id, (draw) => applyScore(draw, input)),
       );
       await queryClient.cancelQueries({ queryKey });
     },
-    onError: (_error, { draw }) => markUnsaved(draw.id, true),
+    onError: (_error, { asked }) => markUnsaved(asked.draw.id, true),
     onSettled: refresh,
   });
 
@@ -224,42 +282,54 @@ function useAttemptActions(attemptId: string) {
   const reroll = useMutation({
     mutationKey,
     scope,
-    mutationFn: ({ draws }: { slotId: string; draws: AttemptDraw[] }) =>
+    mutationFn: ({ replaced }: { replaced: Asked[]; fixed: Asked[] }) =>
       request(
         parseResponse(
           api.attempts[":id"].draws[":drawId"].reroll.$post({
-            param: { ...param, drawId: draws[0]!.id },
+            param: { ...param, drawId: replaced[0]!.draw.id },
           }),
         ),
       ),
-    onSuccess: (_draw, { draws }) => {
-      for (const replaced of draws) {
-        replacedRef.current.add(askedKey(replaced));
-        markUnsaved(replaced.id, false);
-      }
+    onSuccess: (_draw, { replaced, fixed }) => {
+      dropChanges([...replaced, ...fixed]);
+      // A refresh may have to wait for other changes.
+      queryClient.setQueryData<AttemptDetail>(
+        queryKey,
+        (attempt) =>
+          attempt &&
+          clearDraws(
+            attempt,
+            fixed.map(({ draw }) => draw.id),
+          ),
+      );
     },
     onSettled: refresh,
   });
   const replaceNumber = useMutation({
     mutationKey,
     scope,
-    mutationFn: (replaced: AttemptDraw) =>
+    mutationFn: ({ replaced }: { replaced: Asked; fixed: Asked[] }) =>
       request(
         parseResponse(
           api.attempts[":id"].draws[":drawId"]["replace-number"].$post({
-            param: { ...param, drawId: replaced.id },
+            param: { ...param, drawId: replaced.draw.id },
           }),
         ),
       ),
-    onSuccess: (saved, replaced) => {
-      replacedRef.current.add(askedKey(replaced));
-      markUnsaved(replaced.id, false);
-      // A refresh may have to wait for other changes.
+    onSuccess: (saved, { replaced, fixed }) => {
+      dropChanges([replaced, ...fixed]);
       queryClient.setQueryData<AttemptDetail>(
         queryKey,
         (attempt) =>
           attempt &&
-          updateDraw(attempt, saved.id, (draw) => ({ ...draw, ...saved })),
+          updateDraw(
+            clearDraws(
+              attempt,
+              fixed.map(({ draw }) => draw.id),
+            ),
+            saved.id,
+            (draw) => ({ ...draw, ...saved }),
+          ),
       );
     },
     onSettled: refresh,
@@ -304,9 +374,7 @@ function useAttemptActions(attemptId: string) {
 
 function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
   const actions = useAttemptActions(attempt.id);
-  const slots = attempt.sections.flatMap((section) =>
-    section.slots.map((slot) => ({ ...slot, sectionTitle: section.title })),
-  );
+  const slots = listSlots(attempt);
   const isScored = (slot: (typeof slots)[number]) =>
     slot.draw !== null && slot.draw.points !== null;
   const [index, setIndex] = useState(() =>
@@ -316,21 +384,21 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
     ),
   );
   const slot = slots[index]!;
-  // A question set fills all of these at once, and is replaced as a whole.
-  const together = slot.linkId
-    ? slots.filter(({ linkId }) => linkId === slot.linkId)
-    : [slot];
-  const togetherIds = together.map(({ id }) => id);
-  const togetherDraws = together.flatMap(({ draw }) => draw ?? []);
-  const showFirst = () => setIndex(slots.indexOf(together[0]!));
-  /** A question set that isn't drawn yet opens at its first question. */
+  const askedOf = (ids: string[]) =>
+    slots.flatMap(({ id, asked }) => (asked && ids.includes(id) ? asked : []));
+  const together = askedOf(slot.togetherIds);
+  const fixed = askedOf(slot.fixedSlotIds);
+  const showSlot = (id: string) =>
+    setIndex(slots.findIndex((other) => other.id === id));
+  /**
+   * A question set that isn't drawn yet opens at its first question, and so
+   * does a fixed slot at the question or set it belongs to.
+   */
   function goTo(position: number) {
-    const { draw, linkId } = slots[position]!;
-    setIndex(
-      draw || !linkId
-        ? position
-        : slots.findIndex((other) => other.linkId === linkId),
-    );
+    const { id, draw, togetherIds, owners } = slots[position]!;
+    const [owner] = owners;
+    if (draw) showSlot(id);
+    else showSlot(owner && !owner.draw ? owner.id : togetherIds[0]!);
   }
 
   // Opening a question draws it. One that's never opened doesn't count as seen.
@@ -344,21 +412,23 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
   const unscored = slots.filter((candidate) => !isScored(candidate)).length;
   const total = slots.reduce((sum, { draw }) => sum + (draw?.points ?? 0), 0);
   const drawError = isDrawn
-    ? (togetherIds.includes(actions.reroll.variables?.slotId ?? "") &&
+    ? (actions.reroll.variables?.replaced.some(
+        ({ draw }) => draw.id === slot.draw?.id,
+      ) &&
         actions.reroll.error) ||
-      (actions.replaceNumber.variables?.id === slot.draw?.id &&
+      (actions.replaceNumber.variables?.replaced.draw.id === slot.draw?.id &&
         actions.replaceNumber.error)
     : actions.draw.variables === slot.id && actions.draw.error;
   const isDrawing =
     actions.draw.isPending ||
     actions.reroll.isPending ||
     actions.replaceNumber.isPending;
-  const beingReplaced = [
-    ...(actions.reroll.isPending ? actions.reroll.variables.draws : []),
-    ...(actions.replaceNumber.isPending
-      ? [actions.replaceNumber.variables]
-      : []),
-  ].map(({ id }) => id);
+  const beingReplaced = [actions.reroll, actions.replaceNumber].flatMap(
+    ({ isPending, variables }) =>
+      isPending && variables
+        ? [variables.replaced, variables.fixed].flat(2)
+        : [],
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -404,19 +474,21 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           <Muted className="text-sm font-normal">
             · {formatPointRange(slot)} puan
             {slot.linkId &&
-              ` · setin ${together.indexOf(slot) + 1}/${together.length}. sorusu`}
+              ` · setin ${slot.togetherIds.indexOf(slot.id) + 1}/${slot.togetherIds.length}. sorusu`}
+            {isFixedSlot(slot) && " · sabit soru"}
           </Muted>
         </SectionTitle>
-        {slot.draw ? (
+        {slot.asked ? (
           <div
-            key={askedKey(slot.draw)}
-            inert={beingReplaced.includes(slot.draw.id)}
+            key={slot.asked.key}
+            inert={beingReplaced.some(({ draw }) => draw.id === slot.draw?.id)}
             className="flex flex-col gap-4 inert:opacity-60"
           >
+            <OwnerText draw={slot.owners[0]?.draw} />
             <DrawPanel
-              draw={slot.draw}
+              draw={slot.asked.draw}
               onScore={(input) =>
-                actions.score.mutate({ draw: slot.draw!, input })
+                actions.score.mutate({ asked: slot.asked!, input })
               }
             />
           </div>
@@ -430,49 +502,53 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
             className="self-start"
             onClick={() => actions.drawSlot(slot.id)}
           >
-            {slot.linkId ? "Soru seti çek" : "Soru çek"}
+            {slot.linkId
+              ? "Soru seti çek"
+              : isFixedSlot(slot)
+                ? "Soruyu aç"
+                : "Soru çek"}
           </Button>
         )}
         <ErrorMessage error={drawError || null} />
         <div className="flex flex-wrap gap-2">
-          {slot.draw && slot.draw.number !== null && (
+          {slot.asked && slot.asked.draw.number !== null && (
             <ReplaceButton
               kind="number"
-              draws={[slot.draw]}
+              replaced={[slot.asked]}
+              fixed={fixed}
               disabled={isDrawing}
               onReplace={() => {
                 actions.reroll.reset();
-                actions.replaceNumber.mutate(slot.draw!);
+                actions.replaceNumber.mutate({ replaced: slot.asked!, fixed });
               }}
             />
           )}
-          {slot.draw && (
+          {slot.asked && !isFixedSlot(slot) && (
             <ReplaceButton
               kind={slot.linkId ? "set" : "question"}
-              draws={togetherDraws}
+              replaced={together}
+              fixed={fixed}
               disabled={isDrawing}
               onReplace={() => {
                 actions.replaceNumber.reset();
                 actions.reroll.mutate(
-                  { slotId: slot.id, draws: togetherDraws },
-                  { onSuccess: showFirst },
+                  { replaced: together, fixed },
+                  { onSuccess: () => showSlot(slot.togetherIds[0]!) },
                 );
               }}
             />
           )}
-          <span className="grow" />
-          <Button
-            disabled={index === 0}
-            onClick={() => goTo(index - 1)}
-          >
-            Önceki
-          </Button>
-          <Button
-            disabled={index === slots.length - 1}
-            onClick={() => goTo(index + 1)}
-          >
-            Sonraki
-          </Button>
+          <div className="ml-auto flex gap-2">
+            <Button disabled={index === 0} onClick={() => goTo(index - 1)}>
+              Önceki
+            </Button>
+            <Button
+              disabled={index === slots.length - 1}
+              onClick={() => goTo(index + 1)}
+            >
+              Sonraki
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -559,24 +635,26 @@ const REPLACE_TEXTS = {
   },
 };
 
+const hasScore = ({ draw: { points, note, marks } }: Asked) =>
+  points !== null || note !== "" || Object.keys(marks).length > 0;
+
 function ReplaceButton({
   kind,
-  draws,
+  replaced,
+  fixed,
   disabled,
   onReplace,
 }: {
   kind: keyof typeof REPLACE_TEXTS;
-  /** The ones that lose their score. */
-  draws: AttemptDraw[];
+  replaced: Asked[];
+  /** The fixed slots that belong to it, which lose their score too. */
+  fixed: Asked[];
   disabled: boolean;
   onReplace: () => void;
 }) {
   const { label, agentConfirm, title, description } = REPLACE_TEXTS[kind];
-  const hasScore = draws.some(
-    ({ points, note, marks }) =>
-      points !== null || note !== "" || Object.keys(marks).length > 0,
-  );
-  if (!hasScore) {
+  const losesFixed = fixed.some(hasScore);
+  if (!losesFixed && !replaced.some(hasScore)) {
     return (
       <Button
         data-agent-confirm={agentConfirm}
@@ -590,13 +668,28 @@ function ReplaceButton({
   return (
     <ConfirmButton
       title={title}
-      description={description}
+      description={
+        losesFixed
+          ? `${description} Buna bağlı sabit soruların puan ve notları da silinir.`
+          : description
+      }
       confirmLabel="Evet, değiştir"
       disabled={disabled}
       onConfirm={onReplace}
     >
       {label}
     </ConfirmButton>
+  );
+}
+
+/** The question or set that a fixed slot belongs to. */
+function OwnerText({ draw }: { draw: AttemptDraw | null | undefined }) {
+  if (!draw) return null;
+  return (
+    <Muted className="line-clamp-3 wrap-anywhere">
+      {draw.setTitle ? "Soru seti: " : "Soru: "}
+      <bdi>{draw.setTitle ?? fillNumber(draw.questionText, draw)}</bdi>
+    </Muted>
   );
 }
 

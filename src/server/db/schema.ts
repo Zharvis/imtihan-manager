@@ -243,6 +243,8 @@ export const examSlots = pgTable(
       onDelete: "cascade",
     }),
     position: integer("position").notNull(),
+    // Only for a fixed slot, which asks this instead of drawing a question.
+    heading: text("heading"),
     // Null in a draft until someone sets it.
     maxPoints: doublePrecision("max_points"),
     minPoints: doublePrecision("min_points").notNull().default(0),
@@ -251,6 +253,10 @@ export const examSlots = pgTable(
     index("exam_slots_organizationId_idx").on(table.organizationId),
     index("exam_slots_sectionId_idx").on(table.sectionId),
     index("exam_slots_linkId_idx").on(table.linkId),
+    check(
+      "exam_slots_heading_check",
+      sql`${table.heading} is null or ${table.linkId} is null`,
+    ),
   ],
 );
 
@@ -384,9 +390,8 @@ export const draws = pgTable(
     studentId: uuid("student_id")
       .notNull()
       .references(() => students.id),
-    questionId: uuid("question_id")
-      .notNull()
-      .references(() => questions.id),
+    // Null for a fixed slot, whose heading is copied as the text.
+    questionId: uuid("question_id").references(() => questions.id),
     // The set that was drawn, when the question came from one.
     setId: uuid("set_id").references(() => questionSets.id),
     status: text("status", { enum: DRAW_STATUSES }).notNull().default("open"),

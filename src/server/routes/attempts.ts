@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { PgInsertValue } from "drizzle-orm/pg-core";
 import { Hono, type Context } from "hono";
 import {
@@ -11,6 +11,7 @@ import {
   type ScoreInput,
 } from "../../shared/schemas/attempt.js";
 import { idSchema } from "../../shared/schemas/common.js";
+import { fixedSlotsOf } from "../../shared/fixed-slots.js";
 import {
   calculatePoints,
   isValidManualPoints,
@@ -31,6 +32,7 @@ import {
   students,
 } from "../db/schema.js";
 import { ApiError, notFound } from "../errors.js";
+import { loadSections } from "../exam-structure.js";
 import {
   requireAdmin,
   requireTenant,
@@ -128,6 +130,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         minPoints: examSlots.minPoints,
         maxPoints: examSlots.maxPoints,
         linkId: examSlots.linkId,
+        heading: examSlots.heading,
       })
       .from(examSlots)
       .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
@@ -139,6 +142,23 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         ),
       );
     if (!slot || slot.maxPoints === null) throw notFound();
+    const slotValues = {
+      organizationId,
+      attemptId: attempt.id,
+      examId: attempt.examId,
+      slotId,
+      studentId: attempt.studentId,
+      minPoints: slot.minPoints,
+      maxPoints: slot.maxPoints,
+    };
+    if (slot.heading !== null) {
+      if (replaced) throw new ApiError(409, "fixed_slot");
+      const [draw] = await tx
+        .insert(draws)
+        .values({ ...slotValues, questionText: slot.heading, criteria: [] })
+        .returning({ id: draws.id });
+      return draw!;
+    }
 
     const context = {
       organizationId,
@@ -164,14 +184,8 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
     const [draw] = await tx
       .insert(draws)
       .values({
-        organizationId,
-        attemptId: attempt.id,
-        examId: attempt.examId,
-        slotId,
-        studentId: attempt.studentId,
+        ...slotValues,
         ...(await copyQuestion(tx, organizationId, question)),
-        minPoints: slot.minPoints,
-        maxPoints: slot.maxPoints,
       })
       .returning({ id: draws.id });
     return draw!;
@@ -228,6 +242,31 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
       .values(values)
       .returning({ id: draws.id });
     return rows[0]!;
+  }
+
+  /** Clears the fixed slots of a question or set that's being replaced. */
+  async function clearFixedSlots(tx: Database, attempt: Attempt, slotId: string) {
+    const sections = await loadSections(
+      tx,
+      attempt.organizationId,
+      attempt.examId,
+    );
+    const slotIds = sections.flatMap(({ slots }) => {
+      const slot = slots.find(({ id }) => id === slotId);
+      return slot ? fixedSlotsOf(slots, slot).map(({ id }) => id) : [];
+    });
+    if (slotIds.length === 0) return;
+    await tx
+      .update(draws)
+      .set({ points: null, note: "" })
+      .where(
+        and(
+          eq(draws.attemptId, attempt.id),
+          eq(draws.organizationId, attempt.organizationId),
+          eq(draws.status, "open"),
+          inArray(draws.slotId, slotIds),
+        ),
+      );
   }
 
   return new Hono<TenantEnv>()
@@ -327,7 +366,14 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         const draw = await db.transaction(async (tx) => {
           const attempt = await lockOwnOpenAttempt(tx, c, id);
           const replaced = await getOpenDraw(tx, drawId, attempt);
-          return drawQuestion(tx, attempt, replaced.slotId, replaced);
+          const drawn = await drawQuestion(
+            tx,
+            attempt,
+            replaced.slotId,
+            replaced,
+          );
+          await clearFixedSlots(tx, attempt, replaced.slotId);
+          return drawn;
         });
         return c.json(draw, 201);
       },
@@ -357,6 +403,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
               points: draws.points,
               note: draws.note,
             });
+          await clearFixedSlots(tx, attempt, draw.slotId);
           return row!;
         });
         return c.json(saved);

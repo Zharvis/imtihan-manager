@@ -39,9 +39,10 @@ Built on this template: your facility is one organization. The interface is Turk
 ## Exams
 - An exam has a title, assigned classes and ordered sections. Each section has ordered slots. A slot has its own minimum and maximum points and a list of questions picked from the bank, of which each student gets one. Slots can be duplicated, and can share questions. Buttons beside each maximum fill in 5, 10, 15, 20 or 25.
 - Linked slots are 2 to 20 slots in a row that one question set fills, each with its own minimum and maximum. They're added, moved, duplicated and removed together. Only sets with exactly that many questions can be picked for them.
+- A fixed slot asks every student the same heading, such as "Tecvid", written in the exam itself and not in the question bank. It has its own minimum and maximum, but no model answer or criteria. It belongs to the nearest question before it in its section, or to the whole set if that one is linked, and several in a row belong to the same one. At the start of a section it stands alone. The draft shows what each belongs to, which follows from the order.
 - **Draft:** editable by admins, not usable yet. **Created:** structure locked and available to examiners.
 - A created exam can be archived, which hides it from examiners. Unfinished attempts can still be completed, and results stay.
-- Creating is blocked if there is no class or section, a section is empty, a slot has no points, a minimum that isn't below its maximum or no active question, the slots can't all get a question of their own, or a set picked for linked slots is missing or has the wrong length. It warns about slots with nothing to spare for a reroll.
+- Creating is blocked if there is no class or section, a section is empty, a slot has no points, a minimum that isn't below its maximum, no active question or, if it's fixed, no heading, the slots can't all get a question of their own, or a set picked for linked slots is missing or has the wrong length. Fixed slots need no question, so they never count as lacking one. It warns about slots with nothing to spare for a reroll.
 
 ## Testing a student
 - The examiner picks an exam and a student from its classes. Students can take the same exam any number of times; mock and real exams aren't distinguished.
@@ -53,12 +54,14 @@ Built on this template: your facility is one organization. The interface is Turk
 - An admin can take over an unfinished attempt, for example when its examiner has left. The admin becomes its examiner, and the change is recorded.
 
 - Opening any linked slot picks a random set, by the same rule, and fills them all in the set's order, starting at the first. A reroll replaces the whole set, and all its scores are dropped, after asking if there are any.
+- A fixed slot is scored like a question without criteria, with the question or set it belongs to shown above its heading. Opening it before that question is drawn goes to the question first. It can't be rerolled. Replacing its question, set or number clears its score and note, after asking if there are any.
 
 ## Results and learning history
 - Results show points and percentage in total and per section, with criteria marks, notes and rerolls. The percentage is always points divided by the maximum. On screen, a question with a minimum above 0 also shows its range; the printout and CSV don't. No grades or pass/fail. The results list downloads as CSV, as filtered, and a single result can be printed.
 - Every draw is stored with student, question, exam, time, status (scored, rerolled or cancelled) and points. Rerolled and cancelled draws count as seen but have no points, not 0.
 - Each question of a set has its own result and its own row in the history, with the set's name beside it.
 - Each draw keeps a copy of the question, criteria and set's name, so later edits don't change old results.
+- Fixed slots count in the points of their section and exam, but aren't questions in the student's history.
 - A number question's result shows the number used and the ones replaced. The history counts it as one question, whatever the number was, and shows its range.
 - A student page lists attempts, and per question the times seen, the average as a percentage and the last points. The average is a percentage because a question can be worth different points in different exams. Examiners see only data from attempts they ran.
 

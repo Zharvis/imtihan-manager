@@ -24,6 +24,7 @@ export const ERROR_CODES = [
   "no_questions_left",
   "no_sets_left",
   "no_numbers_left",
+  "fixed_slot",
   "invalid_score",
   "reset_not_allowed",
   "member_elsewhere",

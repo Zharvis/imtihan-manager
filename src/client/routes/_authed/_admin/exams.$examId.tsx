@@ -63,12 +63,14 @@ function ExamPage() {
                     linkedPoints: slot.linkedPoints,
                     setIds: slot.sets.map(({ id }) => id),
                   }
-                : {
-                    id: slot.id,
-                    minPoints: slot.minPoints,
-                    maxPoints: slot.maxPoints,
-                    questionIds: slot.questions.map(({ id }) => id),
-                  },
+                : "heading" in slot
+                  ? slot
+                  : {
+                      id: slot.id,
+                      minPoints: slot.minPoints,
+                      maxPoints: slot.maxPoints,
+                      questionIds: slot.questions.map(({ id }) => id),
+                    },
             ),
           })),
         }}
@@ -112,6 +114,13 @@ function ExamPage() {
             {withNumbers(section.slots).map(({ slot, first }) =>
               "sets" in slot ? (
                 <LinkedSlots key={slot.id} slot={slot} first={first} />
+              ) : "heading" in slot ? (
+                <li key={slot.id} className="wrap-anywhere">
+                  {first}. soru{" "}
+                  <Muted>{createdRange(slot)} puan · sabit soru</Muted>
+                  <br />
+                  <bdi>{slot.heading}</bdi>
+                </li>
               ) : (
                 <li key={slot.id}>
                   {first}. soru{" "}

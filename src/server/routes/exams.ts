@@ -188,23 +188,22 @@ export function createExamRoutes(auth: Auth, db: Database) {
         classIds,
         sections: sections.map((section) => ({
           ...section,
-          slots: groupSlots(section.slots).map(({ linkId, slots }) =>
-            linkId === null
-              ? {
-                  id: slots[0]!.id,
-                  minPoints: slots[0]!.minPoints,
-                  maxPoints: slots[0]!.maxPoints,
-                  questions: picked(slots[0]!.id),
-                }
-              : {
-                  id: linkId,
-                  linkedPoints: slots.map(({ minPoints, maxPoints }) => ({
-                    minPoints,
-                    maxPoints,
-                  })),
-                  sets: pickedSets(linkId),
-                },
-          ),
+          slots: groupSlots(section.slots).map(({ linkId, slots }) => {
+            if (linkId !== null) {
+              return {
+                id: linkId,
+                linkedPoints: slots.map(({ minPoints, maxPoints }) => ({
+                  minPoints,
+                  maxPoints,
+                })),
+                sets: pickedSets(linkId),
+              };
+            }
+            const { id, heading, minPoints, maxPoints } = slots[0]!;
+            return heading === null
+              ? { id, minPoints, maxPoints, questions: picked(id) }
+              : { id, minPoints, maxPoints, heading };
+          }),
         })),
       });
     })
@@ -341,11 +340,12 @@ export function createExamRoutes(auth: Auth, db: Database) {
                   organizationId,
                   sectionId: row!.id,
                   position: slotPosition++,
+                  heading: "heading" in slot ? slot.heading : null,
                   minPoints: slot.minPoints,
                   maxPoints: slot.maxPoints,
                 })
                 .returning({ id: examSlots.id });
-              if (slot.questionIds.length > 0) {
+              if ("questionIds" in slot && slot.questionIds.length > 0) {
                 await tx.insert(slotQuestions).values(
                   slot.questionIds.map((questionId) => ({
                     organizationId,

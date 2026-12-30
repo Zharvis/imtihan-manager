@@ -570,6 +570,62 @@ test("creating an exam is blocked until it's complete", async () => {
   await create(200);
 });
 
+test("a fixed slot needs a heading and points, but no questions", async () => {
+  const { id: classId } = await admin("POST", "/classes", { name: "11-B" });
+  const [question] = (await addQuestions(admin, null, [{}])) as [string];
+  const { id } = await admin("POST", "/exams", { title: "Fixed" });
+  const path = `/exams/${id}`;
+  const points = { minPoints: 0, maxPoints: 4 };
+  const save = (slots: object[], status = 200) =>
+    admin(
+      "PUT",
+      path,
+      {
+        title: "Fixed",
+        classIds: [classId],
+        sections: [
+          { title: "Only fixed", slots: [{ ...points, heading: "Overall" }] },
+          { title: "Mixed", slots },
+        ],
+      },
+      status,
+    );
+  const check = () => admin("GET", `${path}/check`);
+
+  // An unfinished one can be saved.
+  await save([
+    { ...points, questionIds: [question] },
+    { minPoints: 1, maxPoints: null, heading: "  " },
+    { minPoints: 4, maxPoints: 4, heading: " Tajweed " },
+  ]);
+  expect((await admin("GET", path)).sections[1].slots).toEqual([
+    expect.objectContaining({ questions: [expect.anything()] }),
+    { id: expect.any(String), minPoints: 1, maxPoints: null, heading: "" },
+    { id: expect.any(String), minPoints: 4, maxPoints: 4, heading: "Tajweed" },
+  ]);
+  expect((await check()).problems).toEqual([
+    { code: "slot_without_heading", section: 2, slot: 2 },
+    { code: "slot_without_points", section: 2, slot: 2 },
+    { code: "minimum_not_below_maximum", section: 2, slot: 3 },
+  ]);
+  await admin("POST", `${path}/create`, undefined, 409);
+  await save([{ ...points, heading: "x".repeat(201) }], 400);
+
+  // They need no question, so only the first slot has nothing to spare.
+  await save([
+    { ...points, questionIds: [question] },
+    { ...points, heading: "Tajweed" },
+  ]);
+  expect(await check()).toEqual({
+    problems: [],
+    warnings: [{ code: "no_reroll_questions", section: 2, slot: 1 }],
+  });
+  await admin("POST", `${path}/create`, undefined, 200);
+
+  // They also count towards the most slots a section can have.
+  await save(Array(101).fill({ ...points, heading: "Tajweed" }), 400);
+});
+
 test("a draft is hidden from examiners, and a created exam is locked", async () => {
   const { id: draftId } = await admin("POST", "/exams", { title: "Hidden" });
   const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);

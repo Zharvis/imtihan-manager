@@ -68,11 +68,9 @@ export async function selectQuestion(
 
   const chosen = choose({
     picked: picked.map((row) => ({ slot: row.slotId, option: row.questionId })),
-    draws: attemptDraws.map((draw) => ({
-      slot: draw.slotId,
-      option: draw.questionId,
-      status: draw.status,
-    })),
+    draws: attemptDraws.flatMap(({ slotId, questionId, status }) =>
+      questionId ? [{ slot: slotId, option: questionId, status }] : [],
+    ),
     slot: slotId,
     isReroll,
   });

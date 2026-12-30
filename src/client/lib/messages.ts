@@ -29,6 +29,7 @@ const API_ERRORS: Record<ErrorCode, string> = {
   no_questions_left: "Bu sıra için çekilecek başka soru kalmadı.",
   no_sets_left: "Bu sıralar için çekilecek başka soru seti kalmadı.",
   no_numbers_left: "Bu soru için çekilecek başka sayı kalmadı.",
+  fixed_slot: "Sabit soru değiştirilemez.",
   invalid_score: "Puan geçersiz.",
   reset_not_allowed: "Bu hesabın parolası buradan sıfırlanamaz.",
   member_elsewhere:

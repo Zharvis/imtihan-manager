@@ -64,6 +64,13 @@
       "when": 1798639297605,
       "tag": "0008_certain_vin_gonzales",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798639811173,
+      "tag": "0009_hard_logan",
+      "breakpoints": true
     }
   ]
 }

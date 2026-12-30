@@ -30,6 +30,8 @@ Imtihan Manager, an oral exam app for schools, multi-tenant: each facility is on
 - A created exam that isn't archived must always be able to fill its slots. Whatever takes a question away locks the exams that use it (`lockExamsWithQuestion`) and checks this first (`assertCanFill`).
 - A set's questions are rows of `questions` with a `setId`, but no place or archive date of their own. Any query for the bank's single questions must leave them out (`isNull(questions.setId)`).
 - Linked slots share a `linkId` and are filled, rerolled and checked as one, with a set as one option (`selectSet`, `lockExamsWithSet`). A set's length is fixed once a created exam uses it. `docs/adr/0002-linked-slots-take-whole-sets.md` says why.
+- A fixed slot has a `heading` and no picked questions, and its draws have a null `questionId`. Leave both out of anything about the bank: selection, checks that slots can be filled, and the student's history. `docs/adr/0003-fixed-slots-keep-their-heading-in-the-exam.md` says why.
+- What a fixed slot belongs to follows from the order and isn't stored (`src/shared/fixed-slots.ts`). Whatever replaces a question, set or number clears its fixed slots in the same transaction (`clearFixedSlots`).
 - Fields, courses and topics are rows of one table, `places`. Deleting one moves its questions up and never deletes them.
 - Archived exams and students are left out of lists and can't start an attempt. Unfinished attempts go on.
 - `DELETE` refuses a row with results, or archives it if it's a question. Only `POST /students/:id/erase` deletes results, for privacy requests.

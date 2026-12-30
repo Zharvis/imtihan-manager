@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
@@ -88,7 +88,8 @@ export function createStudentRoutes(auth: Auth, db: Database) {
         listAttempts(db, visible),
         db
           .select({
-            questionId: draws.questionId,
+            // The filter below leaves out draws without one.
+            questionId: sql<string>`${draws.questionId}`,
             questionText: draws.questionText,
             minNumber: draws.minNumber,
             maxNumber: draws.maxNumber,
@@ -99,7 +100,8 @@ export function createStudentRoutes(auth: Auth, db: Database) {
           })
           .from(draws)
           .innerJoin(attempts, eq(attempts.id, draws.attemptId))
-          .where(visible)
+          // Fixed slots aren't questions of the bank.
+          .where(and(visible, isNotNull(draws.questionId)))
           .orderBy(desc(draws.drawnAt), desc(draws.id)),
       ]);
       return c.json({

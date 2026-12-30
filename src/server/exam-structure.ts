@@ -43,6 +43,7 @@ export async function loadSections(
       id: examSlots.id,
       sectionId: examSlots.sectionId,
       linkId: examSlots.linkId,
+      heading: examSlots.heading,
       minPoints: examSlots.minPoints,
       maxPoints: examSlots.maxPoints,
     })
@@ -196,6 +197,8 @@ async function loadOptions(
       const position = { section: sectionIndex + 1, slot };
       const { length } = group.slots;
       slot += length;
+      // A fixed slot draws nothing.
+      if (group.slots[0]!.heading !== null) continue;
       if (group.linkId === null) {
         slots.push({ position, options: active(picked(group.slots[0]!.id)) });
         continue;
@@ -235,8 +238,11 @@ export async function checkExam(
     if (section.slots.length === 0) {
       problems.push({ code: "empty_section", section: number });
     }
-    section.slots.forEach(({ minPoints, maxPoints }, slotIndex) => {
+    section.slots.forEach(({ heading, minPoints, maxPoints }, slotIndex) => {
       const position = { section: number, slot: slotIndex + 1 };
+      if (heading === "") {
+        problems.push({ code: "slot_without_heading", ...position });
+      }
       if (maxPoints === null) {
         problems.push({ code: "slot_without_points", ...position });
       } else if (minPoints >= maxPoints) {

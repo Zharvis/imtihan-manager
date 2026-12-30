@@ -317,6 +317,12 @@ test("an agent can use every page, and asks before it matters", async ({
     ["Tamam", "press"],
   ]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await run(page, [["Sabit soru ekle 1. bölüm", "press"]]);
+  await run(page, [
+    ["1. bölüm, 3. soru başlığı", "setValue", "Anlatım"],
+    ["1. bölüm, 3. soru en yüksek puanı", "setValue", 2],
+  ]);
+  await expect(page.getByText("2. soruya bağlı.")).toBeVisible();
   await readLabels(page);
 
   // Creating the exam can't be undone, so the person decides.
@@ -362,12 +368,12 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(late.ok).toBe(false);
   await run(page, [["Doğru yıl", "setValue", "Hayır"]]);
-  await expect(page.getByText("Toplam: 1 / 4")).toBeVisible();
+  await expect(page.getByText("Toplam: 1 / 6")).toBeVisible();
   await run(page, [
     ["Doğru yıl", "setValue", "Evet"],
     ["Not", "setValue", "Güzel"],
   ]);
-  await expect(page.getByText("Toplam: 2 / 4")).toBeVisible();
+  await expect(page.getByText("Toplam: 2 / 6")).toBeVisible();
   await readLabels(page);
 
   // The same goes for a number, although the question stays.
@@ -395,7 +401,11 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(question).not.toHaveText(before);
   await expect(page.getByLabel("Not")).toHaveValue("");
   await run(page, [["Puan", "setValue", "2"]]);
-  await expect(page.getByText("Toplam: 4 / 4")).toBeVisible();
+  await expect(page.getByText("Toplam: 4 / 6")).toBeVisible();
+  await run(page, [["Sonraki", "press"]]);
+  await expect(page.getByText("Anlatım", { exact: true })).toBeVisible();
+  await run(page, [["Puan", "setValue", "1,5"]]);
+  await expect(page.getByText("Toplam: 5,5 / 6")).toBeVisible();
   await readLabels(page);
   await run(page, [["Sınavı bitir", "press"]]);
   await run(page, [["Evet, bitir", "press"]]);

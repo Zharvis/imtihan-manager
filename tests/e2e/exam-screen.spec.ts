@@ -349,3 +349,151 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
   await expect(result.getByText("7,5 / 10")).toBeVisible();
   await page.context().close();
 });
+
+test("a fixed slot follows its question, and is cleared with it", async ({
+  browser,
+}) => {
+  const page = await signIn(browser);
+  const { id: classId } = await send(page, "POST", "/classes", { name: "9-D" });
+  const { id: studentId } = await send(page, "POST", "/students", {
+    firstName: "Elif",
+    lastName: "Şahin",
+    classId,
+  });
+  const questionIds: string[] = [];
+  for (const text of ["Fatiha'yı oku", "İhlas'ı oku"]) {
+    questionIds.push((await send(page, "POST", "/questions", { text })).id);
+  }
+  const { id: setId } = await send(page, "POST", "/question-sets", {
+    title: "Ayet",
+    questions: [{ text: "Ayeti oku" }, { text: "Ayeti açıkla" }],
+  });
+  const { id: examId } = await send(page, "POST", "/exams", { title: "Kıraat" });
+  const points = { minPoints: 0, maxPoints: 2 };
+  await send(page, "PUT", `/exams/${examId}`, {
+    title: "Kıraat",
+    classIds: [classId],
+    sections: [
+      {
+        title: "Bölüm",
+        slots: [
+          { ...points, questionIds },
+          { linkedPoints: [points, points], setIds: [setId] },
+        ],
+      },
+    ],
+  });
+
+  // What it belongs to follows from where it is.
+  await page.goto(`/exams/${examId}`);
+  await page.getByRole("button", { name: "Sabit soru ekle 1. bölüm" }).click();
+  const fixed = page.getByRole("group", { name: /sabit soru$/ });
+  await expect(fixed).toContainText("2–3. sorulardaki sete bağlı.");
+  await page.getByRole("button", { name: "Yukarı 1. bölüm, 4. soru" }).click();
+  await expect(fixed).toContainText("1. soruya bağlı.");
+  await page.getByRole("button", { name: "Yukarı 1. bölüm, 2. soru" }).click();
+  await expect(fixed).toContainText("Başka soruya bağlı değil.");
+  await page.getByRole("button", { name: "Aşağı 1. bölüm, 1. soru" }).click();
+  await page
+    .getByRole("button", { name: "1. bölüm, 2. soru en yüksek puanı: 5" })
+    .click();
+  const create = page.getByRole("button", { name: "Sınavı oluştur" });
+  await create.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "1. bölümün 2. sorusu için başlık yazın.",
+  );
+  await page.getByLabel("1. bölüm, 2. soru başlığı").fill("Tecvid");
+  await page.getByRole("button", { name: "Çoğalt 1. bölüm, 2. soru" }).click();
+  await page.getByLabel("1. bölüm, 3. soru başlığı").fill("Mahreç");
+  await expect(fixed.last()).toContainText("1. soruya bağlı.");
+  await create.click();
+  await page.getByRole("button", { name: "Evet, oluştur" }).click();
+  await expect(page.getByText("artık düzenlenemez")).toBeVisible();
+  await expect(page.getByText("5 puan · sabit soru")).toHaveCount(2);
+
+  const { id } = await send(page, "POST", "/attempts", { examId, studentId });
+  // Its question comes first, as long as that isn't drawn.
+  await page.route("**/draw", (route) => route.abort());
+  await page.goto(`/attempts/${id}`);
+  const slot = (number: number) =>
+    page.getByRole("button", { name: new RegExp(`^${number}\\. soru`) });
+  const replace = page.getByRole("button", { name: /^Başka/ });
+  const question = page.getByText(/^(Fatiha'yı|İhlas'ı) oku$/);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await slot(3).click();
+  await expect(slot(1)).toHaveAttribute("aria-current", "step");
+  await page.unroute("**/draw");
+  await page.getByRole("button", { name: "Soru çek" }).click();
+  await expect(question).toBeVisible();
+  const before = (await question.textContent())!;
+  await slot(2).click();
+  await expect(page.getByText("Tecvid", { exact: true })).toBeVisible();
+  await expect(page.getByText(`Soru: ${before}`)).toBeVisible();
+  await expect(replace).toHaveCount(0);
+  await page.getByRole("radio", { name: "4,5" }).click();
+  await expect(slot(2)).toHaveText("2. soru (4,5/5)");
+
+  // A change that couldn't be saved is dropped with the rest.
+  await slot(3).click();
+  await expect(page.getByText("Mahreç", { exact: true })).toBeVisible();
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.route("**/api/attempts/*/draws/*", (route) => route.abort());
+  await page.getByLabel("Not").fill("Eski not");
+  await page.getByLabel("Not").blur();
+  await expect(page.getByRole("alert")).toContainText("kaydedilemedi");
+  await page.unroute("**/api/attempts/*/draws/*");
+
+  await slot(1).click();
+  await replace.click();
+  await expect(page.getByRole("alertdialog")).toContainText(
+    "bağlı sabit soruların puan ve notları da silinir",
+  );
+  await page.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(slot(2)).toHaveText("2. soru (4,5/5)");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/reroll", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await replace.click();
+  await page.getByRole("button", { name: "Evet, değiştir" }).click();
+  // Nothing that belongs to the old question takes a score meanwhile.
+  await slot(2).click();
+  await expect(page.locator("[inert]").getByLabel("Not")).toBeVisible();
+  release();
+  await expect(question).not.toHaveText(before);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(slot(2)).toHaveText("2. soru (puanlanmadı)");
+  await slot(3).click();
+  await expect(page.getByText("Mahreç", { exact: true })).toBeVisible();
+  await expect(page.getByText(`Soru: ${before}`)).toHaveCount(0);
+  await expect(page.getByLabel("Not")).toHaveValue("");
+
+  await page.reload();
+  const total = page.getByText(/^Toplam:/);
+  for (const [number, score] of [
+    [1, "2"],
+    [2, "3"],
+    [3, "4"],
+    [4, "1"],
+    [5, "1"],
+  ] as const) {
+    await slot(number).click();
+    await expect(slot(number)).toHaveAttribute("aria-current", "step");
+    await page.getByRole("radio", { name: score, exact: true }).click();
+    await expect(slot(number)).toContainText(`(${score}/`);
+  }
+  await expect(total).toHaveText("Toplam: 11 / 16");
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await page.getByRole("button", { name: "Sınavı bitir" }).click();
+  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await expect(
+    page.getByRole("article").filter({ hasText: "Tecvid" }),
+  ).toContainText("3 / 5");
+  await page.getByRole("link", { name: "Elif Şahin" }).click();
+  const seen = page.getByRole("table", { name: "Gördüğü sorular" });
+  await expect(seen.getByText("Ayeti oku")).toBeVisible();
+  await expect(seen.getByText("Tecvid")).toHaveCount(0);
+  await page.context().close();
+});

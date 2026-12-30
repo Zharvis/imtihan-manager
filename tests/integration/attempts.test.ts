@@ -3,8 +3,10 @@ import {
   addQuestions,
   createClient,
   createExam,
+  createExamWithSets,
   numberQuestion,
   startAttempt,
+  upTo,
   type Client,
 } from "../helpers/exam.js";
 import { createTestApp, type TestApp } from "../helpers/test-db.js";
@@ -618,4 +620,156 @@ test("the history counts a number question once, whatever its number", async () 
       lastPoints: 3,
     }),
   ]);
+});
+
+const range = { minPoints: 0, maxPoints: 4 };
+const fixed = (heading: string) => ({ ...range, heading });
+
+test("a fixed slot is scored like a question without criteria", async () => {
+  const [questionId] = (await addQuestions(admin, null, [
+    { text: "Read this" },
+  ])) as [string];
+  const exam = await createExamWithSets(admin, [
+    { ...range, questionIds: [questionId] },
+    { minPoints: 1, maxPoints: 5, heading: "Tajweed {sayı}" },
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const load = async () =>
+    (await examiner("GET", `/attempts/${id}`)).sections[0].slots;
+  expect((await load())[1]).toMatchObject({
+    heading: "Tajweed {sayı}",
+    draw: null,
+  });
+  const question = await drawInto(examiner, id, slotIds[0]!);
+  const drawId = await drawInto(examiner, id, slotIds[1]!);
+  const path = `/attempts/${id}/draws/${drawId}`;
+  expect((await load())[1].draw).toMatchObject({
+    questionText: "Tajweed {sayı}",
+    modelAnswer: null,
+    criteria: [],
+    number: null,
+    minPoints: 1,
+    maxPoints: 5,
+    points: null,
+  });
+  expect(await post(examiner, `${path}/reroll`, 409)).toEqual({
+    error: "fixed_slot",
+  });
+  await post(examiner, `${path}/replace-number`, 404);
+  await post(examiner, `/attempts/${id}/slots/${slotIds[1]}/draw`, 409);
+
+  await examiner("PATCH", `/attempts/${id}/draws/${question}`, { points: 2 });
+  await examiner("PATCH", path, { points: 0.5 }, 400);
+  await post(examiner, `/attempts/${id}/finish`, 409);
+  await examiner("PATCH", path, { points: 3, note: "Clear" });
+  await post(examiner, `/attempts/${id}/finish`);
+  await post(admin, `/attempts/${id}/reopen`);
+  await post(examiner, `/attempts/${id}/finish`);
+  const result = await examiner("GET", `/attempts/${id}`);
+  expect(result).toMatchObject({ points: 5, maxPoints: 9 });
+  expect(result.sections[0]).toMatchObject({ points: 5, maxPoints: 9 });
+  expect(result.sections[0].slots[1].draw).toMatchObject({
+    status: "scored",
+    points: 3,
+    note: "Clear",
+  });
+
+  // The history holds only questions of the bank.
+  const cancelled = await startAttempt(examiner, exam);
+  for (const slotId of cancelled.slotIds) {
+    await drawInto(examiner, cancelled.id, slotId);
+  }
+  await post(examiner, `/attempts/${cancelled.id}/cancel`);
+  const student = await examiner("GET", `/students/${exam.studentId}`);
+  expect(student.attempts).toMatchObject([
+    { status: "cancelled", points: null },
+    { points: 5, maxPoints: 9 },
+  ]);
+  expect(student.questions).toEqual([
+    expect.objectContaining({ questionId, timesSeen: 2, timesScored: 1 }),
+  ]);
+
+  await admin("DELETE", `/exams/${exam.examId}`, undefined, 409);
+  await post(admin, `/students/${exam.studentId}/erase`);
+  await admin("DELETE", `/exams/${exam.examId}`);
+});
+
+test("replacing a question, set or number clears only its own fixed slots", async () => {
+  const questionIds = await addQuestions(admin, null, [
+    numberQuestion(1, 9),
+    numberQuestion(1, 9),
+  ]);
+  const setIds: string[] = [];
+  for (const text of ["First", "Second"]) {
+    const questions = [{ ...numberQuestion(1, 9), text: `${text} {sayı}` }, { text }];
+    setIds.push((await admin("POST", "/question-sets", { questions })).id);
+  }
+  const exam = await createExamWithSets(admin, [
+    fixed("Alone"),
+    { ...range, questionIds },
+    fixed("Of the question"),
+    fixed("Also of the question"),
+    { linkedPoints: upTo(4, 4), setIds },
+    fixed("Of the set"),
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const load = async () =>
+    (await examiner("GET", `/attempts/${id}`)).sections[0].slots;
+  for (const [index, slotId] of slotIds.entries()) {
+    // The set's second slot is filled with its first.
+    if (index !== 5) await drawInto(examiner, id, slotId);
+  }
+  async function scoreAll() {
+    for (const { draw } of await load()) {
+      await examiner("PATCH", `/attempts/${id}/draws/${draw.id}`, {
+        points: 3,
+        note: "Kept",
+      });
+    }
+  }
+  /** Scores everything, replaces, and gives the slots without a score. */
+  async function clearedBy(index: number, action: "reroll" | "replace-number") {
+    await scoreAll();
+    const before = await load();
+    const path = `/attempts/${id}/draws/${before[index].draw.id}`;
+    await post(examiner, `${path}/${action}`, action === "reroll" ? 201 : 200);
+    const after = await load();
+    return after.flatMap(({ heading, draw }: any, slot: number) => {
+      if (heading !== null) {
+        expect(draw.id).toBe(before[slot].draw.id);
+        expect(draw.questionText).toBe(heading);
+      }
+      if (draw.points !== null) {
+        expect(draw).toEqual(before[slot].draw);
+        return [];
+      }
+      expect(draw.note).toBe("");
+      return slot;
+    });
+  }
+  expect(await clearedBy(1, "replace-number")).toEqual([1, 2, 3]);
+  expect(await clearedBy(1, "reroll")).toEqual([1, 2, 3]);
+  // Whichever question of the set it is, what follows belongs to the whole set.
+  expect(await clearedBy(4, "replace-number")).toEqual([4, 6]);
+  expect(await clearedBy(5, "reroll")).toEqual([4, 5, 6]);
+
+  // A refused replacement leaves the scores alone.
+  await scoreAll();
+  const before = await load();
+  await post(examiner, `/attempts/${id}/draws/${before[1].draw.id}/reroll`, 409);
+  await post(examiner, `/attempts/${id}/draws/${before[4].draw.id}/reroll`, 409);
+  expect(await load()).toEqual(before);
+});
+
+test("a fixed slot doesn't keep a question from being archived", async () => {
+  const [kept, spare] = (await addQuestions(admin, null, [{}, {}])) as [
+    string,
+    string,
+  ];
+  await createExamWithSets(admin, [
+    { ...range, questionIds: [kept, spare] },
+    fixed("Tajweed"),
+  ]);
+  await admin("PUT", `/questions/${spare}/archived`, { archived: true });
+  await admin("PUT", `/questions/${kept}/archived`, { archived: true }, 409);
 });
