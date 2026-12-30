@@ -3,6 +3,7 @@ import {
   createClient,
   createExamWithSets,
   startAttempt,
+  upTo,
   type Client,
 } from "../helpers/exam.js";
 import { createTestApp, type TestApp } from "../helpers/test-db.js";
@@ -175,8 +176,14 @@ test("a draw fills all linked slots with one set, in order", async () => {
   const setIds = await addSets(["a", "b"]);
   const { id: loose } = await admin("POST", "/questions", { text: "loose" });
   const exam = await createExamWithSets(admin, [
-    { maxPoints: 1, questionIds: [loose] },
-    { linkedPoints: [2, 3], setIds },
+    { minPoints: 0, maxPoints: 1, questionIds: [loose] },
+    {
+      linkedPoints: [
+        { minPoints: 1, maxPoints: 2 },
+        { minPoints: 0, maxPoints: 3 },
+      ],
+      setIds,
+    },
   ]);
   const { id, slotIds } = await startAttempt(admin, exam);
 
@@ -187,8 +194,8 @@ test("a draw fills all linked slots with one set, in order", async () => {
   expect(slots[0].draw).toBeNull();
   const name = slots[1].draw.questionText[0];
   expect(slots.slice(1).map(({ draw }: any) => draw)).toMatchObject([
-    { questionText: `${name}1`, setTitle: `${name}1`, maxPoints: 2 },
-    { questionText: `${name}2`, setTitle: `${name}1`, maxPoints: 3 },
+    { questionText: `${name}1`, setTitle: `${name}1`, minPoints: 1, maxPoints: 2 },
+    { questionText: `${name}2`, setTitle: `${name}1`, minPoints: 0, maxPoints: 3 },
   ]);
 
   // Replacing one replaces both, and takes their points.
@@ -247,7 +254,7 @@ test("a renamed set and edited questions don't change old results", async () => 
     ...content("a", "b"),
   });
   const exam = await createExamWithSets(admin, [
-    { linkedPoints: [1, 1], setIds: [setId] },
+    { linkedPoints: upTo(1, 1), setIds: [setId] },
   ]);
   const { id, slotIds } = await startAttempt(admin, exam);
   await admin("POST", `/attempts/${id}/slots/${slotIds[0]}/draw`);
@@ -265,7 +272,7 @@ test("a renamed set and edited questions don't change old results", async () => 
 test("two places for the same sets get different ones", async () => {
   await freshAdmin();
   const setIds = await addSets(["a", "b"]);
-  const slot = { linkedPoints: [1, 1], setIds };
+  const slot = { linkedPoints: upTo(1, 1), setIds };
   const exam = await createExamWithSets(admin, [slot, slot]);
   for (let run = 0; run < 5; run++) {
     const { id, slotIds } = await startAttempt(admin, exam);
@@ -297,14 +304,14 @@ test("creating an exam needs sets that fit, and enough of them", async () => {
     });
   const check = () => admin("GET", `/exams/${id}/check`);
   const { id: single } = await admin("POST", "/questions", { text: "q" });
-  const first = { maxPoints: 1, questionIds: [single] };
+  const first = { minPoints: 0, maxPoints: 1, questionIds: [single] };
 
-  await save(first, { linkedPoints: [1, null], setIds: [] });
+  await save(first, { linkedPoints: upTo(1, null), setIds: [] });
   expect((await check()).problems).toEqual([
     { code: "slot_without_points", section: 1, slot: 3 },
     { code: "links_without_sets", section: 1, slot: 2, length: 2 },
   ]);
-  await save(first, { linkedPoints: [1, 1], setIds: [a, b, long] });
+  await save(first, { linkedPoints: upTo(1, 1), setIds: [a, b, long] });
   expect((await check()).problems).toEqual([
     { code: "sets_dont_fit", section: 1, slot: 2, length: 2, sets: ["l1"] },
   ]);
@@ -312,7 +319,19 @@ test("creating an exam needs sets that fit, and enough of them", async () => {
   await admin("PUT", `/question-sets/${long}/archived`, { archived: true });
   await admin("POST", `/exams/${id}/create`, undefined, 409);
 
-  const links = { linkedPoints: [1, 1], setIds: [a] };
+  const ranged = [
+    { minPoints: 0.5, maxPoints: 1 },
+    { minPoints: 2, maxPoints: 2 },
+  ];
+  await save({ linkedPoints: ranged, setIds: [a] });
+  expect((await check()).problems).toEqual([
+    { code: "minimum_not_below_maximum", section: 1, slot: 2 },
+  ]);
+  expect((await admin("GET", `/exams/${id}`)).sections[0].slots).toMatchObject([
+    { linkedPoints: ranged },
+  ]);
+
+  const links = { linkedPoints: upTo(1, 1), setIds: [a] };
   await save(links, links);
   expect((await check()).problems).toEqual([
     {
@@ -330,7 +349,7 @@ test("creating an exam needs sets that fit, and enough of them", async () => {
     warnings: [{ code: "no_reroll_sets", section: 1, slot: 1, length: 2 }],
   });
   expect((await admin("GET", `/exams/${id}`)).sections[0].slots).toMatchObject([
-    { linkedPoints: [1, 1], sets: [{ id: a, archived: false }] },
+    { linkedPoints: upTo(1, 1), sets: [{ id: a, archived: false }] },
   ]);
 
   const { questions } = await admin("GET", `/question-sets/${a}`);
@@ -342,9 +361,10 @@ test("creating an exam needs sets that fit, and enough of them", async () => {
       400,
     );
   // A set's question can't be picked by itself, nor can a slot be linked alone.
-  await invalid({ maxPoints: 1, questionIds: [questions[0].id] });
-  await invalid({ linkedPoints: [1], setIds: [a] });
-  await invalid({ linkedPoints: [1, 1], setIds: [single] });
+  await invalid({ minPoints: 0, maxPoints: 1, questionIds: [questions[0].id] });
+  await invalid({ linkedPoints: upTo(1), setIds: [a] });
+  await invalid({ linkedPoints: [1, 1], setIds: [a] });
+  await invalid({ linkedPoints: upTo(1, 1), setIds: [single] });
 });
 
 test("a created exam fixes its sets' questions, but not their content", async () => {
@@ -354,10 +374,10 @@ test("a created exam fixes its sets' questions, but not their content", async ()
   await admin("PUT", `/exams/${draft.id}`, {
     title: "Draft",
     classIds: [],
-    sections: [{ title: "x", slots: [{ linkedPoints: [1, 1], setIds: [a, b] }] }],
+    sections: [{ title: "x", slots: [{ linkedPoints: upTo(1, 1), setIds: [a, b] }] }],
   });
   const exam = await createExamWithSets(admin, [
-    { linkedPoints: [1, 1], setIds: [a] },
+    { linkedPoints: upTo(1, 1), setIds: [a] },
   ]);
   const path = `/question-sets/${a}`;
   const [one, two] = (await admin("GET", path)).questions;
@@ -405,7 +425,7 @@ test("a created exam fixes its sets' questions, but not their content", async ()
 test("deleting a set that a created exam can spare archives it", async () => {
   await freshAdmin();
   const setIds = await addSets(["a", "b"]);
-  await createExamWithSets(admin, [{ linkedPoints: [1, 1], setIds }]);
+  await createExamWithSets(admin, [{ linkedPoints: upTo(1, 1), setIds }]);
   expect(await admin("DELETE", `/question-sets/${setIds[0]}`)).toEqual({
     id: setIds[0],
     archived: true,

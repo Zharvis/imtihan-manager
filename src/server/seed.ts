@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { QuestionSetInput } from "../shared/schemas/question-set.js";
 import type { QuestionInput } from "../shared/schemas/question.js";
+import { roundToHalf, type PointRange } from "../shared/scoring.js";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth.js";
 import { db, pool } from "./db/index.js";
@@ -288,7 +289,11 @@ async function scoreAll(call: Client, attemptId: string, share: number) {
       `/attempts/${attemptId}/draws/${draw.id}`,
       draw.criteria.length > 0
         ? { marks }
-        : { points: Math.round(share * draw.maxPoints * 2) / 2 },
+        : {
+            points: roundToHalf(
+              draw.minPoints + share * (draw.maxPoints - draw.minPoints),
+            ),
+          },
     );
   }
 }
@@ -381,8 +386,8 @@ async function seed() {
     sections: {
       title: string;
       slots: (
-        | { maxPoints: number; questionIds: string[] }
-        | { linkedPoints: number[]; setIds: string[] }
+        | (PointRange & { questionIds: string[] })
+        | { linkedPoints: PointRange[]; setIds: string[] }
       )[];
     }[],
   ) => {
@@ -398,15 +403,21 @@ async function seed() {
     {
       title: "Uzay",
       slots: [
-        { maxPoints: 4, questionIds: planets },
-        { maxPoints: 4, questionIds: planets },
+        { minPoints: 0, maxPoints: 4, questionIds: planets },
+        { minPoints: 0, maxPoints: 4, questionIds: planets },
       ],
     },
     {
       title: "Yaşam",
       slots: [
-        { maxPoints: 3, questionIds: life },
-        { linkedPoints: [2, 2, 1], setIds },
+        { minPoints: 0, maxPoints: 3, questionIds: life },
+        {
+          linkedPoints: [2, 2, 1].map((maxPoints) => ({
+            minPoints: 0,
+            maxPoints,
+          })),
+          setIds,
+        },
       ],
     },
   ]);
@@ -414,7 +425,7 @@ async function seed() {
   await saveExam("Fen Bilimleri 2. Sözlü", classIds.slice(0, 1), [
     {
       title: "Kuvvet ve hareket",
-      slots: [{ maxPoints: 2.5, questionIds: force }],
+      slots: [{ minPoints: 0, maxPoints: 2.5, questionIds: force }],
     },
   ]);
 

@@ -228,7 +228,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 
 - The question is the largest text after the student's name.
 - Scoring takes one press. The selected score is filled with primary.
-- Up to 11 scores get a button each, more get a slider, never a dropdown. An unscored slider shows "–", because its thumb looks the same at 0.
+- Up to 11 scores get a button each, more get a slider, never a dropdown. An unscored slider shows "–", because its thumb looks the same at the lowest score.
 - Moving to a question draws it. Only replacing it takes a press of its own.
 - Saving is automatic and quiet: muted "Kaydediliyor…" and "Kaydedildi". Only a failure is loud, and it stays until it's resolved.
 - Nothing moves when a score is saved, so the next press lands where the examiner aims.

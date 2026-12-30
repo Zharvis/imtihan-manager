@@ -20,7 +20,7 @@ import { Card } from "../../components/ui/card.tsx";
 import { Badge, Message } from "../../components/ui/status.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { api, request } from "../../lib/api.ts";
-import { formatPoints } from "../../lib/format.ts";
+import { formatPointRange, formatPoints } from "../../lib/format.ts";
 import { markOptions } from "../../lib/labels.ts";
 import { useOrganization } from "../../lib/organization.ts";
 import {
@@ -72,7 +72,7 @@ function applyScore(draw: AttemptDraw, input: ScoreInput): AttemptDraw {
     if (mark === null) delete marks[id];
     else marks[id] = mark;
   }
-  const points = calculatePoints(draw.criteria, marks, draw.maxPoints);
+  const points = calculatePoints(draw.criteria, marks, draw);
   return { ...draw, marks, points, note };
 }
 
@@ -356,7 +356,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
         <SectionTitle id="slot-title">
           <bdi>{slot.sectionTitle}</bdi> · {index + 1}. soru{" "}
           <Muted className="text-sm font-normal">
-            · {formatPoints(slot.maxPoints)} puan
+            · {formatPointRange(slot)} puan
             {slot.linkId &&
               ` · setin ${together.indexOf(slot) + 1}/${together.length}. sorusu`}
           </Muted>
@@ -532,7 +532,7 @@ function RerollButton({
   );
 }
 
-/** Up to this many steps above 0 get a button each. More get a slider. */
+/** Up to this many steps above the lowest score get a button each. More get a slider. */
 const MAX_BUTTON_STEPS = 10;
 
 function DrawPanel({
@@ -542,6 +542,8 @@ function DrawPanel({
   draw: AttemptDraw;
   onScore: (input: ScoreInput) => void;
 }) {
+  const { minPoints, maxPoints } = draw;
+  const steps = (maxPoints - minPoints) * 2;
   return (
     <>
       <SetTitle draw={draw} />
@@ -590,17 +592,18 @@ function DrawPanel({
             <output className="font-semibold tabular-nums">
               {draw.points === null
                 ? "tüm ölçütleri işaretleyin"
-                : `${formatPoints(draw.points)} / ${formatPoints(draw.maxPoints)}`}
+                : `${formatPoints(draw.points)} / ${formatPoints(maxPoints)}`}
             </output>
           </p>
         </>
       ) : (
         <div className="flex flex-col gap-1.5">
           <span>Puan</span>
-          {draw.maxPoints * 2 > MAX_BUTTON_STEPS ? (
+          {steps > MAX_BUTTON_STEPS ? (
             <ScoreSlider
               label="Puan"
-              max={draw.maxPoints}
+              min={minPoints}
+              max={maxPoints}
               step={0.5}
               value={draw.points}
               onChange={(points) => onScore({ points })}
@@ -608,13 +611,10 @@ function DrawPanel({
           ) : (
             <Choice
               label="Puan"
-              options={Array.from(
-                { length: draw.maxPoints * 2 + 1 },
-                (_, step) => ({
-                  value: String(step / 2),
-                  label: formatPoints(step / 2),
-                }),
-              )}
+              options={Array.from({ length: steps + 1 }, (_, step) => {
+                const points = minPoints + step / 2;
+                return { value: String(points), label: formatPoints(points) };
+              })}
               value={draw.points?.toString() ?? null}
               onChange={(value) => onScore({ points: Number(value) })}
             />

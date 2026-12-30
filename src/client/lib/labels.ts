@@ -127,6 +127,8 @@ export function examProblemText(problem: ExamProblem) {
       return `${problem.section}. bölümde soru yok.`;
     case "slot_without_points":
       return `${slotList([problem])} için puan girin.`;
+    case "minimum_not_below_maximum":
+      return `${slotList([problem])} için en düşük puan, en yüksek puandan küçük olmalı.`;
     case "slot_without_questions":
       return `${slotList([problem])} için etkin soru seçilmemiş.`;
     case "too_few_questions":

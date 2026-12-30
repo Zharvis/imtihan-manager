@@ -180,7 +180,13 @@ function Result() {
               <h3 className="text-sm font-semibold">
                 {index + 1}. soru{" "}
                 <Muted className="font-normal">
-                  · {formatPoints(slot.maxPoints)} puan
+                  ·{" "}
+                  {slot.minPoints > 0 && (
+                    <span className="print:hidden">
+                      {formatPoints(slot.minPoints)}–
+                    </span>
+                  )}
+                  {formatPoints(slot.maxPoints)} puan
                 </Muted>
               </h3>
               {slot.draw && <DrawResult draw={slot.draw} />}

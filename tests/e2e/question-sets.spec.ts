@@ -113,9 +113,9 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByRole("button", { name: "Listelenenlerin hepsini seç" }).click();
   await expect(page.getByText("3 soru seti seçili").last()).toBeVisible();
   await page.getByRole("button", { name: "Tamam" }).click();
-  await page.getByLabel("1. bölüm, 1. soru puanı").fill("2");
-  await page.getByLabel("1. bölüm, 2. soru puanı").fill("3");
-  await page.getByLabel("1. bölüm, 2. soru puanı").blur();
+  await page.getByLabel("1. bölüm, 1. soru en yüksek puanı", { exact: true }).fill("2");
+  await page.getByLabel("1. bölüm, 2. soru en yüksek puanı", { exact: true }).fill("3");
+  await page.getByLabel("1. bölüm, 2. soru en yüksek puanı", { exact: true }).blur();
   await expect(page.getByText("Toplam 5 puan")).toBeVisible();
   await create.click();
   await page.getByRole("button", { name: "Evet, oluştur" }).click();

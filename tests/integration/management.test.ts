@@ -240,7 +240,12 @@ test("rejects invalid input", async () => {
   const question = { text: "x" };
   const { id: examId } = await admin("POST", "/exams", { title: "Points" });
   for (const maxPoints of [0, 1.25, 1000.5]) {
-    const slots = [{ maxPoints, questionIds: [] }];
+    const slots = [{ minPoints: 0, maxPoints, questionIds: [] }];
+    const body = { title: "x", classIds: [], sections: [{ title: "x", slots }] };
+    await admin("PUT", `/exams/${examId}`, body, 400);
+  }
+  for (const minPoints of [-0.5, 1.25, null, undefined]) {
+    const slots = [{ minPoints, maxPoints: 4, questionIds: [] }];
     const body = { title: "x", classIds: [], sections: [{ title: "x", slots }] };
     await admin("PUT", `/exams/${examId}`, body, 400);
   }
@@ -307,7 +312,7 @@ async function saveDraft(slots: string[][], classIds: string[] = []) {
     sections: [
       {
         title: "Only",
-        slots: slots.map((questionIds) => ({ maxPoints: 1, questionIds })),
+        slots: slots.map((questionIds) => ({ minPoints: 0, maxPoints: 1, questionIds })),
       },
     ],
   });
@@ -425,7 +430,11 @@ test("creating an exam is blocked until it's complete", async () => {
   const check = () => admin("GET", `/exams/${id}/check`);
   const create = (status: number) =>
     admin("POST", `/exams/${id}/create`, undefined, status);
-  type Slot = { maxPoints: number | null; questionIds: string[] };
+  type Slot = {
+    minPoints: number;
+    maxPoints: number | null;
+    questionIds: string[];
+  };
   const save = (classIds: string[], sections: Slot[][]) =>
     admin("PUT", `/exams/${id}`, {
       title: "Draft",
@@ -450,11 +459,11 @@ test("creating an exam is blocked until it's complete", async () => {
     {},
   ])) as [string, string, string, string];
   await admin("PUT", `/questions/${archived}/archived`, { archived: true });
-  const slot = (...questionIds: string[]) => ({ maxPoints: 4, questionIds });
+  const slot = (...questionIds: string[]) => ({ minPoints: 0, maxPoints: 4, questionIds });
 
   await save(
     [classId],
-    [[], [slot(first), { maxPoints: null, questionIds: [] }], [slot(first)]],
+    [[], [slot(first), { minPoints: 0, maxPoints: null, questionIds: [] }], [slot(first)]],
   );
   expect((await check()).problems).toEqual([
     { code: "empty_section", section: 1 },
@@ -470,6 +479,28 @@ test("creating an exam is blocked until it's complete", async () => {
     },
   ]);
   await create(409);
+  // A minimum can be saved before it makes sense, but not used.
+  const ranged = (minPoints: number, maxPoints: number | null) => ({
+    minPoints,
+    maxPoints,
+    questionIds: [first],
+  });
+  for (const minPoints of [4, 4.5]) {
+    await save([classId], [[ranged(minPoints, 4)]]);
+    expect((await check()).problems).toEqual([
+      { code: "minimum_not_below_maximum", section: 1, slot: 1 },
+    ]);
+    await create(409);
+  }
+  await save([classId], [[ranged(4, null)]]);
+  expect((await check()).problems).toEqual([
+    { code: "slot_without_points", section: 1, slot: 1 },
+  ]);
+  await save([classId], [[ranged(3.5, 4)]]);
+  expect((await check()).problems).toEqual([]);
+  expect((await admin("GET", `/exams/${id}`)).sections[0].slots).toMatchObject([
+    { minPoints: 3.5, maxPoints: 4 },
+  ]);
   // Archived questions don't count.
   await save([classId], [[slot(archived)]]);
   expect((await check()).problems).toEqual([

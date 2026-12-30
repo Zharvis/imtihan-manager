@@ -103,7 +103,11 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
   ) {
     const { organizationId } = attempt;
     const [slot] = await tx
-      .select({ maxPoints: examSlots.maxPoints, linkId: examSlots.linkId })
+      .select({
+        minPoints: examSlots.minPoints,
+        maxPoints: examSlots.maxPoints,
+        linkId: examSlots.linkId,
+      })
       .from(examSlots)
       .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
       .where(
@@ -148,6 +152,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         questionText: question.text,
         modelAnswer: question.modelAnswer,
         criteria: await loadCriteria(tx, organizationId, question.id),
+        minPoints: slot.minPoints,
         maxPoints: slot.maxPoints,
       })
       .returning({ id: draws.id });
@@ -182,7 +187,8 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
       setId,
     );
     const values: PgInsertValue<typeof draws>[] = [];
-    for (const [index, { id, maxPoints, question }] of slots.entries()) {
+    for (const [index, slot] of slots.entries()) {
+      const { id, minPoints, maxPoints, question } = slot;
       if (maxPoints === null) throw notFound();
       values.push({
         organizationId,
@@ -196,6 +202,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         setTitle: name,
         modelAnswer: question.modelAnswer,
         criteria: await loadCriteria(tx, organizationId, question.id),
+        minPoints,
         maxPoints,
         // The history shows the newest first, so this keeps the set's order.
         drawnAt: sql`now() - ${index}::int * interval '1 microsecond'`,
@@ -466,7 +473,7 @@ function applyScore(draw: Draw, input: ScoreInput) {
     const points = input.points === undefined ? draw.points : input.points;
     if (
       input.marks !== undefined ||
-      (points !== null && !isValidManualPoints(points, draw.maxPoints))
+      (points !== null && !isValidManualPoints(points, draw))
     ) {
       throw new ApiError(400, "invalid_score");
     }
@@ -485,7 +492,7 @@ function applyScore(draw: Draw, input: ScoreInput) {
   }
   return {
     marks,
-    points: calculatePoints(draw.criteria, marks, draw.maxPoints),
+    points: calculatePoints(draw.criteria, marks, draw),
     note,
   };
 }

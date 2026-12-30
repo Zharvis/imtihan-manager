@@ -43,6 +43,7 @@ export async function loadSections(
       id: examSlots.id,
       sectionId: examSlots.sectionId,
       linkId: examSlots.linkId,
+      minPoints: examSlots.minPoints,
       maxPoints: examSlots.maxPoints,
     })
     .from(examSlots)
@@ -229,10 +230,12 @@ export async function checkExam(
     if (section.slots.length === 0) {
       problems.push({ code: "empty_section", section: number });
     }
-    section.slots.forEach(({ maxPoints }, slotIndex) => {
+    section.slots.forEach(({ minPoints, maxPoints }, slotIndex) => {
       const position = { section: number, slot: slotIndex + 1 };
       if (maxPoints === null) {
         problems.push({ code: "slot_without_points", ...position });
+      } else if (minPoints >= maxPoints) {
+        problems.push({ code: "minimum_not_below_maximum", ...position });
       }
     });
     for (const { position, options } of slots) {

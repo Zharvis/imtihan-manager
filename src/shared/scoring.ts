@@ -15,20 +15,26 @@ export interface Criterion {
 /** By criterion ID: 0 or 1 for yes/no, the number named, or a percentage. */
 export type Marks = Record<string, number>;
 
+/** What a question can earn once it's scored. */
+export interface PointRange {
+  minPoints: number;
+  maxPoints: number;
+}
+
 /** Nearest half point, with quarters going up. */
 export function roundToHalf(points: number) {
   // The epsilon keeps a quarter that floating point left just short, like 2.2499999999.
   return Math.round(points * 2 + 1e-9) / 2;
 }
 
-/** The unrounded points one criterion is worth. */
+/** One criterion's unrounded share of the points that criteria decide. */
 export function criterionPoints(
   weight: number,
   weights: number[],
-  maxPoints: number,
+  points: number,
 ) {
   const total = weights.reduce((sum, value) => sum + value, 0);
-  return total > 0 ? (weight / total) * maxPoints : 0;
+  return total > 0 ? (weight / total) * points : 0;
 }
 
 export function isValidMark(
@@ -60,23 +66,28 @@ function fraction({ kind, maxCount }: Criterion, mark: number) {
 export function calculatePoints(
   criteria: Criterion[],
   marks: Marks,
-  maxPoints: number,
+  { minPoints, maxPoints }: PointRange,
 ) {
   if (criteria.length === 0) return null;
   const weights = criteria.map(({ weight }) => weight);
-  let points = 0;
+  let earned = 0;
   for (const criterion of criteria) {
     const mark = marks[criterion.id];
     if (mark === undefined) return null;
-    points +=
-      criterionPoints(criterion.weight, weights, maxPoints) *
+    earned +=
+      criterionPoints(criterion.weight, weights, maxPoints - minPoints) *
       fraction(criterion, mark);
   }
-  return roundToHalf(points);
+  return roundToHalf(minPoints + earned);
 }
 
-export function isValidManualPoints(points: number, maxPoints: number) {
-  return points >= 0 && points <= maxPoints && Number.isInteger(points * 2);
+export function isValidManualPoints(
+  points: number,
+  { minPoints, maxPoints }: PointRange,
+) {
+  return (
+    points >= minPoints && points <= maxPoints && Number.isInteger(points * 2)
+  );
 }
 
 export function percentage(points: number, maxPoints: number) {

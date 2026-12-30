@@ -104,6 +104,7 @@ export async function loadAttempt(
         setTitle: draws.setTitle,
         modelAnswer: draws.modelAnswer,
         criteria: draws.criteria,
+        minPoints: draws.minPoints,
         maxPoints: draws.maxPoints,
         marks: draws.marks,
         points: draws.points,
@@ -162,6 +163,7 @@ export async function loadAttempt(
       return {
         id: slot.id,
         linkId: slot.linkId,
+        minPoints: slot.minPoints,
         maxPoints: slot.maxPoints ?? 0,
         draw: slotDraws.find((draw) => isCurrent(draw.status)) ?? null,
         discardedDraws: slotDraws.filter((draw) => !isCurrent(draw.status)),

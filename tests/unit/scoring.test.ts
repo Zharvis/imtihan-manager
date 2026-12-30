@@ -15,12 +15,18 @@ const criterion = (
   maxCount: number | null = null,
 ): Criterion => ({ id, label: id, kind, weight, maxCount });
 
+const range = (minPoints: number, maxPoints: number) => ({
+  minPoints,
+  maxPoints,
+});
+const upTo = (maxPoints: number) => range(0, maxPoints);
+
 test("the example in the spec: right number plus 4 of 8 planets is 2.5 of 4", () => {
   const criteria = [
     criterion("number", "yes_no", 1),
     criterion("planets", "count", 3, 8),
   ];
-  expect(calculatePoints(criteria, { number: 1, planets: 4 }, 4)).toBe(2.5);
+  expect(calculatePoints(criteria, { number: 1, planets: 4 }, upTo(4))).toBe(2.5);
   expect(criterionPoints(1, [1, 3], 4)).toBe(1);
   expect(criterionPoints(3, [1, 3], 4)).toBe(3);
 });
@@ -31,15 +37,15 @@ test("full marks always add up to the maximum", () => {
       criterion(`c${index}`, "scale", index + 0.5),
     );
     const marks = Object.fromEntries(criteria.map(({ id }) => [id, 100]));
-    expect(calculatePoints(criteria, marks, 7.5)).toBe(7.5);
+    expect(calculatePoints(criteria, marks, upTo(7.5))).toBe(7.5);
   }
 });
 
 test("only the final score is rounded", () => {
   // Three thirds of 1 point: rounding each one first would give 1.5.
   const thirds = ["a", "b", "c"].map((id) => criterion(id, "yes_no"));
-  expect(calculatePoints(thirds, { a: 1, b: 1, c: 1 }, 1)).toBe(1);
-  expect(calculatePoints(thirds, { a: 1, b: 0, c: 0 }, 1)).toBe(0.5);
+  expect(calculatePoints(thirds, { a: 1, b: 1, c: 1 }, upTo(1))).toBe(1);
+  expect(calculatePoints(thirds, { a: 1, b: 0, c: 0 }, upTo(1))).toBe(0.5);
 });
 
 test("rounds to half points, with quarters going up", () => {
@@ -50,9 +56,9 @@ test("rounds to half points, with quarters going up", () => {
 
 test("has no points until every criterion is marked, 0 included", () => {
   const criteria = [criterion("a", "yes_no"), criterion("b", "scale")];
-  expect(calculatePoints(criteria, { a: 1 }, 4)).toBeNull();
-  expect(calculatePoints(criteria, { a: 0, b: 0 }, 4)).toBe(0);
-  expect(calculatePoints([], {}, 4)).toBeNull();
+  expect(calculatePoints(criteria, { a: 1 }, upTo(4))).toBeNull();
+  expect(calculatePoints(criteria, { a: 0, b: 0 }, upTo(4))).toBe(0);
+  expect(calculatePoints([], {}, upTo(4))).toBeNull();
 });
 
 test("checks marks against their kind", () => {
@@ -65,9 +71,45 @@ test("checks marks against their kind", () => {
 });
 
 test("manual points go from 0 to the maximum in half steps", () => {
-  expect(isValidManualPoints(0, 4)).toBe(true);
-  expect(isValidManualPoints(3.5, 4)).toBe(true);
-  expect(isValidManualPoints(3.25, 4)).toBe(false);
-  expect(isValidManualPoints(4.5, 4)).toBe(false);
-  expect(isValidManualPoints(-0.5, 4)).toBe(false);
+  expect(isValidManualPoints(0, upTo(4))).toBe(true);
+  expect(isValidManualPoints(3.5, upTo(4))).toBe(true);
+  expect(isValidManualPoints(3.25, upTo(4))).toBe(false);
+  expect(isValidManualPoints(4.5, upTo(4))).toBe(false);
+  expect(isValidManualPoints(-0.5, upTo(4))).toBe(false);
+});
+
+test("spreads points over the range between the minimum and maximum", () => {
+  const criteria = [criterion("a", "scale")];
+  const points = [0, 25, 50, 75, 100].map((mark) =>
+    calculatePoints(criteria, { a: mark }, range(5, 10)),
+  );
+  // A quarter is 6.25 and three quarters 8.75, which round up.
+  expect(points).toEqual([5, 6.5, 7.5, 9, 10]);
+  expect(calculatePoints(criteria, {}, range(5, 10))).toBeNull();
+});
+
+test("weights share only what's above the minimum, and round at the end", () => {
+  const criteria = [
+    criterion("number", "yes_no", 1),
+    criterion("planets", "count", 3, 8),
+  ];
+  const score = (number: number, planets: number) =>
+    calculatePoints(criteria, { number, planets }, range(2, 6));
+  expect(score(0, 0)).toBe(2);
+  expect(score(1, 4)).toBe(4.5);
+  expect(score(1, 8)).toBe(6);
+  const thirds = ["a", "b", "c"].map((id) => criterion(id, "yes_no"));
+  // 1.5 plus a third is 1.8333.
+  expect(
+    calculatePoints(thirds, { a: 1, b: 0, c: 0 }, range(1.5, 2.5)),
+  ).toBe(2);
+});
+
+test("manual points start at the minimum", () => {
+  expect(isValidManualPoints(4.5, range(5, 10))).toBe(false);
+  expect(isValidManualPoints(0, range(5, 10))).toBe(false);
+  expect(isValidManualPoints(5, range(5, 10))).toBe(true);
+  expect(isValidManualPoints(7.25, range(5, 10))).toBe(false);
+  expect(isValidManualPoints(10, range(5, 10))).toBe(true);
+  expect(isValidManualPoints(10.5, range(5, 10))).toBe(false);
 });
