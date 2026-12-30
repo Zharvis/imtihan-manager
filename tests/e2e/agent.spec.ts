@@ -51,12 +51,26 @@ const call = <T>(page: Page, name: string, input: object = {}) =>
   ) as Promise<T>;
 
 const act = (page: Page, steps: [string, string, ...unknown[]][]) =>
-  call<{ ok: boolean; error?: { message: string } }>(page, "act", {
+  call<{ ok: boolean; error?: { step?: number; message: string } }>(page, "act", {
     steps: steps.map(([ref, action, ...args]) => ({ ref, action, args })),
   });
 
+// Unlike Playwright, the bridge doesn't wait for a list to load or a dialog to
+// close. Nothing has run yet when the first step finds its control out of reach.
+const outOfReach = /^No component | is behind /;
+
 async function run(page: Page, steps: [string, string, ...unknown[]][]) {
-  const result = await act(page, steps);
+  const deadline = Date.now() + 5_000;
+  let result = await act(page, steps);
+  while (
+    !result.ok &&
+    result.error?.step === 0 &&
+    outOfReach.test(result.error.message) &&
+    Date.now() < deadline
+  ) {
+    await page.waitForTimeout(100);
+    result = await act(page, steps);
+  }
   expect(result.ok, JSON.stringify(result)).toBe(true);
 }
 
@@ -158,7 +172,6 @@ test("an agent can use every page, and asks before it matters", async ({
     ["Kaydet", "press"],
   ]);
   await expect(page.getByRole("treeitem", { name: "Tarih" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
   const tree = "Alanlar, dersler ve konular";
   await run(page, [[tree, "setValue", "Tarih 0 soru"]]);
   await expect(page.getByText("Henüz soru yok.")).toBeVisible();
@@ -432,9 +445,6 @@ test("an agent can use every page, and asks before it matters", async ({
   await readLabels(page);
   await run(page, [["Sorular", "press"]]);
   await heading("Sorular");
-  await expect(
-    page.getByRole("link", { name: "TBMM ne zaman açıldı?" }),
-  ).toBeVisible();
   await run(page, [["TBMM ne zaman açıldı? (aç)", "press"]]);
   await heading("Soruyu düzenle");
   await expect(page.getByLabel("Soru metni")).toBeVisible();
