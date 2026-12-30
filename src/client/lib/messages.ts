@@ -48,6 +48,15 @@ const AUTH_ERRORS: Record<string, string> = {
     "Bu üyeyi çıkarma yetkiniz yok.",
   INVALID_TOKEN:
     "Bağlantı geçersiz ya da süresi dolmuş. Yöneticinizden yeni bir bağlantı isteyin.",
+  // Google sends people back to the page with one of these in the URL.
+  account_not_linked:
+    "Bu e-posta adresiyle bir hesap zaten var. Parolanızla giriş yapın, sonra Üyeler sayfasından Google hesabınızı bağlayın.",
+  access_denied: "Google ile giriş iptal edildi.",
+  state_mismatch: "Google ile giriş yarım kaldı. Tekrar deneyin.",
+  email_does_not_match:
+    "Google hesabınızın e-posta adresi buradaki adresinizle aynı olmalı.",
+  account_already_linked_to_different_user:
+    "Bu Google hesabı başka bir kullanıcıya bağlı.",
   PASSWORD_TOO_SHORT: "Parola çok kısa.",
   PASSWORD_TOO_LONG: "Parola çok uzun.",
 };
@@ -72,5 +81,8 @@ export function apiErrorMessage(
 
 export function authErrorMessage(code?: string, status?: number) {
   if (status === 429) return "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.";
-  return (code && AUTH_ERRORS[code]) || API_ERRORS.internal;
+  // The code can come from the URL, so it may be anything.
+  return code && Object.hasOwn(AUTH_ERRORS, code)
+    ? AUTH_ERRORS[code]
+    : API_ERRORS.internal;
 }

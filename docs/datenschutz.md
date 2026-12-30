@@ -6,16 +6,18 @@ Entwurf als Gesprächsgrundlage, keine Rechtsberatung. Die technischen Angaben s
 
 - **Verantwortlicher:** die Schule bzw. ihr Träger. **[offen: Name, Kontakt, Datenschutzbeauftragte/r]**
 - **Auftragsverarbeiter:** wer die App für die Schule betreibt. Dafür ist ein Vertrag nach Art. 28 DSGVO nötig, bevor echte Daten eingegeben werden. Betreibt die Schule die App selbst, entfällt dieser Vertrag, nicht aber der mit dem Hoster.
-- **Unterauftragsverarbeiter:** Server-Hoster, S3-Anbieter für Backups, ggf. der Dienst hinter `ERROR_WEBHOOK_URL`. **[offen: Anbieter, Serverstandort, Verträge]**
+- **Unterauftragsverarbeiter:** Server-Hoster, S3-Anbieter für Backups, ggf. der Dienst hinter `ERROR_WEBHOOK_URL`. Bei aktivierter Google-Anmeldung ist auch Google beteiligt; Rolle und Übermittlung in Drittländer sind zu prüfen. **[offen: Anbieter, Serverstandort, Verträge]**
 
 ## Welche Daten verarbeitet werden
 
 | Betroffene | Daten |
 | --- | --- |
 | Schülerinnen und Schüler | Vorname, Nachname, optionale Schülernummer, Klasse, Prüfungen mit Zeitpunkt, gezogene Fragen, Punkte, Bewertung je Kriterium, Freitextnotizen |
-| Prüfende und Verwaltung | Name, E-Mail, Passwort (nur als Hash), Rolle, durchgeführte Prüfungen, IP-Adresse und Browserkennung der Sitzung |
+| Prüfende und Verwaltung | Name, E-Mail, Passwort (nur als Hash), bei Google-Anmeldung die Google-Konto-ID, Rolle, durchgeführte Prüfungen, IP-Adresse und Browserkennung der Sitzung |
 
 Schülerinnen und Schüler haben keine Konten. Die App erzeugt keine Noten und kein Bestanden/Nicht bestanden. Sie verschickt keine E-Mails und bindet keine Tracking- oder Werbedienste ein.
+
+Die Anmeldung mit Google ist optional und nur aktiv, wenn der Betreiber sie einrichtet. Google erfährt dann, wer sich wann bei der App anmeldet. Die App erhält Name und E-Mail-Adresse und speichert weder Google-Tokens noch Profilbild. Daten von Schülerinnen und Schülern gehen nicht an Google. **[offen: ob die Google-Anmeldung genutzt wird]**
 
 - Freitextnotizen sollen nur die Prüfungsleistung betreffen, nichts zu Gesundheit, Familie oder Verhalten.
 - Lassen Prüfungen oder Einrichtung auf die Religion eines Kindes schließen, können besondere Kategorien nach Art. 9 DSGVO betroffen sein. Dann Rechtsgrundlage und Datenschutz-Folgenabschätzung gesondert prüfen. **[offen]**

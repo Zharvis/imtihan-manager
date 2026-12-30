@@ -9,6 +9,7 @@ import {
 import { ErrorMessage } from "../components/error-message.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Muted } from "../components/page.tsx";
+import { LegalLinks } from "../components/legal-page.tsx";
 import { ThemePicker } from "../components/theme-picker.tsx";
 import { OrgSwitcher } from "../components/org-switcher.tsx";
 import { authClient } from "../lib/auth.ts";
@@ -128,6 +129,7 @@ function AuthedLayout() {
       <footer className="flex flex-wrap items-center justify-center gap-4 text-xs print:hidden">
         <ThemePicker />
         <Muted>Sürüm {import.meta.env.VITE_APP_VERSION}</Muted>
+        <LegalLinks />
       </footer>
     </div>
   );

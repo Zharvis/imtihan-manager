@@ -27,6 +27,19 @@ Someone who forgets their password asks an admin, who creates a reset link on th
 USER_EMAIL=person@example.com node dist/server/reset-password.js
 ```
 
+### Google sign-in
+
+Optional, and off until both variables are set. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create an OAuth client of type "Web application" with this redirect URI, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`:
+
+- Production: `<BETTER_AUTH_URL>/api/auth/callback/google`
+- Local development: `http://localhost:5173/api/auth/callback/google`
+
+Under Branding, enter `<BETTER_AUTH_URL>/privacy` and `<BETTER_AUTH_URL>/terms` as the privacy policy and terms of service. Set `OPERATOR_NAME` and `OPERATOR_EMAIL` first, because those pages show them as the contact.
+
+Also publish the app under Audience there, because in testing only the test users you list can sign in. It asks for name and email only.
+
+New people still need an invitation, sent to the address of their Google account. Someone who already has a password signs in with it once and connects Google on the Members page; the addresses must match.
+
 ## Tests
 
 - `pnpm test`: unit and integration tests on in-memory PGlite; needs no services.
@@ -38,7 +51,7 @@ CI (`.github/workflows/ci.yml`) runs the first two, lint, typecheck and the Dock
 ## Deploying to Dokploy
 
 1. Create a Postgres database and an application that builds from the `Dockerfile`, with port 3000.
-2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (the public URL). The image sets `NODE_ENV` and `PORT`. Optionally set `ERROR_WEBHOOK_URL`, described under [Monitoring](#monitoring).
+2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (the public URL). The image sets `NODE_ENV` and `PORT`. Set `OPERATOR_NAME` and `OPERATOR_EMAIL`, the contact on the public privacy and terms pages. Optionally set `ERROR_WEBHOOK_URL`, described under [Monitoring](#monitoring), and the two variables for [Google sign-in](#google-sign-in).
 3. Deploy. The container applies pending migrations before it starts.
 4. Create the first organization from the container's terminal:
 
@@ -63,7 +76,7 @@ Erasing a student doesn't reach into older backups. They're gone once those back
 
 ## Privacy
 
-[docs/datenschutz.md](./docs/datenschutz.md) is a draft, in German, of what to agree with a school before entering real data.
+[docs/datenschutz.md](./docs/datenschutz.md) is a draft, in German, of what to agree with a school before entering real data. The app's own privacy policy and terms are at `/privacy` and `/terms`; have them checked, and keep them in line with that agreement.
 
 ## Monitoring
 

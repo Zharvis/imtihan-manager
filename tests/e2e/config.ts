@@ -17,6 +17,11 @@ export const serverEnv = {
   DATABASE_URL: database.href,
   BETTER_AUTH_SECRET: "e2e-secret-that-is-at-least-32-characters",
   BETTER_AUTH_URL: baseURL,
+  OPERATOR_NAME: "E2E Operator",
+  OPERATOR_EMAIL: "operator@example.com",
+  // Enough to show the buttons. The tests stop before Google.
+  GOOGLE_CLIENT_ID: "e2e-client-id",
+  GOOGLE_CLIENT_SECRET: "e2e-client-secret",
 };
 
 export const password = "e2e-password-123";

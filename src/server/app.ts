@@ -3,8 +3,9 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { sql } from "drizzle-orm";
-import type { Auth } from "./auth.js";
+import { googleEnabled, type Auth } from "./auth.js";
 import type { Database } from "./db/index.js";
+import { env } from "./env.js";
 import { ApiError } from "./errors.js";
 import { reportError } from "./report-error.js";
 import { createAttemptRoutes } from "./routes/attempts.js";
@@ -38,6 +39,15 @@ function createApiRoutes(auth: Auth, db: Database) {
         return c.json({ ok: false }, 503);
       }
     })
+    // What the sign-in pages offer. Needs no session.
+    .get("/sign-in-methods", (c) => c.json({ google: googleEnabled }))
+    // Who runs this server, for the public privacy and terms pages.
+    .get("/operator", (c) =>
+      c.json({
+        name: env.OPERATOR_NAME ?? null,
+        email: env.OPERATOR_EMAIL ?? null,
+      }),
+    )
     .route("/me", createMeRoutes(auth, db))
     .route("/members", createMemberRoutes(auth, db))
     .route("/classes", createClassRoutes(auth, db))
