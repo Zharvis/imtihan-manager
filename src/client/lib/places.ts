@@ -24,10 +24,14 @@ export interface BankQuestion {
   searchText?: string;
 }
 
-/** A question set as a row of the bank, named by its title or first question. */
-export interface BankSet extends BankQuestion {
-  length: number;
+/** A row where archived ones are listed beside active ones. */
+export interface ArchivableQuestion extends BankQuestion {
   archived: boolean;
+}
+
+/** A question set as a row of the bank, named by its title or first question. */
+export interface BankSet extends ArchivableQuestion {
+  length: number;
 }
 
 /** A question as a row of the bank, with its range where its number goes. */
