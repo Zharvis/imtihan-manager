@@ -17,6 +17,9 @@ Built on this template: your facility is one organization. The interface is Turk
 - A student who left can be archived: they can't be examined, but their results stay. An admin can also erase a student for good, with all their attempts, scores and notes.
 - Questions are sorted into a tree: field > course > topic. A question sits at any one of these, or is uncategorized. The Questions page shows the tree beside the list, and is where fields, courses and topics are added, renamed, moved and deleted. Names are unique within the same parent.
 - Questions can be added in bulk by pasting rows from a spreadsheet, up to 1000 at a time. A header row names the columns; without one they're read as field, course, topic, question and model answer, and a list with fewer columns starts further down the tree. The admin can change which column is what, and type one field, course or topic for the whole list. Missing places are created. A question whose text is already in the same place is skipped. Criteria aren't imported.
+- A question set is an ordered list of 2 to 20 connected questions, such as steps about one text. They're always asked together, belong only to their set, and share its place. A title is optional; without one, the first question names the set. In the bank a set is one row, which is searched, moved, archived and deleted as a whole, by the same rules as a question.
+- Question sets can be added in bulk on a page of their own, up to 1000 questions at a time. Each row is one set. A switch says whether there are answers: with them, each question's column is followed by its answer's; without them, every column is a question. All rows must have the same number of questions, with none missing. Field, course and topic are each left empty, typed once for the whole list or taken from a column, as for questions; the other columns are the questions. Missing places are created. A set whose questions are already in the same place in the same order is skipped.
+- Once a created exam uses a set, even an archived exam, its questions can't be added, removed or reordered. Their content and the title can still change, for later draws.
 - Deleting a field, course or topic also deletes what's below it, but never questions: they move up to the parent, or become uncategorized.
 - A question has text, an optional model answer and optional criteria. It has no points of its own. Several can be moved at once.
 - Questions, answers and names can be in Arabic. Each text is shown in its own direction, taken from its first letter, while the interface stays left to right.
@@ -33,9 +36,10 @@ Built on this template: your facility is one organization. The interface is Turk
 
 ## Exams
 - An exam has a title, assigned classes and ordered sections. Each section has ordered slots. A slot has its own points and a list of questions picked from the bank, of which each student gets one. Slots can be duplicated, and can share questions.
+- Linked slots are 2 to 20 slots in a row that one question set fills, each with its own points. They're added, moved, duplicated and removed together. Only sets with exactly that many questions can be picked for them.
 - **Draft:** editable by admins, not usable yet. **Created:** structure locked and available to examiners.
 - A created exam can be archived, which hides it from examiners. Unfinished attempts can still be completed, and results stay.
-- Creating is blocked if there is no class or section, a section is empty, a slot has no points or no active question, or the slots can't all get a question of their own. It warns about slots with nothing to spare for a reroll.
+- Creating is blocked if there is no class or section, a section is empty, a slot has no points or no active question, the slots can't all get a question of their own, or a set picked for linked slots is missing or has the wrong length. It warns about slots with nothing to spare for a reroll.
 
 ## Testing a student
 - The examiner picks an exam and a student from its classes. Students can take the same exam any number of times; mock and real exams aren't distinguished.
@@ -45,10 +49,13 @@ Built on this template: your facility is one organization. The interface is Turk
 - The same examiner can resume or cancel an unfinished attempt. Finishing requires a score for every slot, 0 included, and locks the attempt. Only an admin can reopen it, and that is recorded.
 - An admin can take over an unfinished attempt, for example when its examiner has left. The admin becomes its examiner, and the change is recorded.
 
+- Drawing from any linked slot picks a random set, by the same rule, and fills them all in the set's order. A reroll replaces the whole set, and all its scores are dropped, after asking if there are any.
+
 ## Results and learning history
 - Results show points and percentage in total and per section, with criteria marks, notes and rerolls. No grades or pass/fail. The results list downloads as CSV, as filtered, and a single result can be printed.
 - Every draw is stored with student, question, exam, time, status (scored, rerolled or cancelled) and points. Rerolled and cancelled draws count as seen but have no points, not 0.
-- Each draw keeps a copy of the question and criteria, so later edits don't change old results.
+- Each question of a set has its own result and its own row in the history, with the set's name beside it.
+- Each draw keeps a copy of the question, criteria and set's name, so later edits don't change old results.
 - A student page lists attempts, and per question the times seen, the average as a percentage and the last points. The average is a percentage because a question can be worth different points in different exams. Examiners see only data from attempts they ran.
 
 ## Build order

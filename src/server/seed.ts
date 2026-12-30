@@ -2,6 +2,7 @@
 // through the API, so scores, snapshots and locks are made by the real rules.
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import type { QuestionSetInput } from "../shared/schemas/question-set.js";
 import type { QuestionInput } from "../shared/schemas/question.js";
 import { createApp } from "./app.js";
 import { createAuth } from "./auth.js";
@@ -15,6 +16,7 @@ import {
   organization,
   places,
   questions,
+  questionSets,
   students,
   user,
 } from "./db/schema.js";
@@ -108,6 +110,33 @@ const TOPICS: { path: [string, string, string]; questions: Question[] }[] =
     },
   ];
 
+/** Each asks about one text or experiment, so its questions belong together. */
+const SETS: Pick<QuestionSetInput, "title" | "questions">[] = [
+  {
+    title: "Çimlenme deneyi",
+    questions: [
+      {
+        text: "Bir fasulyenin çimlenmesi için neler gerekir?",
+        modelAnswer: "Su, hava ve uygun sıcaklık.",
+        criteria: [{ kind: "count", label: "Gerekenleri sayar", maxCount: 3 }],
+      },
+      { text: "Bunu gösteren bir deneyi nasıl kurarsınız?" },
+      {
+        text: "Karanlıktaki fasulye de çimlenir mi? Neden?",
+        modelAnswer: "Evet, çimlenmek için ışık gerekmez.",
+      },
+    ],
+  },
+  {
+    title: null,
+    questions: [
+      { text: "Mayalı hamur neden kabarır?" },
+      { text: "Ilık yerde neden daha hızlı kabarır?" },
+      { text: "Fırına girince mayaya ne olur?" },
+    ],
+  },
+];
+
 type AttemptDetail = NonNullable<Awaited<ReturnType<typeof loadAttempt>>>;
 type Client = <T = { id: string }>(
   method: string,
@@ -185,6 +214,7 @@ async function clear(organizationId: string) {
       attempts,
       exams,
       questions,
+      questionSets,
       students,
       classes,
     ]) {
@@ -195,7 +225,7 @@ async function clear(organizationId: string) {
 }
 
 async function hasData(organizationId: string) {
-  for (const table of [classes, places, questions, exams]) {
+  for (const table of [classes, places, questions, questionSets, exams]) {
     const [row] = await db
       .select({ id: table.id })
       .from(table)
@@ -331,6 +361,11 @@ async function seed() {
     questionIds.push(ids);
   }
   const [planets, life, force] = questionIds as [string[], string[], string[]];
+  const setIds: string[] = [];
+  for (const set of SETS) {
+    const placeId = placeIds.get("Fen Bilimleri/Biyoloji/Canlılar");
+    setIds.push((await admin("POST", "/question-sets", { ...set, placeId })).id);
+  }
   await admin("POST", "/questions", {
     text: "En sevdiğiniz bilim insanı kim? Neden?",
   });
@@ -345,7 +380,10 @@ async function seed() {
     examClasses: string[],
     sections: {
       title: string;
-      slots: { maxPoints: number; questionIds: string[] }[];
+      slots: (
+        | { maxPoints: number; questionIds: string[] }
+        | { linkedPoints: number[]; setIds: string[] }
+      )[];
     }[],
   ) => {
     const { id } = await admin("POST", "/exams", { title });
@@ -364,7 +402,13 @@ async function seed() {
         { maxPoints: 4, questionIds: planets },
       ],
     },
-    { title: "Yaşam", slots: [{ maxPoints: 3, questionIds: life }] },
+    {
+      title: "Yaşam",
+      slots: [
+        { maxPoints: 3, questionIds: life },
+        { linkedPoints: [2, 2, 1], setIds },
+      ],
+    },
   ]);
   await admin("POST", `/exams/${examId}/create`);
   await saveExam("Fen Bilimleri 2. Sözlü", classIds.slice(0, 1), [
@@ -381,7 +425,10 @@ async function seed() {
     });
     const { sections } = await call<AttemptDetail>("GET", `/attempts/${id}`);
     const drawIds: string[] = [];
-    for (const slot of sections.flatMap(({ slots }) => slots)) {
+    const slots = sections.flatMap((section) => section.slots);
+    for (const [index, slot] of slots.entries()) {
+      // Linked slots are drawn together.
+      if (slot.linkId && slot.linkId === slots[index - 1]?.linkId) continue;
       const path = `/attempts/${id}/slots/${slot.id}/draw`;
       drawIds.push((await call("POST", path)).id);
     }

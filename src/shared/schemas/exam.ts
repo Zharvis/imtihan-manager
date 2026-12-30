@@ -1,21 +1,37 @@
 import { z } from "zod";
 import { archivedFilter, nameSchema } from "./common.js";
+import { SET_LENGTH } from "./question-set.js";
 
 // Scores come in half points, so the maximum has to be reachable.
 export const SLOT_POINTS = { min: 0.5, max: 1000, step: 0.5 };
 
-const slotSchema = z.object({
-  maxPoints: z
-    .number()
-    .min(SLOT_POINTS.min)
-    .max(SLOT_POINTS.max)
-    .multipleOf(SLOT_POINTS.step)
-    .nullable(),
-  questionIds: z
-    .array(z.uuid())
-    .max(5000)
-    .transform((ids) => [...new Set(ids)]),
+const maxPoints = z
+  .number()
+  .min(SLOT_POINTS.min)
+  .max(SLOT_POINTS.max)
+  .multipleOf(SLOT_POINTS.step)
+  .nullable();
+const pickedIds = z
+  .array(z.uuid())
+  .max(5000)
+  .transform((ids) => [...new Set(ids)]);
+
+const slotSchema = z.object({ maxPoints, questionIds: pickedIds });
+
+/** Slots in a row that one question set fills, with the points of each. */
+const linkedSlotsSchema = z.object({
+  linkedPoints: z.array(maxPoints).min(SET_LENGTH.min).max(SET_LENGTH.max),
+  setIds: pickedIds,
 });
+
+export const MAX_SLOTS = 100;
+
+/** Linked slots count as many times as there are. */
+export const countSlots = (slots: ({ linkedPoints: unknown[] } | object)[]) =>
+  slots.reduce(
+    (sum, slot) => sum + ("linkedPoints" in slot ? slot.linkedPoints.length : 1),
+    0,
+  );
 
 export const EXAM_STATUSES = ["draft", "created"] as const;
 
@@ -34,7 +50,9 @@ export const examDraftSchema = z.object({
     .array(
       z.object({
         title: nameSchema,
-        slots: z.array(slotSchema).max(100),
+        slots: z
+          .array(z.union([slotSchema, linkedSlotsSchema]))
+          .refine((slots) => countSlots(slots) <= MAX_SLOTS),
       }),
     )
     .max(50),
@@ -47,6 +65,11 @@ export interface SlotPosition {
   slot: number;
 }
 
+/** Linked slots, by the first of them. */
+export interface LinkPosition extends SlotPosition {
+  length: number;
+}
+
 export type ExamProblem =
   | { code: "no_class" }
   | { code: "no_section" }
@@ -54,8 +77,12 @@ export type ExamProblem =
   | ({ code: "slot_without_points" } & SlotPosition)
   | ({ code: "slot_without_questions" } & SlotPosition)
   /** These slots share fewer questions than there are slots. */
-  | { code: "too_few_questions"; slots: SlotPosition[]; available: number };
+  | { code: "too_few_questions"; slots: SlotPosition[]; available: number }
+  | ({ code: "links_without_sets" } & LinkPosition)
+  /** Picked sets with more or fewer questions than there are slots. */
+  | ({ code: "sets_dont_fit"; sets: string[] } & LinkPosition)
+  | { code: "too_few_sets"; links: LinkPosition[]; available: number };
 
-export interface ExamWarning extends SlotPosition {
-  code: "no_reroll_questions";
-}
+export type ExamWarning =
+  | ({ code: "no_reroll_questions" } & SlotPosition)
+  | ({ code: "no_reroll_sets" } & LinkPosition);

@@ -20,12 +20,36 @@ import {
 } from "./ui/dialog.tsx";
 import { List, ListRow } from "./ui/list.tsx";
 
+export interface PickerRow extends BankQuestion {
+  /** Shown after its place, like how long a set is. */
+  note?: string;
+}
+
+const TEXTS = {
+  question: {
+    noun: "soru",
+    title: "sorular",
+    list: "Seçilebilecek sorular",
+    none: "Henüz soru yok. Önce Sorular sayfasından soru ekleyin.",
+    noMatch: "Eşleşen soru yok.",
+  },
+  set: {
+    noun: "soru seti",
+    title: "soru setleri",
+    list: "Seçilebilecek soru setleri",
+    none: "Bu uzunlukta soru seti yok. Sorular sayfasından ekleyin ya da setteki soru sayısını değiştirin.",
+    noMatch: "Eşleşen soru seti yok.",
+  },
+};
+
 interface QuestionPickerProps {
   open: boolean;
-  slot: { name: string; questionIds: string[] } | undefined;
+  slot: { name: string; pickedIds: string[] } | undefined;
   places: Place[];
-  questions: BankQuestion[];
-  onChange: (questionIds: string[]) => void;
+  /** The ones to choose from: questions, or question sets. */
+  questions: PickerRow[];
+  kind: "question" | "set";
+  onChange: (pickedIds: string[]) => void;
   onClose: () => void;
 }
 
@@ -35,13 +59,15 @@ export function QuestionPicker({
   slot,
   places,
   questions,
+  kind,
   onChange,
   onClose,
 }: QuestionPickerProps) {
+  const texts = TEXTS[kind];
   const [filter, setFilter] = useState(ALL);
   const [search, setSearch] = useState("");
   const [onlyPicked, setOnlyPicked] = useState(false);
-  const picked = new Set(slot?.questionIds);
+  const picked = new Set(slot?.pickedIds);
   const shown = searchQuestions(
     questionsIn(questions, places, filter),
     search,
@@ -60,10 +86,11 @@ export function QuestionPicker({
       }}
     >
       <DialogContent className="w-[min(60rem,calc(100%-2rem))]">
-        <DialogTitle>{slot?.name} için sorular</DialogTitle>
+        <DialogTitle>{slot?.name} için {texts.title}</DialogTitle>
         <QuestionBrowser
           places={places}
           questions={questions}
+          noun={texts.noun}
           filter={filter}
           onFilterChange={setFilter}
           search={search}
@@ -97,12 +124,12 @@ export function QuestionPicker({
           {shown.length === 0 ? (
             <Muted>
               {questions.length === 0
-                ? "Henüz soru yok. Önce Sorular sayfasından soru ekleyin."
-                : "Eşleşen soru yok."}
+                ? texts.none
+                : texts.noMatch}
             </Muted>
           ) : (
-            <List label="Seçilebilecek sorular">
-              {shown.map(({ id, text, placeId }) => (
+            <List label={texts.list}>
+              {shown.map(({ id, text, placeId, note }) => (
                 <ListRow key={id}>
                   <label className="flex min-w-0 grow items-start gap-3">
                     <Checkbox
@@ -118,7 +145,10 @@ export function QuestionPicker({
                       }
                     />
                     <span className="min-w-0 wrap-anywhere">
-                      <bdi>{text}</bdi> <Muted>{placePath(places, placeId)}</Muted>
+                      <bdi>{text}</bdi> <Muted>
+                        {placePath(places, placeId)}
+                        {note && ` · ${note}`}
+                      </Muted>
                     </span>
                   </label>
                 </ListRow>
@@ -127,7 +157,7 @@ export function QuestionPicker({
           )}
         </QuestionBrowser>
         <DialogFooter className="items-center">
-          <Muted role="status">{pickedCount} soru seçili</Muted>
+          <Muted role="status">{pickedCount} {texts.noun} seçili</Muted>
           <DialogClose variant="solid">Tamam</DialogClose>
         </DialogFooter>
       </DialogContent>

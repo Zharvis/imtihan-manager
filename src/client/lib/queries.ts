@@ -132,6 +132,29 @@ export const questionQuery = (organizationId: string, id: string) =>
     gcTime: 0,
   });
 
+export const questionSetsQuery = (organizationId: string, archived = false) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "question-sets", { archived }],
+    queryFn: () =>
+      request(
+        parseResponse(
+          api["question-sets"].$get({
+            query: { archived: archived ? "true" : "false" },
+          }),
+        ),
+      ),
+  });
+
+export const questionSetQuery = (organizationId: string, id: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "question-sets", id],
+    queryFn: () =>
+      request(
+        parseResponse(api["question-sets"][":id"].$get({ param: { id } })),
+      ),
+    gcTime: 0,
+  });
+
 export const examsQuery = (organizationId: string, archived = false) =>
   queryOptions({
     queryKey: [...orgKey(organizationId), "exams", { archived }],

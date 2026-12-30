@@ -1,16 +1,27 @@
 import { parseResponse } from "hono/client";
 import { useState } from "react";
-import { SLOT_POINTS } from "../../shared/schemas/exam.ts";
+import {
+  countSlots,
+  MAX_SLOTS,
+  SLOT_POINTS,
+} from "../../shared/schemas/exam.ts";
+import { SET_LENGTH } from "../../shared/schemas/question-set.ts";
 import { api, request } from "../lib/api.ts";
 import { formatPoints } from "../lib/format.ts";
-import { examProblemText, slotList } from "../lib/labels.ts";
+import {
+  examProblemText,
+  linkList,
+  slotList,
+  slotRange,
+} from "../lib/labels.ts";
 import { moveItem } from "../lib/list.ts";
 import { useOrgMutation } from "../lib/organization.ts";
-import type { BankQuestion, Place } from "../lib/places.ts";
+import type { BankQuestion, BankSet, Place } from "../lib/places.ts";
+import { slotPoints, withNumbers } from "../lib/slots.ts";
 import { notBlank } from "../lib/validation.ts";
 import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
-import { NumberField, TextField } from "./fields.tsx";
+import { NumberField, SelectField, TextField } from "./fields.tsx";
 import { MoveButtons } from "./move-buttons.tsx";
 import {
   AlertDialog,
@@ -22,9 +33,9 @@ import {
 } from "./ui/alert-dialog.tsx";
 import { Checkbox, CheckboxGroup } from "./ui/checkbox.tsx";
 import { FieldLegend, FieldSet } from "./ui/field.tsx";
-import { Message } from "./ui/status.tsx";
+import { Badge, Message } from "./ui/status.tsx";
 import { Muted, PageHeader } from "./page.tsx";
-import { QuestionPicker } from "./question-picker.tsx";
+import { QuestionPicker, type PickerRow } from "./question-picker.tsx";
 import { Button } from "./ui/button.tsx";
 
 interface SlotDraft {
@@ -33,10 +44,19 @@ interface SlotDraft {
   questionIds: string[];
 }
 
+/** Linked slots, which one question set fills. */
+interface LinkDraft {
+  id: string;
+  linkedPoints: (number | null)[];
+  setIds: string[];
+}
+
+type ItemDraft = SlotDraft | LinkDraft;
+
 interface SectionDraft {
   id: string;
   title: string;
-  slots: SlotDraft[];
+  slots: ItemDraft[];
 }
 
 interface ExamEditorProps {
@@ -50,19 +70,45 @@ interface ExamEditorProps {
   places: Place[];
   /** The active ones, which can be picked. */
   questions: BankQuestion[];
+  /** Archived ones too, which can still be taken out of a slot. */
+  sets: BankSet[];
 }
 
 let newRows = 0;
 const newId = () => `new-${newRows++}`;
 
+const NEW_LINK_LENGTH = 3;
+
 const slotNames = (section: number, slot: number) =>
-  `${section + 1}. bölüm, ${slot + 1}. soru`;
+  `${section + 1}. bölüm, ${slot}. soru`;
+const itemName = (section: number, first: number, item: ItemDraft) =>
+  "linkedPoints" in item
+    ? `${section + 1}. bölüm, ${slotRange(first, item.linkedPoints.length)} soru`
+    : slotNames(section, first);
+
+/** The sets that fill these slots, and picked ones that can't, to take out. */
+const setRows = (sets: BankSet[], link: LinkDraft): PickerRow[] =>
+  sets.flatMap((set) => {
+    const fits = set.length === link.linkedPoints.length;
+    if (!link.setIds.includes(set.id) && (!fits || set.archived)) return [];
+    return {
+      ...set,
+      note: [
+        `${set.length} soru`,
+        !fits && "bu sıralara uymuyor",
+        set.archived && "arşivde, çekilmez",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  });
 
 export function ExamEditor({
   exam,
   classes,
   places,
   questions,
+  sets,
 }: ExamEditorProps) {
   const unsavedRef = useUnsavedChanges();
   const [title, setTitle] = useState(exam.title);
@@ -87,10 +133,7 @@ export function ExamEditor({
               classIds,
               sections: sections.map((section) => ({
                 title: section.title,
-                slots: section.slots.map(({ maxPoints, questionIds }) => ({
-                  maxPoints,
-                  questionIds,
-                })),
+                slots: section.slots.map(({ id: _id, ...slot }) => slot),
               })),
             },
           }),
@@ -127,29 +170,39 @@ export function ExamEditor({
       ),
     );
 
-  const updateSlot = (id: string, change: Partial<SlotDraft>) =>
+  const updateSlot = (id: string, update: (slot: ItemDraft) => ItemDraft) =>
     changeSections(
       sections.map((section) => ({
         ...section,
         slots: section.slots.map((slot) =>
-          slot.id === id ? { ...slot, ...change } : slot,
+          slot.id === id ? update(slot) : slot,
         ),
       })),
     );
   const picking = sections
     .flatMap(({ slots }, sectionIndex) =>
-      slots.map((slot, slotIndex) => ({
-        ...slot,
-        name: slotNames(sectionIndex, slotIndex),
+      withNumbers(slots).map(({ slot, first }) => ({
+        slot,
+        name: itemName(sectionIndex, first, slot),
       })),
     )
-    .find(({ id }) => id === pickingId);
+    .find(({ slot }) => slot.id === pickingId);
 
   const total = sections
     .flatMap(({ slots }) => slots)
-    .reduce((sum, slot) => sum + (slot.maxPoints ?? 0), 0);
+    .reduce((sum, slot) => sum + slotPoints(slot), 0);
   const isBusy = save.isPending || check.isPending || create.isPending;
   const warnings = check.data?.warnings ?? [];
+  const slotWarnings = warnings.filter(
+    (warning) => warning.code === "no_reroll_questions",
+  );
+  const setWarnings = warnings.filter(
+    (warning) => warning.code === "no_reroll_sets",
+  );
+  const openPicker = (id: string) => {
+    setPickingId(id);
+    setPickerOpen(true);
+  };
 
   return (
     <>
@@ -202,6 +255,7 @@ export function ExamEditor({
 
         {sections.map((section, sectionIndex) => {
           const sectionName = `${sectionIndex + 1}. bölüm`;
+          const slotCount = countSlots(section.slots);
           return (
             <FieldSet
               key={section.id}
@@ -220,40 +274,55 @@ export function ExamEditor({
                 aria-label={`${sectionName} soruları`}
                 className="flex flex-col gap-4"
               >
-                {section.slots.map((slot, slotIndex) => {
-                  const slotName = slotNames(sectionIndex, slotIndex);
-                  const setSlots = (slots: SlotDraft[]) =>
+                {withNumbers(section.slots).map(({ slot, first }, slotIndex) => {
+                  const slotName = itemName(sectionIndex, first, slot);
+                  const setSlots = (slots: ItemDraft[]) =>
                     updateSection(section.id, { slots });
                   return (
                     <li
                       key={slot.id}
                       className="flex flex-wrap items-end gap-x-4 gap-y-2"
                     >
-                      <NumberField
-                        label={`${slotName} puanı`}
-                        required={false}
-                        {...SLOT_POINTS}
-                        value={slot.maxPoints}
-                        onValueChange={(maxPoints) =>
-                          updateSlot(slot.id, { maxPoints })
-                        }
-                      />
-                      <div className="flex grow flex-wrap items-center gap-2">
-                        <Button
-                          onClick={() => {
-                            setPickingId(slot.id);
-                            setPickerOpen(true);
-                          }}
-                        >
-                          Soru seç<span className="sr-only"> {slotName}</span>
-                        </Button>
-                        <PickedQuestions
-                          ids={slot.questionIds}
-                          questions={questions}
+                      {"linkedPoints" in slot ? (
+                        <LinkFields
+                          name={slotName}
+                          section={sectionIndex}
+                          first={first}
+                          link={slot}
+                          sets={sets}
+                          maxLength={
+                            MAX_SLOTS - slotCount + slot.linkedPoints.length
+                          }
+                          onChange={(change) =>
+                            updateSlot(slot.id, () => ({ ...slot, ...change }))
+                          }
+                          onPick={() => openPicker(slot.id)}
                         />
-                      </div>
+                      ) : (
+                        <>
+                          <NumberField
+                            label={`${slotName} puanı`}
+                            required={false}
+                            {...SLOT_POINTS}
+                            value={slot.maxPoints}
+                            onValueChange={(maxPoints) =>
+                              updateSlot(slot.id, () => ({ ...slot, maxPoints }))
+                            }
+                          />
+                          <div className="flex grow flex-wrap items-center gap-2">
+                            <Button onClick={() => openPicker(slot.id)}>
+                              Soru seç
+                              <span className="sr-only"> {slotName}</span>
+                            </Button>
+                            <PickedQuestions
+                              ids={slot.questionIds}
+                              questions={questions}
+                            />
+                          </div>
+                        </>
+                      )}
                       <Button
-                        disabled={section.slots.length >= 100}
+                        disabled={slotCount + countSlots([slot]) > MAX_SLOTS}
                         onClick={() =>
                           setSlots(
                             section.slots.toSpliced(slotIndex + 1, 0, {
@@ -282,17 +351,40 @@ export function ExamEditor({
                   );
                 })}
               </ol>
-              <Button
-                className="self-start"
-                onClick={() =>
-                  updateSection(section.id, {
-                    slots: [...section.slots, { id: newId(), maxPoints: null, questionIds: [] }],
-                  })
-                }
-              >
-                Soru sırası ekle
-                <span className="sr-only"> {sectionName}</span>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={slotCount >= MAX_SLOTS}
+                  onClick={() =>
+                    updateSection(section.id, {
+                      slots: [
+                        ...section.slots,
+                        { id: newId(), maxPoints: null, questionIds: [] },
+                      ],
+                    })
+                  }
+                >
+                  Soru sırası ekle
+                  <span className="sr-only"> {sectionName}</span>
+                </Button>
+                <Button
+                  disabled={slotCount + NEW_LINK_LENGTH > MAX_SLOTS}
+                  onClick={() =>
+                    updateSection(section.id, {
+                      slots: [
+                        ...section.slots,
+                        {
+                          id: newId(),
+                          linkedPoints: Array<null>(NEW_LINK_LENGTH).fill(null),
+                          setIds: [],
+                        },
+                      ],
+                    })
+                  }
+                >
+                  Soru seti için sıra ekle
+                  <span className="sr-only"> {sectionName}</span>
+                </Button>
+              </div>
               <MoveButtons
                 name={sectionName}
                 caption="Bölümün tamamı:"
@@ -352,9 +444,16 @@ export function ExamEditor({
             <AlertDialogDescription>
               Sınav görevlilere açılır ve bir daha düzenlenemez.
             </AlertDialogDescription>
-            {warnings.length > 0 && (
+            {slotWarnings.length > 0 && (
               <p>
-                Yedek soru yok, çekilen soru değiştirilemez: {slotList(warnings)}.
+                Yedek soru yok, çekilen soru değiştirilemez:{" "}
+                {slotList(slotWarnings)}.
+              </p>
+            )}
+            {setWarnings.length > 0 && (
+              <p>
+                Yedek soru seti yok, çekilen set değiştirilemez:{" "}
+                {linkList(setWarnings)}.
               </p>
             )}
             <AlertDialogFooter>
@@ -374,15 +473,119 @@ export function ExamEditor({
       {/* Outside the form, so Enter in its search box doesn't save the draft. */}
       <QuestionPicker
         open={pickerOpen}
-        slot={picking}
+        slot={
+          picking && {
+            name: picking.name,
+            pickedIds:
+              "setIds" in picking.slot
+                ? picking.slot.setIds
+                : picking.slot.questionIds,
+          }
+        }
         places={places}
-        questions={questions}
-        onChange={(questionIds) =>
-          pickingId && updateSlot(pickingId, { questionIds })
+        kind={picking && "setIds" in picking.slot ? "set" : "question"}
+        questions={
+          picking && "setIds" in picking.slot
+            ? setRows(sets, picking.slot)
+            : questions
+        }
+        onChange={(ids) =>
+          pickingId &&
+          updateSlot(pickingId, (slot) =>
+            "setIds" in slot
+              ? { ...slot, setIds: ids }
+              : { ...slot, questionIds: ids },
+          )
         }
         onClose={() => setPickerOpen(false)}
       />
     </>
+  );
+}
+
+function LinkFields({
+  name,
+  section,
+  first,
+  link,
+  sets,
+  maxLength,
+  onChange,
+  onPick,
+}: {
+  name: string;
+  section: number;
+  /** The number of the first of its questions in the section. */
+  first: number;
+  link: LinkDraft;
+  sets: BankSet[];
+  /** As many as the section still has room for. */
+  maxLength: number;
+  onChange: (change: Partial<LinkDraft>) => void;
+  onPick: () => void;
+}) {
+  const { linkedPoints } = link;
+  const picks = new Set(link.setIds);
+  const picked = sets.filter(({ id }) => picks.has(id));
+  const active = picked.filter(({ archived }) => !archived);
+  const archived = picked.length - active.length;
+  const misfits = picked.filter(({ length }) => length !== linkedPoints.length);
+  const lengths = Math.min(SET_LENGTH.max, maxLength) - SET_LENGTH.min + 1;
+  return (
+    <div
+      role="group"
+      aria-label={`${name}: soru seti`}
+      className="flex w-full flex-col gap-2"
+    >
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <SelectField
+          label={`${name}: setteki soru sayısı`}
+          items={Array.from({ length: lengths }, (_, index) => {
+            const value = String(index + SET_LENGTH.min);
+            return { value, label: value };
+          })}
+          value={String(linkedPoints.length)}
+          onValueChange={(value) =>
+            value &&
+            onChange({
+              linkedPoints: Array.from(
+                { length: Number(value) },
+                (_, index) => linkedPoints[index] ?? null,
+              ),
+            })
+          }
+        />
+        {linkedPoints.map((points, index) => (
+          <NumberField
+            // The points belong to the position, not to a question.
+            key={index}
+            label={`${slotNames(section, first + index)} puanı`}
+            required={false}
+            {...SLOT_POINTS}
+            value={points}
+            onValueChange={(value) =>
+              onChange({ linkedPoints: linkedPoints.with(index, value) })
+            }
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={onPick}>
+          Soru seti seç<span className="sr-only"> {name}</span>
+        </Button>
+        <Muted className="min-w-0 wrap-anywhere">
+          {active.length === 1 ? (
+            <bdi>{active[0]!.text}</bdi>
+          ) : (
+            `${active.length} soru seti seçili`
+          )}
+          {archived > 0 && ` · ${archived} arşivlenmiş set çekilmez`}
+        </Muted>
+        {misfits.length > 0 && (
+          <Badge status="warning">{misfits.length} set uymuyor</Badge>
+        )}
+      </div>
+    </div>
   );
 }
 

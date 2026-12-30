@@ -29,6 +29,7 @@ test("examiners can't manage anything", async () => {
   const student = { firstName: "A", lastName: "B", classId: exam.classId };
   const place = { name: "x", parentId: null };
   const body = { placeId: exam.placeIds[0], text: "x" };
+  const set = { questions: [{ text: "x" }, { text: "y" }] };
   const draft = { title: "x", classIds: [], sections: [] };
   for (const [method, path, input] of [
     ["GET", "/classes"],
@@ -53,6 +54,13 @@ test("examiners can't manage anything", async () => {
     ["PUT", question, body],
     ["PUT", `${question}/archived`, { archived: true }],
     ["DELETE", question],
+    ["GET", "/question-sets"],
+    ["GET", `/question-sets/${exam.examId}`],
+    ["POST", "/question-sets", set],
+    ["POST", "/question-sets/bulk", { sets: [set] }],
+    ["PUT", `/question-sets/${exam.examId}`, set],
+    ["PUT", `/question-sets/${exam.examId}/archived`, { archived: true }],
+    ["DELETE", `/question-sets/${exam.examId}`],
     ["GET", `/exams/${exam.examId}`],
     ["GET", `/exams/${exam.examId}/check`],
     ["POST", "/exams", { title: "x" }],
@@ -369,6 +377,7 @@ test("places form a tree of fields, courses and topics", async () => {
     parentId: calculus,
     name: "Intro",
     questionCount: 0,
+    setCount: 0,
   });
   const tooDeep = { name: "x", parentId: intro };
   await admin("POST", "/places", tooDeep, 400);

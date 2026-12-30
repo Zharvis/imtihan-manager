@@ -1,12 +1,12 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, count, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, countDistinct, eq, inArray, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { nameKey } from "../../shared/names.js";
 import { idSchema } from "../../shared/schemas/common.js";
 import { PLACE_LEVELS, placeSchema } from "../../shared/schemas/place.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
-import { places, questions } from "../db/schema.js";
+import { places, questions, questionSets } from "../db/schema.js";
 import {
   ApiError,
   deleteUnused,
@@ -65,10 +65,12 @@ export function createPlaceRoutes(auth: Auth, db: Database) {
           level: places.level,
           parentId: places.parentId,
           name: places.name,
-          questionCount: count(questions.id),
+          questionCount: countDistinct(questions.id),
+          setCount: countDistinct(questionSets.id),
         })
         .from(places)
         .leftJoin(questions, eq(questions.placeId, places.id))
+        .leftJoin(questionSets, eq(questionSets.placeId, places.id))
         .where(eq(places.organizationId, c.get("organizationId")))
         .groupBy(places.id);
       return c.json(sortByName(rows, (row) => row.name));
@@ -115,7 +117,7 @@ export function createPlaceRoutes(auth: Auth, db: Database) {
         return c.json(row);
       },
     )
-    // Takes everything below along. Its questions move up to the parent.
+    // Takes everything below along. Its questions and sets move up to the parent.
     .delete("/:id", zValidator("param", idSchema), async (c) => {
       const { id } = c.req.valid("param");
       const organizationId = c.get("organizationId");
@@ -149,6 +151,15 @@ export function createPlaceRoutes(auth: Auth, db: Database) {
               and(
                 inArray(questions.placeId, removed),
                 eq(questions.organizationId, organizationId),
+              ),
+            );
+          await tx
+            .update(questionSets)
+            .set({ placeId: place.parentId })
+            .where(
+              and(
+                inArray(questionSets.placeId, removed),
+                eq(questionSets.organizationId, organizationId),
               ),
             );
           await tx

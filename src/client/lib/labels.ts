@@ -3,9 +3,14 @@ import type {
   AttemptStatus,
   DrawStatus,
 } from "../../shared/schemas/attempt.ts";
-import type { ExamProblem, SlotPosition } from "../../shared/schemas/exam.ts";
+import type {
+  ExamProblem,
+  LinkPosition,
+  SlotPosition,
+} from "../../shared/schemas/exam.ts";
 import type { PlaceLevel } from "../../shared/schemas/place.ts";
 import { SCALE_STEPS, type CriterionKind } from "../../shared/scoring.ts";
+import { joinNames } from "./format.ts";
 
 export const ATTEMPT_STATUS_LABELS: Record<AttemptStatus, string> = {
   in_progress: "Devam ediyor",
@@ -99,6 +104,19 @@ export const slotList = (slots: SlotPosition[]) =>
     slots.map(({ section, slot }) => `${section}. bölümün ${slot}. sorusu`),
   );
 
+/** Like "1. bölümün 2–4. soruları". */
+export const linkList = (links: LinkPosition[]) =>
+  list.format(
+    links.map(
+      ({ section, slot, length }) =>
+        `${section}. bölümün ${slotRange(slot, length)} soruları`,
+    ),
+  );
+
+/** Like "2–4.", counting from the first of the linked slots. */
+export const slotRange = (first: number, length: number) =>
+  `${first}–${first + length - 1}.`;
+
 export function examProblemText(problem: ExamProblem) {
   switch (problem.code) {
     case "no_class":
@@ -113,5 +131,14 @@ export function examProblemText(problem: ExamProblem) {
       return `${slotList([problem])} için etkin soru seçilmemiş.`;
     case "too_few_questions":
       return `${slotList(problem.slots)} için toplam ${problem.available} farklı soru seçilmiş, en az ${problem.slots.length} gerekiyor.`;
+    case "links_without_sets":
+      return `${linkList([problem])} için etkin soru seti seçilmemiş.`;
+    case "sets_dont_fit":
+      return `${linkList([problem])} için seçilen şu setlerde ${problem.length} soru yok: ${joinNames(
+        problem.sets.map((name) => `“${name}”`),
+        ", ",
+      )}. Seçimden çıkarın ya da soru sayısını değiştirin.`;
+    case "too_few_sets":
+      return `${linkList(problem.links)} için toplam ${problem.available} farklı soru seti seçilmiş, en az ${problem.links.length} gerekiyor.`;
   }
 }

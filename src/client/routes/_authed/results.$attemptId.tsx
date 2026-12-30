@@ -6,6 +6,7 @@ import { AttemptBadge } from "../../components/attempt-badge.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { Muted, PageHeader, SectionTitle, WrittenText } from "../../components/page.tsx";
+import { SetTitle } from "../../components/set-title.tsx";
 import { Button, ButtonLink } from "../../components/ui/button.tsx";
 import { Badge } from "../../components/ui/status.tsx";
 import { api, request } from "../../lib/api.ts";
@@ -203,6 +204,7 @@ function DrawResult({ draw }: { draw: AttemptDraw }) {
     <div className="flex flex-col gap-1">
       <div className="flex gap-4">
         <div className="min-w-0 grow">
+          <SetTitle draw={draw} />
           <WrittenText>{draw.questionText}</WrittenText>
         </div>
         <span className="ml-auto shrink-0 tabular-nums">

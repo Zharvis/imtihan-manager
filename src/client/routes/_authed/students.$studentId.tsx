@@ -5,6 +5,7 @@ import { AttemptTable } from "../../components/attempt-table.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
+import { SetTitle } from "../../components/set-title.tsx";
 import { Table, TableCell } from "../../components/ui/table.tsx";
 import { Badge } from "../../components/ui/status.tsx";
 import { api, request } from "../../lib/api.ts";
@@ -84,6 +85,12 @@ function Student() {
               <tr key={question.questionId}>
                 <TableCell dir="auto" className="min-w-48 wrap-anywhere">
                   {question.text}
+                  <SetTitle
+                    draw={{
+                      setTitle: question.setTitle,
+                      questionText: question.text,
+                    }}
+                  />
                 </TableCell>
                 <TableCell numeric>{question.timesSeen}</TableCell>
                 <TableCell numeric>

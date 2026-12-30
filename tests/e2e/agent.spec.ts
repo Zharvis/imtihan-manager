@@ -169,6 +169,7 @@ test("an agent can use every page, and asks before it matters", async ({
     "aria-expanded",
     "true",
   );
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   for (const text of ["Cumhuriyet ne zaman ilan edildi?", "TBMM ne zaman açıldı?"]) {
     await run(page, [["Sorular", "press"]]);
@@ -204,6 +205,43 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["1 soruyu ekle", "press"]]);
   await expect(page.getByText("1 soru eklendi.")).toBeVisible();
 
+  // This page has a second link called Sorular.
+  await run(page, [["Sınavlar", "press"]]);
+  await heading("Sınavlar");
+  await run(page, [["Sorular", "press"]]);
+  await heading("Sorular");
+  await run(page, [["Soru seti ekle", "press"]]);
+  await heading("Yeni soru seti");
+  await run(page, [["Ölçüt ekle 1. soru", "press"]]);
+  await readLabels(page);
+  await run(page, [
+    ["Setin adı (isteğe bağlı)", "setValue", "Lozan"],
+    ["1. soru metni", "setValue", "Lozan ne zaman imzalandı?"],
+    ["1. soru, 1. ölçütün adı", "setValue", "Doğru yıl"],
+    ["2. soru metni", "setValue", "Kim imzaladı?"],
+    ["Seti kaydet", "press"],
+  ]);
+  await expect(page.getByRole("link", { name: "Lozan" })).toBeVisible();
+  await readLabels(page);
+  await run(page, [["Lozan (aç)", "press"]]);
+  await heading("Soru setini düzenle");
+  await expect(page.getByLabel("2. soru metni")).toBeVisible();
+  await readLabels(page);
+  await run(page, [["Sorular", "press"]]);
+  await heading("Sorular");
+  await run(page, [["Soru seti listesi yapıştır", "press"]]);
+  await heading("Toplu soru seti ekle");
+  await run(page, [
+    ["Cevaplar da var", "setChecked", false],
+    ["Soru seti listesi", "setValue", "Sevr nedir?\tNeden uygulanmadı?"],
+  ]);
+  await expect(page.getByText("Her satır 2 soruluk bir set.")).toBeVisible();
+  await run(page, [["Alan", "setValue", "Elle yaz"]]);
+  await run(page, [["Tüm setlerin alanı", "setValue", "Tarih"]]);
+  await readLabels(page);
+  await run(page, [["1 seti ekle", "press"]]);
+  await expect(page.getByText("1 soru seti eklendi.")).toBeVisible();
+
   await run(page, [["Sınavlar", "press"]]);
   await heading("Sınavlar");
   await run(page, [["Sınav hazırla", "press"]]);
@@ -229,6 +267,28 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("2 soru seçili")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "7-C" })).toBeChecked();
+
+  await run(page, [["Soru seti için sıra ekle 1. bölüm", "press"]]);
+  await run(page, [
+    ["1. bölüm, 2–4. soru: setteki soru sayısı", "setValue", "2"],
+  ]);
+  await run(page, [
+    ["1. bölüm, 2. soru puanı", "setValue", 1],
+    ["1. bölüm, 3. soru puanı", "setValue", 1],
+    ["Soru seti seç 1. bölüm, 2–3. soru", "press"],
+  ]);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await readLabels(page);
+  await run(page, [
+    ["Lozan", "setChecked", true],
+    ["Sevr nedir?", "setChecked", true],
+    ["Tamam", "press"],
+  ]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("2 soru seti seçili")).toBeVisible();
+  await readLabels(page);
+  // The rest of this test runs the exam without them.
+  await run(page, [["Kaldır 1. bölüm, 2–3. soru", "press"]]);
   await readLabels(page);
 
   // Creating the exam can't be undone, so the person decides.

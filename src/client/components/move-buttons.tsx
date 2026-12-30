@@ -8,6 +8,7 @@ interface MoveButtonsProps {
   caption?: string;
   index: number;
   count: number;
+  removeDisabled?: boolean;
   onMove: (to: number) => void;
   onRemove: () => void;
 }
@@ -17,6 +18,7 @@ export function MoveButtons({
   caption,
   index,
   count,
+  removeDisabled,
   onMove,
   onRemove,
 }: MoveButtonsProps) {
@@ -35,7 +37,7 @@ export function MoveButtons({
       >
         Aşağı<span className="sr-only"> {name}</span>
       </Button>
-      <Button onClick={onRemove}>
+      <Button disabled={removeDisabled} onClick={onRemove}>
         Kaldır<span className="sr-only"> {name}</span>
       </Button>
     </div>

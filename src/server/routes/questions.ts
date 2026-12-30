@@ -1,7 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { Hono } from "hono";
-import type { z } from "zod";
 import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
   bulkQuestionsSchema,
@@ -13,11 +12,10 @@ import { addQuestions } from "../add-questions.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import {
-  criteria,
   examSections,
   examSlots,
-  places,
   questions,
+  questionSets,
   slotQuestions,
 } from "../db/schema.js";
 import { ApiError, isForeignKeyViolation, notFound } from "../errors.js";
@@ -27,22 +25,21 @@ import {
   requireTenant,
   type TenantEnv,
 } from "../middleware/auth.js";
+import {
+  assertPlace,
+  insertCriteria,
+  replaceCriteria,
+} from "../question-bank.js";
 import { loadCriteria } from "../question-selection.js";
 
-type CriteriaInput = z.output<typeof questionSchema>["criteria"];
-
 export function createQuestionRoutes(auth: Auth, db: Database) {
+  // A set's questions are only reached through their set.
   const ownedQuestion = (id: string, organizationId: string) =>
-    and(eq(questions.id, id), eq(questions.organizationId, organizationId));
-
-  async function assertPlace(id: string | null, organizationId: string) {
-    if (id === null) return;
-    const [row] = await db
-      .select({ id: places.id })
-      .from(places)
-      .where(and(eq(places.id, id), eq(places.organizationId, organizationId)));
-    if (!row) throw new ApiError(400, "invalid_reference");
-  }
+    and(
+      eq(questions.id, id),
+      eq(questions.organizationId, organizationId),
+      isNull(questions.setId),
+    );
 
   /** Refuses when a created exam that is still in use couldn't do without it. */
   async function archiveQuestion(
@@ -99,26 +96,6 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
     return row;
   }
 
-  async function insertCriteria(
-    tx: Database,
-    organizationId: string,
-    questionId: string,
-    input: CriteriaInput,
-  ) {
-    if (input.length === 0) return;
-    await tx.insert(criteria).values(
-      input.map((criterion, position) => ({
-        organizationId,
-        questionId,
-        position,
-        label: criterion.label,
-        kind: criterion.kind,
-        weight: criterion.weight,
-        maxCount: criterion.kind === "count" ? criterion.maxCount : null,
-      })),
-    );
-  }
-
   return new Hono<TenantEnv>()
     .use(requireTenant(auth, db), requireAdmin)
     .get("/", zValidator("query", questionFilterSchema), async (c) => {
@@ -130,11 +107,13 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
           placeId: questions.placeId,
           type: questions.type,
           archivedAt: questions.archivedAt,
+          createdAt: questions.createdAt,
         })
         .from(questions)
         .where(
           and(
             eq(questions.organizationId, c.get("organizationId")),
+            isNull(questions.setId),
             archived === "true"
               ? isNotNull(questions.archivedAt)
               : isNull(questions.archivedAt),
@@ -157,9 +136,9 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
       });
     })
     .post("/move", zValidator("json", moveQuestionsSchema), async (c) => {
-      const { ids, placeId } = c.req.valid("json");
+      const { ids, setIds, placeId } = c.req.valid("json");
       const organizationId = c.get("organizationId");
-      await assertPlace(placeId, organizationId);
+      await assertPlace(db, organizationId, placeId);
       await db.transaction(async (tx) => {
         const moved = await tx
           .update(questions)
@@ -168,14 +147,28 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
             and(
               inArray(questions.id, ids),
               eq(questions.organizationId, organizationId),
+              isNull(questions.setId),
             ),
           )
           .returning({ id: questions.id });
-        if (moved.length !== ids.length) {
+        const movedSets = await tx
+          .update(questionSets)
+          .set({ placeId })
+          .where(
+            and(
+              inArray(questionSets.id, setIds),
+              eq(questionSets.organizationId, organizationId),
+            ),
+          )
+          .returning({ id: questionSets.id });
+        if (
+          moved.length !== ids.length ||
+          movedSets.length !== setIds.length
+        ) {
           throw new ApiError(400, "invalid_reference");
         }
       });
-      return c.json({ moved: ids.length });
+      return c.json({ moved: ids.length + setIds.length });
     })
     .post("/bulk", zValidator("json", bulkQuestionsSchema), async (c) =>
       c.json(
@@ -190,7 +183,7 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
     .post("/", zValidator("json", questionSchema), async (c) => {
       const { criteria: input, ...values } = c.req.valid("json");
       const organizationId = c.get("organizationId");
-      await assertPlace(values.placeId, organizationId);
+      await assertPlace(db, organizationId, values.placeId);
       const id = await db.transaction(async (tx) => {
         const [row] = await tx
           .insert(questions)
@@ -209,7 +202,7 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
         const { criteria: input, ...values } = c.req.valid("json");
         const { id } = c.req.valid("param");
         const organizationId = c.get("organizationId");
-        await assertPlace(values.placeId, organizationId);
+        await assertPlace(db, organizationId, values.placeId);
         await db.transaction(async (tx) => {
           const [row] = await tx
             .update(questions)
@@ -217,15 +210,7 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
             .where(ownedQuestion(id, organizationId))
             .returning({ id: questions.id });
           if (!row) throw notFound();
-          await tx
-            .delete(criteria)
-            .where(
-              and(
-                eq(criteria.questionId, id),
-                eq(criteria.organizationId, organizationId),
-              ),
-            );
-          await insertCriteria(tx, organizationId, id, input);
+          await replaceCriteria(tx, organizationId, id, input);
         });
         return c.json({ id });
       },

@@ -1,14 +1,12 @@
-import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { nameKey } from "../shared/names.js";
-import { missingPaths, pathKey, placeIdsByPath } from "../shared/place-paths.js";
-import { PLACE_LEVELS } from "../shared/schemas/place.js";
 import type { bulkQuestionsSchema } from "../shared/schemas/question.js";
 import type { Database } from "./db/index.js";
 import { lockOrganization } from "./db/lock.js";
-import { places, questions } from "./db/schema.js";
+import { questions } from "./db/schema.js";
 import { withUniqueName } from "./errors.js";
+import { ensurePlaces } from "./question-bank.js";
 
 type Rows = z.output<typeof bulkQuestionsSchema>["questions"];
 
@@ -23,53 +21,33 @@ export function addQuestions(db: Database, organizationId: string, rows: Rows) {
       // One list at a time, or two could add the same questions.
       await lockOrganization(tx, organizationId);
 
-      const placeIds = placeIdsByPath(
-        await tx
-          .select({
-            id: places.id,
-            parentId: places.parentId,
-            name: places.name,
-          })
-          .from(places)
-          .where(eq(places.organizationId, organizationId))
-          .orderBy(places.createdAt, places.id),
-      );
       const located = rows.map(({ field, course, topic, ...question }) => ({
         ...question,
         path: [field, course, topic].filter((name) => name !== null),
       }));
 
-      const createdPlaces = missingPaths(
+      const { createdPlaces, placeIdOf } = await ensurePlaces(
+        tx,
+        organizationId,
         located.map(({ path }) => path),
-        placeIds,
       );
-      if (createdPlaces.length > 0) {
-        await tx.insert(places).values(
-          createdPlaces.map((path) => {
-            const id = randomUUID();
-            placeIds.set(pathKey(path), id);
-            return {
-              id,
-              organizationId,
-              level: PLACE_LEVELS[path.length - 1]!,
-              parentId: placeIds.get(pathKey(path.slice(0, -1))) ?? null,
-              name: path.at(-1)!,
-            };
-          }),
-        );
-      }
 
       const existing = await tx
         .select({ text: questions.text, placeId: questions.placeId })
         .from(questions)
-        .where(eq(questions.organizationId, organizationId));
+        .where(
+          and(
+            eq(questions.organizationId, organizationId),
+            isNull(questions.setId),
+          ),
+        );
       const questionKey = (text: string, placeId: string | null) =>
         `${placeId} ${nameKey(text)}`;
       const seen = new Set(
         existing.map(({ text, placeId }) => questionKey(text, placeId)),
       );
       const added = located.flatMap(({ path, ...question }) => {
-        const placeId = placeIds.get(pathKey(path)) ?? null;
+        const placeId = placeIdOf(path);
         const key = questionKey(question.text, placeId);
         if (seen.has(key)) return [];
         seen.add(key);

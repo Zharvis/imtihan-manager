@@ -1,0 +1,195 @@
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { parseResponse } from "hono/client";
+import { useState } from "react";
+import {
+  SET_LENGTH,
+  type QuestionSetInput,
+} from "../../shared/schemas/question-set.ts";
+import { api, request } from "../lib/api.ts";
+import { moveItem } from "../lib/list.ts";
+import { useOrganization, useOrgMutation } from "../lib/organization.ts";
+import { UNCATEGORIZED } from "../lib/places.ts";
+import { placesQuery } from "../lib/queries.ts";
+import {
+  contentInput,
+  type CriterionDraft,
+  type QuestionContent,
+} from "../lib/question-content.ts";
+import { useUnsavedChanges } from "../lib/unsaved.ts";
+import { ErrorMessage } from "./error-message.tsx";
+import { TextField } from "./fields.tsx";
+import { MoveButtons } from "./move-buttons.tsx";
+import { SectionTitle } from "./page.tsx";
+import { PlaceSelect } from "./question-browser.tsx";
+import { CriteriaHint, QuestionContentFields } from "./question-content.tsx";
+import { Button } from "./ui/button.tsx";
+
+interface QuestionSetEditorProps {
+  set: {
+    /** Missing for a new set. */
+    id?: string;
+    placeId: string | null;
+    title: string | null;
+    questions: {
+      id: string;
+      text: string;
+      modelAnswer: string | null;
+      criteria: CriterionDraft[];
+    }[];
+  };
+}
+
+interface QuestionDraft extends QuestionContent {
+  key: string;
+  /** Missing for a new question. */
+  id?: string;
+}
+
+let newQuestions = 0;
+const emptyQuestion = (): QuestionDraft => ({
+  key: `new-${newQuestions++}`,
+  text: "",
+  modelAnswer: "",
+  criteria: [],
+});
+
+export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
+  const organization = useOrganization();
+  const navigate = useNavigate();
+  const unsavedRef = useUnsavedChanges();
+  const places = useQuery(placesQuery(organization.id));
+  const [placeId, setPlaceId] = useState(set.placeId);
+  const [title, setTitle] = useState(set.title ?? "");
+  const [questions, setQuestions] = useState<QuestionDraft[]>(() =>
+    set.questions.length > 0
+      ? set.questions.map((question) => ({
+          ...question,
+          key: question.id,
+          modelAnswer: question.modelAnswer ?? "",
+        }))
+      : Array.from({ length: SET_LENGTH.min }, emptyQuestion),
+  );
+  const save = useOrgMutation(async (json: QuestionSetInput) => {
+    const { id } = set;
+    await request<unknown>(
+      id
+        ? parseResponse(
+            api["question-sets"][":id"].$put({ param: { id }, json }),
+          )
+        : parseResponse(api["question-sets"].$post({ json })),
+    );
+  });
+
+  function changeQuestions(next: QuestionDraft[]) {
+    unsavedRef.current = true;
+    save.reset();
+    setQuestions(next);
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate(
+          {
+            placeId,
+            title,
+            questions: questions.map((question) => ({
+              id: question.id,
+              ...contentInput(question),
+            })),
+          },
+          {
+            onSuccess: () => {
+              unsavedRef.current = false;
+              return navigate({
+                to: "/questions",
+                search: { place: placeId ?? UNCATEGORIZED },
+              });
+            },
+          },
+        );
+      }}
+    >
+      <ErrorMessage error={places.error} />
+      <PlaceSelect
+        places={places.data ?? []}
+        value={placeId}
+        onValueChange={(value) => {
+          unsavedRef.current = true;
+          setPlaceId(value);
+        }}
+      />
+      <TextField
+        label="Setin adı (isteğe bağlı)"
+        description="Boş bırakırsanız set ilk sorusuyla gösterilir."
+        autoComplete="off"
+        maxLength={200}
+        value={title}
+        onValueChange={(value: string) => {
+          unsavedRef.current = true;
+          setTitle(value);
+        }}
+      />
+      <CriteriaHint />
+
+      {questions.map((question, index) => {
+        const name = `${index + 1}. soru`;
+        return (
+          <section
+            key={question.key}
+            aria-label={name}
+            className="flex flex-col gap-4 border-t border-(--ui-border) pt-6"
+          >
+            <SectionTitle>{name}</SectionTitle>
+            <QuestionContentFields
+              name={name}
+              value={question}
+              onChange={(content) =>
+                changeQuestions(
+                  questions.map((other) =>
+                    other.key === question.key
+                      ? { ...other, ...content }
+                      : other,
+                  ),
+                )
+              }
+            />
+            <MoveButtons
+              name={name}
+              caption="Sorunun tamamı:"
+              index={index}
+              count={questions.length}
+              removeDisabled={questions.length <= SET_LENGTH.min}
+              onMove={(to) => changeQuestions(moveItem(questions, index, to))}
+              onRemove={() =>
+                changeQuestions(
+                  questions.filter(({ key }) => key !== question.key),
+                )
+              }
+            />
+          </section>
+        );
+      })}
+      <Button
+        className="self-start"
+        disabled={questions.length >= SET_LENGTH.max}
+        onClick={() => changeQuestions([...questions, emptyQuestion()])}
+      >
+        Sete soru ekle
+      </Button>
+
+      <ErrorMessage error={save.error} />
+      <Button
+        type="submit"
+        variant="solid"
+        className="self-start"
+        disabled={save.isPending}
+      >
+        Seti kaydet
+      </Button>
+    </form>
+  );
+}

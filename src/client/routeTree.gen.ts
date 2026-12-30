@@ -31,6 +31,9 @@ import { Route as AuthedAdminQuestionsIndexRouteImport } from './routes/_authed/
 import { Route as AuthedAdminQuestionsQuestionIdRouteImport } from './routes/_authed/_admin/questions.$questionId'
 import { Route as AuthedAdminQuestionsImportRouteImport } from './routes/_authed/_admin/questions.import'
 import { Route as AuthedAdminQuestionsNewRouteImport } from './routes/_authed/_admin/questions.new'
+import { Route as AuthedAdminQuestionsSetsSetIdRouteImport } from './routes/_authed/_admin/questions.sets.$setId'
+import { Route as AuthedAdminQuestionsSetsImportRouteImport } from './routes/_authed/_admin/questions.sets.import'
+import { Route as AuthedAdminQuestionsSetsNewRouteImport } from './routes/_authed/_admin/questions.sets.new'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -145,6 +148,24 @@ const AuthedAdminQuestionsNewRoute = AuthedAdminQuestionsNewRouteImport.update({
   path: '/questions/new',
   getParentRoute: () => AuthedAdminRoute,
 } as any)
+const AuthedAdminQuestionsSetsSetIdRoute =
+  AuthedAdminQuestionsSetsSetIdRouteImport.update({
+    id: '/questions/sets/$setId',
+    path: '/questions/sets/$setId',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
+const AuthedAdminQuestionsSetsImportRoute =
+  AuthedAdminQuestionsSetsImportRouteImport.update({
+    id: '/questions/sets/import',
+    path: '/questions/sets/import',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
+const AuthedAdminQuestionsSetsNewRoute =
+  AuthedAdminQuestionsSetsNewRouteImport.update({
+    id: '/questions/sets/new',
+    path: '/questions/sets/new',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -167,6 +188,9 @@ export interface FileRoutesByFullPath {
   '/classes/': typeof AuthedAdminClassesIndexRoute
   '/exams/': typeof AuthedAdminExamsIndexRoute
   '/questions/': typeof AuthedAdminQuestionsIndexRoute
+  '/questions/sets/$setId': typeof AuthedAdminQuestionsSetsSetIdRoute
+  '/questions/sets/import': typeof AuthedAdminQuestionsSetsImportRoute
+  '/questions/sets/new': typeof AuthedAdminQuestionsSetsNewRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -189,6 +213,9 @@ export interface FileRoutesByTo {
   '/classes': typeof AuthedAdminClassesIndexRoute
   '/exams': typeof AuthedAdminExamsIndexRoute
   '/questions': typeof AuthedAdminQuestionsIndexRoute
+  '/questions/sets/$setId': typeof AuthedAdminQuestionsSetsSetIdRoute
+  '/questions/sets/import': typeof AuthedAdminQuestionsSetsImportRoute
+  '/questions/sets/new': typeof AuthedAdminQuestionsSetsNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -214,6 +241,9 @@ export interface FileRoutesById {
   '/_authed/_admin/classes/': typeof AuthedAdminClassesIndexRoute
   '/_authed/_admin/exams/': typeof AuthedAdminExamsIndexRoute
   '/_authed/_admin/questions/': typeof AuthedAdminQuestionsIndexRoute
+  '/_authed/_admin/questions/sets/$setId': typeof AuthedAdminQuestionsSetsSetIdRoute
+  '/_authed/_admin/questions/sets/import': typeof AuthedAdminQuestionsSetsImportRoute
+  '/_authed/_admin/questions/sets/new': typeof AuthedAdminQuestionsSetsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -238,6 +268,9 @@ export interface FileRouteTypes {
     | '/classes/'
     | '/exams/'
     | '/questions/'
+    | '/questions/sets/$setId'
+    | '/questions/sets/import'
+    | '/questions/sets/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -260,6 +293,9 @@ export interface FileRouteTypes {
     | '/classes'
     | '/exams'
     | '/questions'
+    | '/questions/sets/$setId'
+    | '/questions/sets/import'
+    | '/questions/sets/new'
   id:
     | '__root__'
     | '/_authed'
@@ -284,6 +320,9 @@ export interface FileRouteTypes {
     | '/_authed/_admin/classes/'
     | '/_authed/_admin/exams/'
     | '/_authed/_admin/questions/'
+    | '/_authed/_admin/questions/sets/$setId'
+    | '/_authed/_admin/questions/sets/import'
+    | '/_authed/_admin/questions/sets/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -451,6 +490,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminQuestionsNewRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
+    '/_authed/_admin/questions/sets/$setId': {
+      id: '/_authed/_admin/questions/sets/$setId'
+      path: '/questions/sets/$setId'
+      fullPath: '/questions/sets/$setId'
+      preLoaderRoute: typeof AuthedAdminQuestionsSetsSetIdRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/_admin/questions/sets/import': {
+      id: '/_authed/_admin/questions/sets/import'
+      path: '/questions/sets/import'
+      fullPath: '/questions/sets/import'
+      preLoaderRoute: typeof AuthedAdminQuestionsSetsImportRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/_admin/questions/sets/new': {
+      id: '/_authed/_admin/questions/sets/new'
+      path: '/questions/sets/new'
+      fullPath: '/questions/sets/new'
+      preLoaderRoute: typeof AuthedAdminQuestionsSetsNewRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
   }
 }
 
@@ -464,6 +524,9 @@ interface AuthedAdminRouteChildren {
   AuthedAdminClassesIndexRoute: typeof AuthedAdminClassesIndexRoute
   AuthedAdminExamsIndexRoute: typeof AuthedAdminExamsIndexRoute
   AuthedAdminQuestionsIndexRoute: typeof AuthedAdminQuestionsIndexRoute
+  AuthedAdminQuestionsSetsSetIdRoute: typeof AuthedAdminQuestionsSetsSetIdRoute
+  AuthedAdminQuestionsSetsImportRoute: typeof AuthedAdminQuestionsSetsImportRoute
+  AuthedAdminQuestionsSetsNewRoute: typeof AuthedAdminQuestionsSetsNewRoute
 }
 
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
@@ -476,6 +539,9 @@ const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminClassesIndexRoute: AuthedAdminClassesIndexRoute,
   AuthedAdminExamsIndexRoute: AuthedAdminExamsIndexRoute,
   AuthedAdminQuestionsIndexRoute: AuthedAdminQuestionsIndexRoute,
+  AuthedAdminQuestionsSetsSetIdRoute: AuthedAdminQuestionsSetsSetIdRoute,
+  AuthedAdminQuestionsSetsImportRoute: AuthedAdminQuestionsSetsImportRoute,
+  AuthedAdminQuestionsSetsNewRoute: AuthedAdminQuestionsSetsNewRoute,
 }
 
 const AuthedAdminRouteWithChildren = AuthedAdminRoute._addFileChildren(

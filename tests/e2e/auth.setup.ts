@@ -1,6 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { expect, test as setup } from "@playwright/test";
-import { agentOwner, outsider, owner, password, serverEnv } from "./config.js";
+import {
+  agentOwner,
+  outsider,
+  owner,
+  password,
+  serverEnv,
+  setsOwner,
+} from "./config.js";
 
 function createOrg(name: string, email: string) {
   execFileSync("node", ["dist/server/create-org.js"], {
@@ -20,6 +27,7 @@ setup("create organizations and sign in", async ({ page }) => {
   for (const org of owner.orgs) createOrg(org, owner.email);
   createOrg(outsider.org, outsider.email);
   createOrg(agentOwner.org, agentOwner.email);
+  createOrg(setsOwner.org, setsOwner.email);
 
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);

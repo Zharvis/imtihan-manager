@@ -76,6 +76,28 @@ export async function createExam(
   return { classId, studentId, placeIds, questionIds, examId };
 }
 
+type SlotInput =
+  | { maxPoints: number; questionIds: string[] }
+  | { linkedPoints: number[]; setIds: string[] };
+
+/** A created exam with one class, one student and one section of these slots. */
+export async function createExamWithSets(admin: Client, slots: SlotInput[]) {
+  const { id: classId } = await admin("POST", "/classes", { name: "9-A" });
+  const { id: studentId } = await admin("POST", "/students", {
+    firstName: "Ayşe",
+    lastName: "Yılmaz",
+    classId,
+  });
+  const { id: examId } = await admin("POST", "/exams", { title: "Oral" });
+  await admin("PUT", `/exams/${examId}`, {
+    title: "Oral",
+    classIds: [classId],
+    sections: [{ title: "Part 1", slots }],
+  });
+  await admin("POST", `/exams/${examId}/create`, undefined, 200);
+  return { classId, studentId, examId: examId as string };
+}
+
 export async function startAttempt(
   examiner: Client,
   exam: { examId: string; studentId: string },

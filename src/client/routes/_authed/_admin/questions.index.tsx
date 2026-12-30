@@ -22,13 +22,19 @@ import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import {
   ALL,
+  bankSet,
+  countText,
   placePath,
   questionsIn,
   searchQuestions,
   UNCATEGORIZED,
   type Place,
 } from "../../../lib/places.ts";
-import { placesQuery, questionsQuery } from "../../../lib/queries.ts";
+import {
+  placesQuery,
+  questionSetsQuery,
+  questionsQuery,
+} from "../../../lib/queries.ts";
 
 export const Route = createFileRoute("/_authed/_admin/questions/")({
   validateSearch: z.object({
@@ -41,34 +47,67 @@ export const Route = createFileRoute("/_authed/_admin/questions/")({
   component: Questions,
 });
 
+interface BankId {
+  id: string;
+  isSet: boolean;
+}
+
 function Questions() {
   const { place: placeFilter = ALL, archived = false } = Route.useSearch();
   const navigate = Route.useNavigate();
   const organization = useOrganization();
   const placesResult = useQuery(placesQuery(organization.id));
   const questions = useQuery(questionsQuery(organization.id, archived));
+  const sets = useQuery(questionSetsQuery(organization.id, archived));
   const [search, setSearch] = useState("");
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const setArchived = useOrgMutation(
-    ({ id, ...json }: { id: string; archived: boolean }) =>
-      request(
-        parseResponse(
-          api.questions[":id"].archived.$put({ param: { id }, json }),
-        ),
+    ({ id, isSet, ...json }: BankId & { archived: boolean }) =>
+      request<unknown>(
+        isSet
+          ? parseResponse(
+              api["question-sets"][":id"].archived.$put({
+                param: { id },
+                json,
+              }),
+            )
+          : parseResponse(
+              api.questions[":id"].archived.$put({ param: { id }, json }),
+            ),
       ),
   );
-  const remove = useOrgMutation((id: string) =>
-    request(parseResponse(api.questions[":id"].$delete({ param: { id } }))),
+  const remove = useOrgMutation(({ id, isSet }: BankId) =>
+    request(
+      parseResponse(
+        isSet
+          ? api["question-sets"][":id"].$delete({ param: { id } })
+          : api.questions[":id"].$delete({ param: { id } }),
+      ),
+    ),
   );
 
   const places = placesResult.data ?? [];
   const place = places.find(({ id }) => id === placeFilter);
   // A link can point at a place that has been deleted since.
   const filter = place || placeFilter === UNCATEGORIZED ? placeFilter : ALL;
-  const all = questions.data ?? [];
+  const isLoaded = questions.data && sets.data;
+  const all = isLoaded
+    ? [
+        ...questions.data.map((question) => ({ ...question, length: null })),
+        ...sets.data.map((set) => ({
+          ...bankSet(set),
+          createdAt: set.createdAt,
+        })),
+      ].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    : [];
   const shown = searchQuestions(questionsIn(all, places, filter), search);
   // Only what's on screen, so nothing is moved unseen.
   const selected = shown.filter(({ id }) => checked.has(id));
+  const selectedSets = selected.filter(({ length }) => length !== null);
+  const selectedText = countText(
+    selected.length - selectedSets.length,
+    selectedSets.length,
+  );
 
   const setFilter = (next: string) =>
     navigate({
@@ -84,6 +123,12 @@ function Questions() {
         <ButtonLink to="/questions/import" search={{ place: place?.id }}>
           Soru listesi yapıştır
         </ButtonLink>
+        <ButtonLink to="/questions/sets/import" search={{ place: place?.id }}>
+          Soru seti listesi yapıştır
+        </ButtonLink>
+        <ButtonLink to="/questions/sets/new" search={{ place: place?.id }}>
+          Soru seti ekle
+        </ButtonLink>
         <ButtonLink
           variant="solid"
           to="/questions/new"
@@ -97,7 +142,8 @@ function Questions() {
       />
       {remove.data?.archived && (
         <Message status="info" role="status">
-          Soru bir sınavda kullanıldığı için silinmedi, arşivlendi.
+          {remove.variables?.isSet ? "Soru seti" : "Soru"} bir sınavda
+          kullanıldığı için silinmedi, arşivlendi.
         </Message>
       )}
       <QuestionBrowser
@@ -123,7 +169,11 @@ function Questions() {
           }
         />
         <ListStatus
-          query={{ ...questions, data: questions.data && shown }}
+          query={{
+            error: questions.error ?? sets.error,
+            isPending: !isLoaded,
+            data: isLoaded && shown,
+          }}
           empty={
             all.length > 0
               ? "Eşleşen soru yok."
@@ -152,15 +202,19 @@ function Questions() {
                 <>
                   <MoveQuestions
                     places={places}
-                    ids={selected.map(({ id }) => id)}
+                    title={`${selectedText} taşınsın`}
+                    ids={selected
+                      .filter(({ length }) => length === null)
+                      .map(({ id }) => id)}
+                    setIds={selectedSets.map(({ id }) => id)}
                     onMoved={() => setChecked(new Set())}
                   />
-                  <Muted>{selected.length} soru seçili</Muted>
+                  <Muted>{selectedText} seçili</Muted>
                 </>
               )}
             </div>
             <List label="Sorular">
-              {shown.map(({ id, text, placeId }) => (
+              {shown.map(({ id, text, placeId, length }) => (
                 <ListRow key={id}>
                   <Checkbox
                     aria-label={`Seç: ${text}`}
@@ -174,18 +228,32 @@ function Questions() {
                   />
                   <span className="min-w-0 grow basis-60 wrap-anywhere">
                     <AppLink
-                      to="/questions/$questionId"
-                      params={{ questionId: id }}
+                      {...(length === null
+                        ? {
+                            to: "/questions/$questionId",
+                            params: { questionId: id },
+                          }
+                        : {
+                            to: "/questions/sets/$setId",
+                            params: { setId: id },
+                          })}
                     >
                       <bdi>{text}</bdi>
                       <span className="sr-only"> (aç)</span>
                     </AppLink>{" "}
-                    <Muted>{placePath(places, placeId)}</Muted>
+                    <Muted>
+                      {length !== null && `Soru seti · ${length} soru · `}
+                      {placePath(places, placeId)}
+                    </Muted>
                   </span>
                   <Button
                     disabled={setArchived.isPending}
                     onClick={() =>
-                      setArchived.mutate({ id, archived: !archived })
+                      setArchived.mutate({
+                        id,
+                        isSet: length !== null,
+                        archived: !archived,
+                      })
                     }
                   >
                     {archived ? "Arşivden çıkar" : "Arşivle"}
@@ -193,11 +261,19 @@ function Questions() {
                   </Button>
                   {!archived && (
                     <ConfirmButton
-                      title="Soru silinsin mi?"
-                      description="Taslaklardan da çıkarılır. Oluşturulmuş bir sınavda kullanılan soru silinmez, arşivlenir."
+                      title={
+                        length === null
+                          ? "Soru silinsin mi?"
+                          : "Soru seti silinsin mi?"
+                      }
+                      description={
+                        length === null
+                          ? "Taslaklardan da çıkarılır. Oluşturulmuş bir sınavda kullanılan soru silinmez, arşivlenir."
+                          : `İçindeki ${length} soru da silinir. Set taslaklardan da çıkarılır. Oluşturulmuş bir sınavda kullanılan set silinmez, arşivlenir.`
+                      }
                       confirmLabel="Evet, sil"
                       disabled={remove.isPending}
-                      onConfirm={() => remove.mutate(id)}
+                      onConfirm={() => remove.mutate({ id, isSet: length !== null })}
                     >
                       Sil<span className="sr-only"> {text}</span>
                     </ConfirmButton>
@@ -214,21 +290,25 @@ function Questions() {
 
 function MoveQuestions({
   places,
+  title,
   ids,
+  setIds,
   onMoved,
 }: {
   places: Place[];
+  title: string;
   ids: string[];
+  setIds: string[];
   onMoved: () => void;
 }) {
   const [placeId, setPlaceId] = useState<string | null>(null);
   return (
     <FormDialog
       trigger="Seçilenleri taşı"
-      title={`${ids.length} soruyu taşı`}
+      title={title}
       onSubmit={async () => {
         await request(
-          parseResponse(api.questions.move.$post({ json: { ids, placeId } })),
+          parseResponse(api.questions.move.$post({ json: { ids, setIds, placeId } })),
         );
         onMoved();
       }}
