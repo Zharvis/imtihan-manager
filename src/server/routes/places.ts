@@ -10,8 +10,8 @@ import { places, questions } from "../db/schema.js";
 import {
   ApiError,
   deleteUnused,
-  isUniqueViolation,
   notFound,
+  withUniqueName,
 } from "../errors.js";
 import {
   requireAdmin,
@@ -19,16 +19,6 @@ import {
   type TenantEnv,
 } from "../middleware/auth.js";
 import { sortByName } from "../sort.js";
-
-/** The unique indexes settle it when two requests add the same name at once. */
-async function withUniqueName<T>(run: () => Promise<T>) {
-  try {
-    return await run();
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new ApiError(409, "place_name_taken");
-    throw error;
-  }
-}
 
 export function createPlaceRoutes(auth: Auth, db: Database) {
   const ownedPlace = (id: string, organizationId: string) =>

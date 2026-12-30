@@ -81,6 +81,9 @@ function Questions() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Sorular">
+        <ButtonLink to="/questions/import" search={{ place: place?.id }}>
+          Soru listesi yapıştır
+        </ButtonLink>
         <ButtonLink
           variant="solid"
           to="/questions/new"

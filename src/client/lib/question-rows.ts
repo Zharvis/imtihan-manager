@@ -1,0 +1,167 @@
+import type { PlacePath } from "../../shared/place-paths.ts";
+import { PLACE_LEVELS, type PlaceLevel } from "../../shared/schemas/place.ts";
+import { bulkQuestionRowSchema } from "../../shared/schemas/question.ts";
+
+export const QUESTION_PARTS = ["text", "modelAnswer", ...PLACE_LEVELS] as const;
+export type QuestionPart = (typeof QUESTION_PARTS)[number];
+
+/** A column of the list, or one value for every question. */
+export type Source = { column: number } | { value: string } | null;
+export type Sources = Record<QuestionPart, Source>;
+
+interface TableRow {
+  /** As a spreadsheet counts: a cell with line breaks is still one row. */
+  row: number;
+  cells: string[];
+}
+
+export interface QuestionRow extends Record<QuestionPart, string> {
+  row: number;
+  problem: string | null;
+}
+
+const HEADERS: Record<string, QuestionPart> = {
+  soru: "text",
+  sorular: "text",
+  sorumetni: "text",
+  cevap: "modelAnswer",
+  cevabı: "modelAnswer",
+  cevaplar: "modelAnswer",
+  örnekcevap: "modelAnswer",
+  doğrucevap: "modelAnswer",
+  yanıt: "modelAnswer",
+  alan: "field",
+  alanı: "field",
+  alanadı: "field",
+  ders: "course",
+  dersi: "course",
+  dersadı: "course",
+  konu: "topic",
+  konusu: "topic",
+  konuadı: "topic",
+};
+
+// Without a header the question comes last, after as many places as there are.
+const DEFAULT_ORDER: QuestionPart[] = [...PLACE_LEVELS, "text"];
+
+function splitCells(text: string, separator: "\t" | ";"): TableRow[] {
+  // Quotes only wrap a cell when they close right before the next one. A
+  // question can start with a quotation too.
+  const quoted = new RegExp(
+    `"([^"]*(?:""[^"]*)*)"(?=${separator}|[\\r\\n]|$)`,
+    "y",
+  );
+  const plain = new RegExp(`[^${separator}\\r\\n]*`, "y");
+  const rows: string[][] = [[]];
+  for (let position = 0; ; position++) {
+    quoted.lastIndex = plain.lastIndex = position;
+    const wrapped = quoted.exec(text);
+    const [raw] = wrapped ?? plain.exec(text)!;
+    rows.at(-1)!.push((wrapped?.[1]?.replaceAll('""', '"') ?? raw).trim());
+    position += raw.length;
+    if (position >= text.length) break;
+    if (text[position] === separator) continue;
+    if (text.startsWith("\r\n", position)) position++;
+    rows.push([]);
+  }
+  return rows
+    .map((cells, index) => ({ row: index + 1, cells }))
+    .filter(({ cells }) => cells.some(Boolean));
+}
+
+export const countColumns = (table: TableRow[]) =>
+  table.reduce((most, { cells }) => Math.max(most, cells.length), 0);
+
+/**
+ * Reads rows copied from a spreadsheet. Questions are full of commas and some
+ * semicolons, so only semicolons that split every row alike count.
+ */
+export function readTable(text: string): TableRow[] {
+  if (!text.includes("\t")) {
+    const rows = splitCells(text, ";");
+    const columns = countColumns(rows);
+    if (columns > 1 && rows.every(({ cells }) => cells.length === columns)) {
+      return rows;
+    }
+  }
+  return splitCells(text, "\t");
+}
+
+const readHeader = (table: TableRow[]) =>
+  (table[0]?.cells ?? []).map(
+    (cell) => HEADERS[cell.toLocaleLowerCase("tr").replace(/[^\p{L}]/gu, "")],
+  );
+
+/** Whether the first row names the columns. */
+export function looksLikeHeader(table: TableRow[]) {
+  const known = readHeader(table).filter((part) => part !== undefined);
+  return known.includes("text") || new Set(known).size > 1;
+}
+
+/** Finds the columns by their header, or else by their order. */
+export function guessSources(table: TableRow[], hasHeader: boolean): Sources {
+  const header = hasHeader ? readHeader(table) : [];
+  const parts = header.some(Boolean)
+    ? header
+    : [...DEFAULT_ORDER.slice(-countColumns(table)), "modelAnswer"];
+  const find = (part: QuestionPart): Source => {
+    const column = parts.indexOf(part);
+    return column >= 0 && column < countColumns(table) ? { column } : null;
+  };
+  return {
+    text: find("text"),
+    modelAnswer: find("modelAnswer"),
+    field: find("field"),
+    course: find("course"),
+    topic: find("topic"),
+  };
+}
+
+/** Fills the levels above the list's own columns from a place's path. */
+export function withPlace(sources: Sources, path: PlacePath): Sources {
+  const filled = { ...sources };
+  for (const [depth, level] of PLACE_LEVELS.entries()) {
+    const value = path[depth];
+    if (sources[level] || value === undefined) break;
+    filled[level] = { value };
+  }
+  return filled;
+}
+
+export function readQuestions(
+  table: TableRow[],
+  sources: Sources,
+  hasHeader: boolean,
+): QuestionRow[] {
+  return table.slice(hasHeader ? 1 : 0).map(({ row, cells }) => {
+    const read = (part: QuestionPart) => {
+      const source = sources[part];
+      if (!source) return "";
+      return "value" in source
+        ? source.value.trim()
+        : (cells[source.column] ?? "");
+    };
+    const question = {
+      text: read("text"),
+      modelAnswer: read("modelAnswer"),
+      field: read("field"),
+      course: read("course"),
+      topic: read("topic"),
+    };
+    return { row, ...question, problem: findProblem(question) };
+  });
+}
+
+function findProblem(question: Record<QuestionPart, string>) {
+  if (!question.text) return "Soru eksik";
+  if (question.course && !question.field) return "Alan eksik";
+  if (question.topic && !question.course) {
+    return question.field ? "Ders eksik" : "Alan ve ders eksik";
+  }
+  return bulkQuestionRowSchema.safeParse(question).success
+    ? null
+    : "Metin çok uzun";
+}
+
+export const pathOfRow = (row: Record<PlaceLevel, string>): PlacePath =>
+  PLACE_LEVELS.map((level) => row[level]).filter(Boolean);

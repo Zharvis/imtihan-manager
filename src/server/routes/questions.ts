@@ -4,10 +4,12 @@ import { Hono } from "hono";
 import type { z } from "zod";
 import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
+  bulkQuestionsSchema,
   moveQuestionsSchema,
   questionFilterSchema,
   questionSchema,
 } from "../../shared/schemas/question.js";
+import { addQuestions } from "../add-questions.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import {
@@ -175,6 +177,16 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
       });
       return c.json({ moved: ids.length });
     })
+    .post("/bulk", zValidator("json", bulkQuestionsSchema), async (c) =>
+      c.json(
+        await addQuestions(
+          db,
+          c.get("organizationId"),
+          c.req.valid("json").questions,
+        ),
+        201,
+      ),
+    )
     .post("/", zValidator("json", questionSchema), async (c) => {
       const { criteria: input, ...values } = c.req.valid("json");
       const organizationId = c.get("organizationId");

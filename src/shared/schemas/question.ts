@@ -19,14 +19,36 @@ const criterionSchema = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("scale") }),
 ]);
 
+const questionText = z.string().trim().min(1).max(5000);
+const modelAnswer = optionalText(10_000);
+
 export const questionSchema = z.object({
   /** Null for uncategorized. */
   placeId: z.uuid().nullable().default(null),
-  text: z.string().trim().min(1).max(5000),
-  modelAnswer: optionalText(10_000),
+  text: questionText,
+  modelAnswer,
   criteria: z.array(criterionSchema).max(50).default([]),
 });
 export type QuestionInput = z.input<typeof questionSchema>;
+
+export const MAX_BULK_QUESTIONS = 1000;
+
+/** The places are names. A row without any is uncategorized. */
+export const bulkQuestionRowSchema = z
+  .object({
+    text: questionText,
+    modelAnswer,
+    field: optionalText(200),
+    course: optionalText(200),
+    topic: optionalText(200),
+  })
+  .refine(({ field, course }) => field || !course, { path: ["field"] })
+  .refine(({ course, topic }) => course || !topic, { path: ["course"] });
+
+export const bulkQuestionsSchema = z.object({
+  questions: z.array(bulkQuestionRowSchema).min(1).max(MAX_BULK_QUESTIONS),
+});
+export type BulkQuestionsInput = z.input<typeof bulkQuestionsSchema>;
 
 export const questionFilterSchema = z.object({
   archived: archivedFilter,

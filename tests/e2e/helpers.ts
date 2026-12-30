@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import type { Browser, Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 import { password } from "./config.js";
 
 /**
@@ -17,6 +17,8 @@ export async function guestPage(browser: Browser) {
 export async function choose(page: Page, field: string, option: string) {
   await page.getByRole("combobox", { name: field }).click();
   await page.getByRole("option", { name: option }).click();
+  // The list fades out, and the next field may have the same options.
+  await expect(page.getByRole("listbox")).toHaveCount(0);
 }
 
 export async function createInvitation(page: Page, email: string, role: string) {

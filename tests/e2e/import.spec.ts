@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { choose } from "./helpers.js";
 
 test("students are added by pasting a list", async ({ page }) => {
   await page.goto("/classes");
@@ -27,4 +28,60 @@ test("students are added by pasting a list", async ({ page }) => {
   await page.getByRole("link", { name: "Sınıflar", exact: true }).click();
   await page.getByRole("link", { name: "7-C" }).click();
   await expect(page.getByRole("link", { name: "Ece Kurt" })).toBeVisible();
+});
+
+test("questions are added by pasting a list and choosing its columns", async ({
+  page,
+}) => {
+  await page.goto("/questions");
+  await page.getByRole("link", { name: "Soru listesi yapıştır" }).click();
+  const list = page.getByLabel("Soru listesi");
+  const add = page.getByRole("button", { name: "2 soruyu ekle" });
+  const preview = page.getByRole("table", { name: "Önizleme" });
+
+  // Course, topic, question: the field isn't in the list.
+  await list.fill(
+    'Optik\tRenk\tGök neden mavi?\nOptik\tAyna\t"Düz ayna nedir,\nnerede kullanılır?"',
+  );
+  await expect(page.getByText("1. satır (Alan eksik)")).toBeVisible();
+  await expect(add).toBeDisabled();
+  await choose(page, "Alan", "Elle yaz");
+  await page.getByLabel("Tüm soruların alanı").fill("Fizik");
+  await expect(
+    page.getByText("yeni oluşturulacak: Fizik, Fizik › Optik, Fizik › Optik › Renk"),
+  ).toBeVisible();
+
+  // Swapping two columns shows in the preview.
+  await choose(page, "Ders", "2. sütun: Renk");
+  await choose(page, "Konu", "1. sütun: Optik");
+  await expect(preview.getByRole("row").nth(1).getByRole("cell")).toHaveText([
+    "1",
+    "Gök neden mavi?",
+    "–",
+    "Fizik",
+    "Renk",
+    "Optik",
+  ]);
+  await choose(page, "Ders", "1. sütun: Optik");
+  await choose(page, "Konu", "2. sütun: Renk");
+
+  await page.getByLabel("İlk satır başlık").click();
+  await expect(page.getByRole("button", { name: "1 soruyu ekle" })).toBeVisible();
+  await page.getByLabel("İlk satır başlık").click();
+  await add.click();
+  await expect(page.getByText("2 soru eklendi.")).toBeVisible();
+
+  // From a place, its names are filled in.
+  await page.getByRole("link", { name: "Sorular", exact: true }).first().click();
+  await page
+    .getByRole("treeitem", { name: "Fizik" })
+    .locator('[data-slot="tree-label"]')
+    .first()
+    .click();
+  await expect(page.getByRole("link", { name: "Gök neden mavi?" })).toBeVisible();
+  await page.getByRole("link", { name: "Soru listesi yapıştır" }).click();
+  await list.fill("Optik\tRenk\tGök neden mavi?");
+  await expect(page.getByLabel("Tüm soruların alanı")).toHaveValue("Fizik");
+  await page.getByRole("button", { name: "1 soruyu ekle" }).click();
+  await expect(page.getByText("zaten kayıtlı olan 1 soru atlandı")).toBeVisible();
 });
