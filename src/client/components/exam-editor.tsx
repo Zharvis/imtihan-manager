@@ -18,7 +18,7 @@ import {
 } from "../lib/labels.ts";
 import { moveItem } from "../lib/list.ts";
 import { useOrgMutation } from "../lib/organization.ts";
-import type { BankQuestion, BankSet, Place } from "../lib/places.ts";
+import type { ArchivableQuestion, BankSet, Place } from "../lib/places.ts";
 import {
   NEW_SLOT_POINTS,
   slotMaximum,
@@ -81,9 +81,8 @@ interface ExamEditorProps {
   };
   classes: { id: string; name: string }[];
   places: Place[];
-  /** The active ones, which can be picked. */
-  questions: BankQuestion[];
-  /** Archived ones too, which can still be taken out of a slot. */
+  // Archived ones too, so that a picked one can still be taken out of its slot.
+  questions: ArchivableQuestion[];
   sets: BankSet[];
 }
 
@@ -123,6 +122,19 @@ function ownerText(numbered: { slot: ItemDraft; first: number }[], index: number
     : `${owner.first}. soruya bağlı.`;
 }
 
+const ARCHIVED_NOTE = "arşivde, çekilmez";
+
+/** The active questions, and picked ones that are archived, to take out. */
+const questionRows = (
+  questions: ArchivableQuestion[],
+  { questionIds }: SlotDraft,
+): PickerRow[] =>
+  questions
+    .filter(({ id, archived }) => !archived || questionIds.includes(id))
+    .map((question) =>
+      question.archived ? { ...question, note: ARCHIVED_NOTE } : question,
+    );
+
 /** The sets that fill these slots, and picked ones that can't, to take out. */
 const setRows = (sets: BankSet[], link: LinkDraft): PickerRow[] =>
   sets.flatMap((set) => {
@@ -133,7 +145,7 @@ const setRows = (sets: BankSet[], link: LinkDraft): PickerRow[] =>
       note: [
         `${set.length} soru`,
         !fits && "bu sıralara uymuyor",
-        set.archived && "arşivde, çekilmez",
+        set.archived && ARCHIVED_NOTE,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -539,9 +551,11 @@ export function ExamEditor({
         places={places}
         kind={picking && isLinked(picking.slot) ? "set" : "question"}
         questions={
-          picking && isLinked(picking.slot)
-            ? setRows(sets, picking.slot)
-            : questions
+          !picking
+            ? []
+            : isLinked(picking.slot)
+              ? setRows(sets, picking.slot)
+              : questionRows(questions, picking.slot)
         }
         onChange={(ids) =>
           pickingId &&
@@ -676,17 +690,18 @@ function PickedQuestions({
   questions,
 }: {
   ids: string[];
-  questions: BankQuestion[];
+  questions: ArchivableQuestion[];
 }) {
   const picks = new Set(ids);
   const picked = questions.filter(({ id }) => picks.has(id));
-  const archived = ids.length - picked.length;
+  const active = picked.filter(({ archived }) => !archived);
+  const archived = picked.length - active.length;
   return (
     <Muted className="min-w-0 wrap-anywhere">
-      {picked.length === 1 ? (
-        <bdi>{picked[0]!.text}</bdi>
+      {active.length === 1 ? (
+        <bdi>{active[0]!.text}</bdi>
       ) : (
-        `${picked.length} soru seçili`
+        `${active.length} soru seçili`
       )}
       {archived > 0 && ` · ${archived} arşivlenmiş soru çekilmez`}
     </Muted>

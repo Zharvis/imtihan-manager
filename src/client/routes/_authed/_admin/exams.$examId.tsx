@@ -29,6 +29,7 @@ function ExamPage() {
   const classes = useQuery(classesQuery(organization.id));
   const places = useQuery(placesQuery(organization.id));
   const questions = useQuery(questionsQuery(organization.id));
+  const archivedQuestions = useQuery(questionsQuery(organization.id, true));
   const sets = useQuery(questionSetsQuery(organization.id));
   const archivedSets = useQuery(questionSetsQuery(organization.id, true));
 
@@ -37,6 +38,7 @@ function ExamPage() {
     !classes.data ||
     !places.data ||
     !questions.data ||
+    !archivedQuestions.data ||
     !sets.data ||
     !archivedSets.data
   ) {
@@ -45,6 +47,7 @@ function ExamPage() {
       classes.error ??
       places.error ??
       questions.error ??
+      archivedQuestions.error ??
       sets.error ??
       archivedSets.error;
     return error ? <ErrorMessage error={error} /> : <p>Yükleniyor…</p>;
@@ -77,7 +80,12 @@ function ExamPage() {
         }}
         classes={classes.data}
         places={places.data}
-        questions={questions.data.map(bankQuestion)}
+        questions={[...questions.data, ...archivedQuestions.data].map(
+          (question) => ({
+            ...bankQuestion(question),
+            archived: question.archivedAt !== null,
+          }),
+        )}
         sets={[...sets.data, ...archivedSets.data].map(bankSet)}
       />
     );

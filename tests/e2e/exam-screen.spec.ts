@@ -682,3 +682,50 @@ test("a replaced question takes no input until the new one is loaded", async ({
   await expect(slotButton(page, 1)).toHaveText("1. soru (2/2)");
   await page.context().close();
 });
+
+test("an archived question can be taken out of a draft", async ({ browser }) => {
+  const page = await signIn(browser);
+  const ids: string[] = [];
+  for (const text of ["Kalan soru", "Arşivlenen soru", "Başka arşivlenen soru"]) {
+    const { id } = await send(page, "POST", "/questions", { placeId: null, text });
+    ids.push(id);
+  }
+  const [kept, archived, unpicked] = ids;
+  const { id: examId } = await send(page, "POST", "/exams", { title: "Taslak" });
+  await send(page, "PUT", `/exams/${examId}`, {
+    title: "Taslak",
+    classIds: [],
+    sections: [
+      {
+        title: "Bölüm",
+        slots: [{ minPoints: 0, maxPoints: 1, questionIds: [kept, archived] }],
+      },
+    ],
+  });
+  for (const id of [archived, unpicked]) {
+    await send(page, "PUT", `/questions/${id}/archived`, { archived: true });
+  }
+
+  await page.goto(`/exams/${examId}`);
+  const summary = page.getByText("1 arşivlenmiş soru çekilmez");
+  await expect(summary).toBeVisible();
+  await expect(page.getByText("Kalan soru")).toBeVisible();
+  await page.getByRole("button", { name: "Soru seç" }).click();
+  // Only a picked one is listed, and once it's taken out it can't come back.
+  await expect(page.getByRole("checkbox", { name: "Kalan soru" })).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: "Başka arşivlenen soru" }),
+  ).toHaveCount(0);
+  const row = page.getByRole("checkbox", { name: "Arşivlenen soru", exact: true });
+  await expect(row).toBeChecked();
+  await expect(page.getByText("arşivde, çekilmez")).toHaveCount(1);
+  await row.click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: "Tamam" }).click();
+  await expect(summary).toHaveCount(0);
+  await page.getByRole("button", { name: "Taslağı kaydet" }).click();
+  await expect(page.getByText("Taslak kaydedildi.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Kalan soru")).toBeVisible();
+  await expect(summary).toHaveCount(0);
+});
