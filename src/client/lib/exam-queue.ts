@@ -1,6 +1,6 @@
 import type { AttemptStatus } from "../../shared/schemas/attempt.ts";
 
-interface ExamAttempt {
+export interface ExamAttempt {
   studentId: string;
   status: AttemptStatus;
   examinerId: string;

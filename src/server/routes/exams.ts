@@ -185,6 +185,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
           firstName: students.firstName,
           lastName: students.lastName,
           studentNumber: students.studentNumber,
+          classId: students.classId,
           className: classes.name,
         })
         .from(students)

@@ -15,6 +15,7 @@ import { Card } from "../../components/ui/card.tsx";
 import { Badge, Message } from "../../components/ui/status.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { useAttemptActions } from "../../lib/attempt-actions.ts";
+import { useExamChoice } from "../../lib/exam-choice.ts";
 import {
   drawKey,
   findReplacement,
@@ -47,6 +48,7 @@ function AttemptPage() {
     refetchOnReconnect: false,
   });
   const [isFinishing, setIsFinishing] = useState(false);
+  const examChoice = useExamChoice(organization.id, organization.userId);
 
   if (!attempt.data) {
     return attempt.error ? (
@@ -64,13 +66,19 @@ function AttemptPage() {
     attempt.data.status !== "in_progress" ||
     attempt.data.examinerId !== organization.userId
   ) {
+    // It may have been reopened since it was cached.
+    if (attempt.isFetching) return <p>Yükleniyor…</p>;
     return <Navigate to="/results/$attemptId" params={{ attemptId }} replace />;
   }
   return (
     <TestingScreen
       key={attemptId}
       attempt={attempt.data}
-      onFinish={() => setIsFinishing(true)}
+      onFinish={() => {
+        setIsFinishing(true);
+        // The next student is one of this exam's, also if it was resumed.
+        examChoice.remember(attempt.data.examId);
+      }}
     />
   );
 }

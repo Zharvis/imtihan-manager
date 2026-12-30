@@ -181,11 +181,14 @@ export const examProgressQuery = (organizationId: string) =>
     queryFn: () => request(parseResponse(api.exams.progress.$get())),
   });
 
+const getExamStudents = (id: string) =>
+  request(parseResponse(api.exams[":id"].students.$get({ param: { id } })));
+export type ExamStudent = Awaited<ReturnType<typeof getExamStudents>>[number];
+
 export const examStudentsQuery = (organizationId: string, id: string) =>
   queryOptions({
     queryKey: [...orgKey(organizationId), "exams", id, "students"],
-    queryFn: () =>
-      request(parseResponse(api.exams[":id"].students.$get({ param: { id } }))),
+    queryFn: () => getExamStudents(id),
   });
 
 export const attemptsQuery = (

@@ -179,8 +179,8 @@ Use `--ui-font-mono`, the system monospace font, only for codes and IDs.
 | Weight | Class           | Use                                                 |
 | ------ | --------------- | --------------------------------------------------- |
 | 400    | `font-normal`   | Body text, table cells, the question                |
-| 500    | `font-medium`   | Buttons, field labels, table headers, active navigation |
-| 600    | `font-semibold` | Headings, dialog titles, totals                     |
+| 500    | `font-medium`   | Buttons, field labels, table headers, names in a list, navigation and tabs |
+| 600    | `font-semibold` | Headings, dialog titles, totals, the current page and tab |
 | 700    | `font-bold`     | One key number on a page, like the final result     |
 
 Don't use weights below 400 or above 700.
@@ -192,17 +192,18 @@ Don't use weights below 400 or above 700.
 | The question being asked | `text-xl`  | 20 / 28px          | 400    |
 | Section title (`h2`), dialog title | `text-lg`   | 18 / 28px          | 600    |
 | Subsection title (`h3`) | `text-sm`   | 14 / 20px          | 600    |
+| The same on the main page | `text-base` | 16 / 24px        | 600    |
 | Body and controls       | inherited   | 14 / 21px          | 400    |
 | Badges, fine print      | `text-xs`   | 12 / 16px          | 500    |
 
-- One `h1` per page. Page titles use `tracking-tight`; nothing else changes letter spacing.
+- One `h1` per page. Page titles and the next student's name use `tracking-tight`; nothing else changes letter spacing. "Sıradaki öğrenci" is a heading that looks like muted text, so that the name under it stands out.
 - Use `tabular-nums` for points, percentages and dates, and right-align number columns.
 - Keep long text under about 70 characters a line (`max-w-prose`).
 - Sentence case everywhere: "Yeni sınav", not "Yeni Sınav" or "YENİ SINAV".
 
 ## Space, shape and depth
 
-- **Spacing** is in 4px steps. Use 8px (`gap-2`) within a group, 16px (`gap-4`) between fields and inside cards, 24px (`gap-6`) between sections and 32px (`gap-8`) between the header and the page.
+- **Spacing** is in 4px steps. Use 8px (`gap-2`) within a group, 16px (`gap-4`) between fields and inside cards, and 24px (`gap-6`) between sections. Between the header and the page there are 16px, 24px from `sm` and 32px from `lg`. The next student's card takes `size="large"`, which has 20, 24 and 32px inside.
 - **Page width** is `max-w-5xl`, centered, with 16px side padding, or 24px from `sm`. The main page asks for `max-w-6xl` with `data-wide`, because it has two columns. The header spans the window. Sign-in pages use `max-w-sm`.
 - **Corners**: `--ui-radius` is 6px, for controls. Cards and dialogs use 1.5 times that, 9px. Only badges, avatars and switches are fully round.
 - **Depth**: page, then card (background and border), then popup (background, border and `--ui-shadow`). Shadows are neutral. Never put a card inside a card.
@@ -248,7 +249,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - It answers "who is next?" The next student's name is the largest text, with the only solid button under it.
 - Next student on the left, the class beside it. On a phone: next student, class, exam progress.
 - It never shows anyone's points, because the student may see the screen.
-- Counts say whose they are: an examiner sees only their own exams.
+- Counts say whose they are: an examiner sees only their own exams. They are for the class picked, but the exam progress is for the whole exam.
 
 ### Exam screen
 
@@ -273,7 +274,7 @@ The interface is Turkish and stays left to right. What people type can be Arabic
 
 - **Dark isn't light inverted.** In dark, raised surfaces get lighter, because shadows barely show.
 - **Light is the default.** The picker in the footer switches to dark or to the system's theme, and the browser remembers it. `public/theme.js` applies it before the first paint. Check every UI change in both themes.
-- **`--ui-primary-foreground` must stay set.** ui-sdk's default is `--ui-background`, which would put dark text on blue in the dark theme.
+- **`--ui-primary-foreground` must stay set.** ui-sdk's default is `--ui-background`, which would put dark text on the green in the dark theme.
 - **The solid button's hover is overridden** with `--app-primary-hover` in `src/client/components/ui/styles.ts`. In light, ui-sdk fades it towards the background, which makes white text too hard to read.
 - **Switch themes only with `color-scheme` on `:root`**, as `styles.css` does. `light-dark()` follows it, also where the build rewrites it. Don't use Tailwind's `dark:`, which follows the system.
 - **No `uppercase` class.** Sentence case is the rule, and Turkish capitals go wrong easily: `i` becomes `İ`, `ı` becomes `I`.

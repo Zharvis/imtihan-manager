@@ -328,7 +328,9 @@ test("a student has to be in one of the exam's classes", async () => {
     await examiner("POST", "/attempts", { examId: exam.examId, studentId }, 409),
   ).toEqual({ error: "student_not_in_exam" });
   const students = await examiner("GET", `/exams/${exam.examId}/students`);
-  expect(students.map((s: { id: string }) => s.id)).toEqual([exam.studentId]);
+  expect(students).toEqual([
+    expect.objectContaining({ id: exam.studentId, classId: exam.classId }),
+  ]);
 });
 
 test("later edits to a question don't change old results", async () => {

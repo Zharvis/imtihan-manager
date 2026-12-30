@@ -1,19 +1,6 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { baseURL, password, screenOwner } from "./config.js";
-import {
-  finishAndOpenResult,
-  guestPage,
-} from "./helpers.js";
-
-async function send(page: Page, method: string, path: string, data?: unknown) {
-  const res = await page.request.fetch(`/api${path}`, {
-    method,
-    data,
-    headers: { origin: baseURL },
-  });
-  expect(res.ok(), `${method} ${path}: ${await res.text()}`).toBe(true);
-  return res.json();
-}
+import { expect, test, type Page } from "@playwright/test";
+import { screenOwner } from "./config.js";
+import { finishAndOpenResult, send, signIn } from "./helpers.js";
 
 /** An exam with single slots worth 8, 2 and 1 points, then a set of two. */
 async function startExam(page: Page) {
@@ -54,20 +41,10 @@ async function startExam(page: Page) {
   await page.goto(`/attempts/${id}`);
 }
 
-async function signIn(browser: Browser) {
-  const page = await guestPage(browser);
-  await page.goto("/login");
-  await page.getByLabel("E-posta").fill(screenOwner.email);
-  await page.getByRole("textbox", { name: "Parola" }).fill(password);
-  await page.getByRole("button", { name: "Giriş yap" }).click();
-  await expect(page.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
-  return page;
-}
-
 test("opening a question draws it, and many points get a slider", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   await startExam(page);
 
   await expect(page.getByText("Birinci", { exact: true })).toBeVisible();
@@ -131,7 +108,7 @@ test("opening a question draws it, and many points get a slider", async ({
 });
 
 test("only the number of a question is replaced", async ({ browser }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   const { id: classId } = await send(page, "POST", "/classes", { name: "9-C" });
   const { id: studentId } = await send(page, "POST", "/students", {
     firstName: "Ece",
@@ -228,7 +205,7 @@ test("only the number of a question is replaced", async ({ browser }) => {
 test("a slot's minimum is set in the draft and starts its scores", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   const { id: classId } = await send(page, "POST", "/classes", { name: "9-B" });
   const { id: studentId } = await send(page, "POST", "/students", {
     firstName: "Can",
@@ -356,7 +333,7 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
 test("a fixed slot follows its question, and is cleared with it", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   const { id: classId } = await send(page, "POST", "/classes", { name: "9-D" });
   const { id: studentId } = await send(page, "POST", "/students", {
     firstName: "Elif",
@@ -559,7 +536,7 @@ const score = (page: Page, points: string) =>
 test("a score for a number replaced in another tab is dropped", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   await startFollowUps(page, "9-E");
   const asked = (tab: Page) => tab.getByText(/^\d\. sayfayı oku$/);
   await expect(asked(page)).toBeVisible();
@@ -600,7 +577,7 @@ test("a score for a number replaced in another tab is dropped", async ({
 test("a replacement shows while other changes are still unsaved", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   await startFollowUps(page, "9-F");
   const asked = page.getByText(/^\d\. sayfayı oku$/);
   await expect(asked).toBeVisible();
@@ -662,7 +639,7 @@ test("a replacement shows while other changes are still unsaved", async ({
 test("a replaced question takes no input until the new one is loaded", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   await startFollowUps(page, "9-G");
   const asked = page.getByText(/^\d\. sayfayı oku$/);
   await expect(asked).toBeVisible();
@@ -686,7 +663,7 @@ test("a replaced question takes no input until the new one is loaded", async ({
 });
 
 test("an archived question can be taken out of a draft", async ({ browser }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   const ids: string[] = [];
   for (const text of ["Kalan soru", "Arşivlenen soru", "Başka arşivlenen soru"]) {
     const { id } = await send(page, "POST", "/questions", { placeId: null, text });

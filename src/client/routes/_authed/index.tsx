@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
+import { useState } from "react";
 import { ExamClassList } from "../../components/exam-class-list.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { ListStatus, Muted, SectionTitle } from "../../components/page.tsx";
+import { Details, StudentRow } from "../../components/student-row.tsx";
 import { Button, ButtonLink } from "../../components/ui/button.tsx";
 import { Card } from "../../components/ui/card.tsx";
 import { List, ListRow } from "../../components/ui/list.tsx";
@@ -23,26 +25,41 @@ import {
   examProgressQuery,
   examsQuery,
   examStudentsQuery,
+  type ExamStudent,
 } from "../../lib/queries.ts";
 
 export const Route = createFileRoute("/_authed/")({
   component: RunExam,
 });
 
+const ALL_CLASSES = "all";
+
 function RunExam() {
   const organization = useOrganization();
-  const [choice, saveChoice] = useExamChoice(
-    organization.id,
-    organization.userId,
-  );
+  const choice = useExamChoice(organization.id, organization.userId);
   const exams = useQuery(examsQuery(organization.id));
   // Admins also get drafts from this list.
   const created = exams.data?.filter((exam) => exam.status === "created");
   // With several, the wrong one could be started, so none is picked for them.
+  // Nor is another one if the exam last used is gone.
   const exam =
     created?.find(({ id }) => id === choice.examId) ??
-    (created?.length === 1 ? created[0] : undefined);
-  const pick = (examId: string) => saveChoice({ examId, skipped: [] });
+    (choice.examId === null && created?.length === 1 ? created[0] : undefined);
+
+  const { classId, skipped } = choice.stateOf(exam?.id ?? "");
+  const examStudents = useQuery({
+    ...examStudentsQuery(organization.id, exam?.id ?? ""),
+    enabled: exam !== undefined,
+  });
+  const classes = new Map(
+    examStudents.data?.map((student) => [student.classId, student.className]),
+  );
+  // A class can lose its last student after it was picked.
+  const pickedClass = classId && classes.has(classId) ? classId : ALL_CLASSES;
+  const students = examStudents.data?.filter(
+    (student) =>
+      pickedClass === ALL_CLASSES || student.classId === pickedClass,
+  );
 
   return (
     <div data-wide className="flex flex-col gap-4">
@@ -52,30 +69,53 @@ function RunExam() {
         empty="Kullanıma açılmış bir sınav yok."
       />
       {exam && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <SectionTitle className="min-w-0 wrap-anywhere">
+        <div className="flex flex-wrap items-center gap-2">
+          <SectionTitle className="min-w-0 grow wrap-anywhere">
             <bdi>{exam.title}</bdi>
           </SectionTitle>
-          {created && created.length > 1 && (
-            <Select
-              items={created.map(({ id, title }) => ({
-                value: id,
-                label: title,
-              }))}
-              value={exam.id}
-              onValueChange={(id) => {
-                if (id && id !== exam.id) pick(id as string);
-              }}
-            >
-              <SelectTrigger
-                aria-label="Sınavı değiştir"
-                className="w-auto min-w-0 gap-2 font-medium"
+          <div className="flex min-w-0 flex-wrap gap-2">
+            {classes.size > 1 && (
+              <Select
+                items={[
+                  { value: ALL_CLASSES, label: "Tüm sınıflar" },
+                  ...Array.from(classes, ([value, label]) => ({ value, label })),
+                ]}
+                value={pickedClass}
+                onValueChange={(value) => {
+                  if (!value) return;
+                  choice.remember(exam.id, {
+                    classId: value === ALL_CLASSES ? null : (value as string),
+                  });
+                }}
               >
-                Sınavı değiştir
-              </SelectTrigger>
-              <SelectContent />
-            </Select>
-          )}
+                <SelectTrigger
+                  aria-label="Sınıf"
+                  className="w-auto min-w-0 gap-2"
+                />
+                <SelectContent />
+              </Select>
+            )}
+            {created && created.length > 1 && (
+              <Select
+                items={created.map(({ id, title }) => ({
+                  value: id,
+                  label: title,
+                }))}
+                value={exam.id}
+                onValueChange={(id) => {
+                  if (id && id !== exam.id) choice.remember(id as string);
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Sınavı değiştir"
+                  className="w-auto min-w-0 gap-2"
+                >
+                  Sınavı değiştir
+                </SelectTrigger>
+                <SelectContent />
+              </Select>
+            )}
+          </div>
         </div>
       )}
       {!exam && created && created.length > 0 && (
@@ -87,7 +127,7 @@ function RunExam() {
                 <bdi className="min-w-0 flex-1 font-medium wrap-anywhere">
                   {title}
                 </bdi>
-                <Button size="row" onClick={() => pick(id)}>
+                <Button size="row" onClick={() => choice.remember(id)}>
                   Seç
                   <span className="sr-only"> {title}</span>
                 </Button>
@@ -96,58 +136,71 @@ function RunExam() {
           </List>
         </section>
       )}
-      <div className="grid gap-y-8 md:grid-rows-[auto_1fr] md:grid-cols-[18rem_minmax(0,1fr)] md:gap-x-8 lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-x-12">
-        {exam && (
-          <ExamDay
-            key={exam.id}
+      <ErrorMessage error={examStudents.error} />
+      <div className="grid gap-y-8 md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-8 lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-x-12">
+        {exam && examStudents.isPending && <p>Yükleniyor…</p>}
+        {exam && students && (
+          <StudentQueue
+            // Another class is another queue.
+            key={`${exam.id} ${pickedClass}`}
             examId={exam.id}
-            skipped={choice.examId === exam.id ? choice.skipped : []}
-            onSkip={(skipped) => saveChoice({ examId: exam.id, skipped })}
+            students={students}
+            skipped={skipped}
+            onRemember={(changes) => choice.remember(exam.id, changes)}
           />
         )}
-        <OtherAttempts examId={exam?.id} />
+        <OtherAttempts examId={exam?.id} students={students} />
         {organization.isAdmin && <ExamProgress />}
       </div>
     </div>
   );
 }
 
-/** The next student, and the rest of the class. */
-function ExamDay({
+/** The next student, and the others beside them. */
+function StudentQueue({
   examId,
+  students,
   skipped,
-  onSkip,
+  onRemember,
 }: {
   examId: string;
+  students: ExamStudent[];
   skipped: string[];
-  onSkip: (skipped: string[]) => void;
+  onRemember: (changes?: { skipped: string[] }) => void;
 }) {
   const organization = useOrganization();
   const navigate = Route.useNavigate();
-  const students = useQuery(examStudentsQuery(organization.id, examId));
   const attempts = useQuery(attemptsQuery(organization.id, { examId }));
   const start = useOrgMutation((studentId: string) =>
     request(parseResponse(api.attempts.$post({ json: { examId, studentId } }))),
   );
+  const [nextAtStart, setNextAtStart] = useState<string>();
 
-  const error = students.error ?? attempts.error;
-  if (error) return <ErrorMessage error={error} />;
-  if (!students.data || !attempts.data) return <p>Yükleniyor…</p>;
-  if (students.data.length === 0) {
+  if (!attempts.data) {
+    return attempts.error ? (
+      <ErrorMessage error={attempts.error} />
+    ) : (
+      <p>Yükleniyor…</p>
+    );
+  }
+  if (students.length === 0) {
     return <Muted>Bu sınavın sınıflarında öğrenci yok.</Muted>;
   }
 
   const queue = examQueue(
-    students.data,
+    students,
     attempts.data,
     skipped,
     organization.userId,
   );
-  const next = queue.waiting[0];
-  const count = `${queue.finishedOnce} / ${students.data.length}`;
+  // The queue moves on before the exam opens. The name shown must not.
+  const isStarting = start.isPending || start.isSuccess;
+  const next = isStarting
+    ? students.find(({ id }) => id === nextAtStart)
+    : queue.waiting[0];
   const startExam = (studentId: string) => {
-    // Remembers the exam too, also where it was the only one.
-    onSkip(skipped);
+    onRemember();
+    setNextAtStart(next?.id);
     start.mutate(studentId, {
       onSuccess: ({ id }) =>
         navigate({ to: "/attempts/$attemptId", params: { attemptId: id } }),
@@ -156,7 +209,7 @@ function ExamDay({
 
   return (
     <>
-      <Card className="flex flex-col gap-6 self-start p-5 sm:p-6 lg:p-8">
+      <Card size="large" className="flex flex-col gap-6 self-start">
         <div aria-live="polite" className="flex flex-col gap-1">
           {next ? (
             <>
@@ -166,23 +219,14 @@ function ExamDay({
                   {next.firstName} {next.lastName}
                 </bdi>
               </p>
-              <Muted>
-                <bdi>{next.className}</bdi>
-                {next.studentNumber && (
-                  <>
-                    {" "}
-                    · <bdi>{next.studentNumber}</bdi>
-                  </>
-                )}
-              </Muted>
+              <Details items={[next.className, next.studentNumber]} />
             </>
           ) : (
-            <h3 className="text-2xl font-semibold tracking-tight">
-              Bekleyen öğrenci kalmadı
-            </h3>
+            <h3 className="text-base font-semibold">Bekleyen öğrenci kalmadı</h3>
           )}
           <Muted className="tabular-nums">
-            {organization.isAdmin ? "Tamamlanan" : "Tamamladığınız"}: {count}
+            {organization.isAdmin ? "Tamamlanan" : "Tamamladığınız"}:{" "}
+            {queue.finishedOnce} / {students.length}
           </Muted>
         </div>
         {next && (
@@ -190,7 +234,7 @@ function ExamDay({
             <Button
               variant="solid"
               size="large"
-              disabled={start.isPending}
+              disabled={isStarting}
               onClick={() => startExam(next.id)}
             >
               Sınavı başlat
@@ -198,20 +242,23 @@ function ExamDay({
             {queue.waiting.length > 1 && (
               <Button
                 size="large"
-                disabled={start.isPending}
-                onClick={() => onSkip(skipStudent(skipped, next.id))}
+                disabled={isStarting}
+                onClick={() =>
+                  onRemember({ skipped: skipStudent(skipped, next.id) })
+                }
               >
                 Sonrakine geç
               </Button>
             )}
           </div>
         )}
-        <ErrorMessage error={start.error} />
+        <ErrorMessage error={start.error ?? attempts.error} />
       </Card>
       <ExamClassList
         queue={queue}
+        nextId={next?.id}
         skipped={skipped}
-        disabled={start.isPending}
+        disabled={isStarting}
         onStart={startExam}
         className="md:row-span-2"
       />
@@ -220,23 +267,26 @@ function ExamDay({
 }
 
 /** The user's unfinished attempts that the class list doesn't show. */
-function OtherAttempts({ examId }: { examId?: string }) {
+function OtherAttempts({
+  examId,
+  students,
+}: {
+  examId?: string;
+  students?: ExamStudent[];
+}) {
   const organization = useOrganization();
   const unfinished = useQuery(
     attemptsQuery(organization.id, { status: "in_progress", mine: true }),
   );
-  const students = useQuery({
-    ...examStudentsQuery(organization.id, examId ?? ""),
-    enabled: examId !== undefined,
-  });
   const isListed = (row: { examId: string; studentId: string }) =>
     row.examId === examId &&
-    // An archived student has left the class list.
-    (!students.data || students.data.some(({ id }) => id === row.studentId));
+    // Not if the student is archived, or in another class than the one picked.
+    (!students || students.some(({ id }) => id === row.studentId));
   const others = unfinished.data?.filter((row) => !isListed(row)) ?? [];
 
-  if (unfinished.error) return <ErrorMessage error={unfinished.error} />;
-  if (others.length === 0) return null;
+  if (others.length === 0) {
+    return unfinished.error && <ErrorMessage error={unfinished.error} />;
+  }
   const title = examId
     ? "Yarım kalan diğer sınavlarınız"
     : "Yarım kalan sınavlarınız";
@@ -245,14 +295,15 @@ function OtherAttempts({ examId }: { examId?: string }) {
       <h3 className="text-base font-semibold">{title}</h3>
       <List label={title}>
         {others.map((attempt) => (
-          <ListRow key={attempt.id}>
-            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 wrap-anywhere">
-              <bdi className="font-medium">{attempt.studentName}</bdi>{" "}
-              <Muted>
-                <bdi>{attempt.className}</bdi> · <bdi>{attempt.examTitle}</bdi>{" "}
-                · {formatDateTime(attempt.startedAt)}
-              </Muted>
-            </span>
+          <StudentRow
+            key={attempt.id}
+            name={attempt.studentName}
+            details={[
+              attempt.className,
+              attempt.examTitle,
+              formatDateTime(attempt.startedAt),
+            ]}
+          >
             <ButtonLink
               size="row"
               to="/attempts/$attemptId"
@@ -261,7 +312,7 @@ function OtherAttempts({ examId }: { examId?: string }) {
               Devam et
               <span className="sr-only"> {attempt.studentName}</span>
             </ButtonLink>
-          </ListRow>
+          </StudentRow>
         ))}
       </List>
     </section>
@@ -271,8 +322,9 @@ function OtherAttempts({ examId }: { examId?: string }) {
 function ExamProgress() {
   const organization = useOrganization();
   const progress = useQuery(examProgressQuery(organization.id));
-  if (progress.error) return <ErrorMessage error={progress.error} />;
-  if (!progress.data?.length) return null;
+  if (!progress.data?.length) {
+    return progress.error && <ErrorMessage error={progress.error} />;
+  }
   return (
     <section className="flex flex-col gap-4 self-start md:col-start-1">
       <h3 className="text-base font-semibold">Sınavların durumu</h3>

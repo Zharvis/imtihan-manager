@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { password } from "./config.js";
+import { baseURL, password } from "./config.js";
 
 /**
  * A page with no session. Close its context when done. Each gets its own
@@ -12,6 +12,33 @@ export async function guestPage(browser: Browser) {
     extraHTTPHeaders: { "x-forwarded-for": `10.0.0.${randomInt(1, 255)}` },
   });
   return context.newPage();
+}
+
+/** A page of its own, signed in with a password. Close its context when done. */
+export async function signIn(browser: Browser, email: string) {
+  const page = await guestPage(browser);
+  await page.goto("/login");
+  await page.getByLabel("E-posta").fill(email);
+  await page.getByRole("textbox", { name: "Parola" }).fill(password);
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await expect(page.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
+  return page;
+}
+
+/** Calls the API as the page's user. */
+export async function send(
+  page: Page,
+  method: string,
+  path: string,
+  data?: unknown,
+) {
+  const res = await page.request.fetch(`/api${path}`, {
+    method,
+    data,
+    headers: { origin: baseURL },
+  });
+  expect(res.ok(), `${method} ${path}: ${await res.text()}`).toBe(true);
+  return res.json();
 }
 
 export async function choose(page: Page, field: string, option: string) {

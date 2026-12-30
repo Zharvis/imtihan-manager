@@ -56,7 +56,7 @@ export function AppHeader({
   return (
     <header className="border-b border-(--ui-border) bg-(--ui-background) print:hidden">
       <div className="flex flex-wrap items-center gap-x-3 px-4 pt-2 sm:px-6 lg:flex-nowrap lg:gap-x-8 lg:px-10 lg:pt-0">
-        <AppLink to="/" variant="brand" className="shrink-0 text-base">
+        <AppLink to="/" variant="brand" className="shrink-0">
           Imtihan Manager
         </AppLink>
         <nav

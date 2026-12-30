@@ -26,7 +26,7 @@ export function Progress({
         <bdi>{label}</bdi>
       </ProgressLabel>
       <ProgressValue className="tabular-nums">{`${value} / ${total}`}</ProgressValue>
-      <ProgressTrack className="h-1.5 rounded-full bg-(--ui-border)">
+      <ProgressTrack className="h-1.5 bg-(--ui-border)">
         <ProgressIndicator />
       </ProgressTrack>
     </Primitive>

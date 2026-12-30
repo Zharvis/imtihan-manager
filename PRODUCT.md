@@ -34,7 +34,7 @@ The learning history supports these; it isn't the main reason to use the app.
 ## Operating Context
 
 - An admin fills the bank, often by pasting rows from a spreadsheet, builds a draft exam and creates it, which locks its structure.
-- An examiner picks an exam and a student, opens each question, scores it, adds a note if needed and finishes the attempt. Unfinished attempts can be resumed.
+- An examiner picks an exam and, if it has several, a class. The app offers its students one after another. The examiner opens each question, scores it, adds a note if needed and finishes the attempt. Unfinished attempts can be resumed.
 - Results are read on screen, printed one at a time or downloaded as CSV.
 - Questions include recitation, such as reading a random page aloud, and headings like "Tecvid" scored alongside it.
 - People join by invitation only. Admins send the links themselves, because the app sends no email.

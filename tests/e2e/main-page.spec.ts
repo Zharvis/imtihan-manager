@@ -1,18 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { password, runOwner } from "./config.js";
-import { choose, guestPage } from "./helpers.js";
+import { runOwner } from "./config.js";
+import { choose, send, signIn } from "./helpers.js";
 
-const send = async (page: Page, method: string, path: string, data?: unknown) => {
-  const response = await page.request.fetch(`/api${path}`, { method, data });
-  expect(response.ok(), `${method} ${path}`).toBe(true);
-  return response.json();
-};
-
-async function addExam(page: Page, title: string, classId: string) {
+async function addExam(page: Page, title: string, classIds: string[]) {
   const { id } = await send(page, "POST", "/exams", { title });
   await send(page, "PUT", `/exams/${id}`, {
     title,
-    classIds: [classId],
+    classIds,
     sections: [
       {
         title: "Bölüm",
@@ -26,11 +20,7 @@ async function addExam(page: Page, title: string, classId: string) {
 test("the class is called one by one, and the exam stays picked", async ({
   browser,
 }) => {
-  const page = await guestPage(browser);
-  await page.goto("/login");
-  await page.getByLabel("E-posta").fill(runOwner.email);
-  await page.getByRole("textbox", { name: "Parola" }).fill(password);
-  await page.getByRole("button", { name: "Giriş yap" }).click();
+  const page = await signIn(browser, runOwner.email);
   await expect(
     page.getByText("Kullanıma açılmış bir sınav yok."),
   ).toBeVisible();
@@ -39,8 +29,8 @@ test("the class is called one by one, and the exam stays picked", async ({
   for (const firstName of ["Ali", "Banu", "Cem"]) {
     await send(page, "POST", "/students", { firstName, lastName: "Ak", classId });
   }
-  await addExam(page, "Kış sınavı", classId);
-  await addExam(page, "Yaz sınavı", classId);
+  await addExam(page, "Kış sınavı", [classId]);
+  await addExam(page, "Yaz sınavı", [classId]);
   await page.reload();
 
   // With two exams, it doesn't guess.
@@ -89,19 +79,145 @@ test("the class is called one by one, and the exam stays picked", async ({
   await page.context().close();
 });
 
+const nextStudent = (page: Page) =>
+  page.locator("[aria-live]").filter({ hasText: "Sıradaki öğrenci" });
+
+/** What the browser does when its window is used again. */
+const refocus = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+
+async function scoreAndFinish(page: Page) {
+  await page.getByRole("radio", { name: "2", exact: true }).click();
+  await expect(page.getByText("Toplam: 2 / 2")).toBeVisible();
+  await page.getByRole("button", { name: "Sınavı bitir" }).click();
+  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await expect(page).toHaveURL("/");
+}
+
+test("one class of an exam is tested, and each exam keeps its place", async ({
+  browser,
+}) => {
+  const page = await signIn(browser, runOwner.email);
+  const classIds: string[] = [];
+  for (const [name, firstNames] of [
+    ["7-A", ["Ada"]],
+    ["7-B", ["Baha", "Buse", "Büşra"]],
+  ] as const) {
+    const { id: classId } = await send(page, "POST", "/classes", { name });
+    classIds.push(classId);
+    for (const firstName of firstNames) {
+      await send(page, "POST", "/students", { firstName, lastName: "Su", classId });
+    }
+  }
+  await addExam(page, "İki sınıf", classIds);
+  await page.reload();
+  await page.getByRole("button", { name: "Seç İki sınıf" }).click();
+  const next = nextStudent(page);
+  await expect(next).toContainText("Ada Su");
+  await expect(next).toContainText("Tamamlanan: 0 / 4");
+
+  await choose(page, "Sınıf", "7-B");
+  await expect(next).toContainText("Baha Su");
+  await expect(next).toContainText("Tamamlanan: 0 / 3");
+  await page.getByRole("button", { name: "Sınavı başlat" }).click();
+  await expect(page.getByRole("heading", { name: "Baha Su" })).toBeVisible();
+  await scoreAndFinish(page);
+  await expect(next).toContainText("Buse Su");
+  await expect(next).toContainText("Tamamlanan: 1 / 3");
+
+  // Another exam doesn't disturb the class or who was skipped.
+  await page.getByRole("button", { name: "Sonrakine geç" }).click();
+  await expect(next).toContainText("Büşra Su");
+  await choose(page, "Sınavı değiştir", "Yaz sınavı");
+  await expect(next).toContainText("Ali Ak");
+  await expect(page.getByRole("combobox", { name: "Sınıf" })).toHaveCount(0);
+  await choose(page, "Sınavı değiştir", "İki sınıf");
+  await expect(next).toContainText("Büşra Su");
+  await expect(page.getByRole("combobox", { name: "Sınıf" })).toHaveText("7-B");
+
+  // An attempt in the other class stays within reach.
+  await choose(page, "Sınıf", "7-A");
+  await page.getByRole("button", { name: "Sınavı başlat" }).click();
+  await expect(page.getByRole("heading", { name: "Ada Su" })).toBeVisible();
+  await page.getByRole("link", { name: "Sınav yap" }).click();
+  await choose(page, "Sınıf", "7-B");
+  await expect(
+    page
+      .getByRole("list", { name: "Yarım kalan diğer sınavlarınız" })
+      .getByRole("link", { name: "Devam et Ada Su" }),
+  ).toBeVisible();
+
+  // Finishing a resumed attempt goes on with its exam.
+  await choose(page, "Sınavı değiştir", "Yaz sınavı");
+  await page.getByRole("link", { name: "Devam et Ada Su" }).click();
+  await expect(page.getByRole("heading", { name: "Ada Su" })).toBeVisible();
+  await scoreAndFinish(page);
+  await expect(page.getByRole("heading", { name: "İki sınıf" })).toBeVisible();
+  await expect(next).toContainText("Büşra Su");
+  await page.context().close();
+});
+
+test("the page keeps up with slow, failed and outdated answers", async ({
+  browser,
+}) => {
+  const page = await signIn(browser, runOwner.email);
+  await page.getByRole("button", { name: "Seç Yaz sınavı" }).click();
+  const next = nextStudent(page);
+  await expect(next).toContainText("Ali Ak");
+
+  // The lists refresh before the exam opens. The name must not move on.
+  await page.route("**/api/exams/progress", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Sınavı başlat" }).click();
+  await expect(page.getByRole("tab", { name: "Devam edenler 1" })).toBeVisible();
+  await expect(next).toContainText("Ali Ak", { timeout: 1 });
+  await expect(page.getByRole("heading", { name: "Ali Ak" })).toBeVisible();
+  await page.unroute("**/api/exams/progress");
+  const attemptId = new URL(page.url()).pathname.split("/").at(-1);
+  await scoreAndFinish(page);
+  await expect(next).toContainText("Banu Ak");
+
+  // Reopened elsewhere, it opens the exam, not the result it had.
+  await expect(page.getByRole("tab", { name: "Tamamlananlar 1" })).toBeVisible();
+  await send(page, "POST", `/attempts/${attemptId}/reopen`);
+  await refocus(page);
+  await page.getByRole("tab", { name: "Devam edenler 1" }).click();
+  await page.getByRole("link", { name: "Devam et Ali Ak" }).click();
+  await expect(page.getByRole("button", { name: "Sınavı bitir" })).toBeVisible();
+  await page.getByRole("link", { name: "Sınav yap" }).click();
+  await expect(next).toContainText("Banu Ak");
+
+  // Offline, what was loaded stays.
+  await page.route("**/api/{exams,attempts}**", (route) => route.abort());
+  await page.route("**/api/exams/**", (route) => route.abort());
+  await refocus(page);
+  await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 20_000 });
+  await expect(next).toContainText("Banu Ak");
+  await expect(page.getByRole("button", { name: "Sınavı başlat" })).toBeEnabled();
+  await page.context().close();
+});
+
 test("nothing is cut off on a small phone, and signing out works", async ({
   browser,
 }) => {
-  const page = await guestPage(browser);
+  const page = await signIn(browser, runOwner.email);
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/login");
-  await page.getByLabel("E-posta").fill(runOwner.email);
-  await page.getByRole("textbox", { name: "Parola" }).fill(password);
-  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.reload();
   await expect(page.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
+  // Two buttons in a row leave room for the name.
+  await page.getByRole("button", { name: "Seç Kış sınavı" }).click();
+  await page.getByRole("tab", { name: /Tamamlananlar/ }).click();
+  const name = await page
+    .getByRole("list", { name: "Tamamlananlar" })
+    .getByText("Banu Ak", { exact: true })
+    .first()
+    .boundingBox();
+  expect(name!.height).toBeLessThan(30);
   // The menu scrolls to the page that is open.
   await page.goto("/members");
   await expect(

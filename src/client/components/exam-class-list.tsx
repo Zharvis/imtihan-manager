@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
-import type { examQueue } from "../lib/exam-queue.ts";
+import type { ExamAttempt, examQueue } from "../lib/exam-queue.ts";
 import { includesText } from "../lib/format.ts";
 import { useOrganization } from "../lib/organization.ts";
 import { Muted } from "./page.tsx";
+import { StudentRow } from "./student-row.tsx";
 import { Button, ButtonLink } from "./ui/button.tsx";
 import { cn } from "./ui/cn.ts";
 import { SearchIcon } from "./ui/icons.tsx";
 import { Input } from "./ui/input.tsx";
-import { List, ListRow } from "./ui/list.tsx";
+import { List } from "./ui/list.tsx";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/tabs.tsx";
 
 interface Student {
@@ -18,25 +19,29 @@ interface Student {
   studentNumber: string | null;
 }
 
-interface Attempt {
+interface Attempt extends ExamAttempt {
   id: string;
-  studentId: string;
-  status: "in_progress" | "finished" | "cancelled";
-  examinerId: string;
   examinerName: string;
 }
 
 const nameOf = (student: Student) => `${student.firstName} ${student.lastName}`;
 
+const detailsOf = (student: Student) => [
+  student.className,
+  student.studentNumber,
+];
+
 /** Everyone but the next student, in tabs by what is left to do. */
 export function ExamClassList({
   queue,
+  nextId,
   skipped,
   disabled,
   onStart,
   className,
 }: {
   queue: ReturnType<typeof examQueue<Student, Attempt>>;
+  nextId: string | undefined;
   skipped: string[];
   disabled: boolean;
   onStart: (studentId: string) => void;
@@ -51,7 +56,9 @@ export function ExamClassList({
       search,
     );
   // The next student has a panel of their own, but a search should find them.
-  const waiting = queue.waiting.slice(isSearching ? 0 : 1).filter(matches);
+  const waiting = queue.waiting.filter(
+    (student) => (isSearching || student.id !== nextId) && matches(student),
+  );
   const open = queue.open.filter(({ student }) => matches(student));
   const finished = queue.finished.filter(({ student }) => matches(student));
 
@@ -90,8 +97,11 @@ export function ExamClassList({
         {waiting.map((student) => (
           <StudentRow
             key={student.id}
-            student={student}
-            detail={skipped.includes(student.id) ? "Ertelendi" : undefined}
+            name={nameOf(student)}
+            details={[
+              ...detailsOf(student),
+              skipped.includes(student.id) && "Ertelendi",
+            ]}
           >
             <Button
               size="row"
@@ -114,8 +124,11 @@ export function ExamClassList({
           return (
             <StudentRow
               key={attempt.id}
-              student={student}
-              detail={isOwn ? undefined : attempt.examinerName}
+              name={nameOf(student)}
+              details={[
+                ...detailsOf(student),
+                !isOwn && attempt.examinerName,
+              ]}
             >
               {isOwn ? (
                 <ButtonLink
@@ -127,9 +140,19 @@ export function ExamClassList({
                   <span className="sr-only"> {nameOf(student)}</span>
                 </ButtonLink>
               ) : (
-                <ResultLink student={student} attemptId={attempt.id}>
-                  Görüntüle
-                </ResultLink>
+                <>
+                  <Button
+                    size="row"
+                    disabled={disabled}
+                    onClick={() => onStart(student.id)}
+                  >
+                    Yeni sınav başlat
+                    <span className="sr-only"> {nameOf(student)}</span>
+                  </Button>
+                  <ResultLink student={student} attemptId={attempt.id}>
+                    Görüntüle
+                  </ResultLink>
+                </>
               )}
             </StudentRow>
           );
@@ -141,7 +164,11 @@ export function ExamClassList({
         empty={isSearching ? "Öğrenci bulunamadı." : "Henüz tamamlanan sınav yok."}
       >
         {finished.map(({ student, attempt }) => (
-          <StudentRow key={student.id} student={student}>
+          <StudentRow
+            key={student.id}
+            name={nameOf(student)}
+            details={detailsOf(student)}
+          >
             <Button
               size="row"
               disabled={disabled}
@@ -184,40 +211,6 @@ function Panel({
         <p className="py-4 text-(--ui-muted-foreground)">{empty}</p>
       )}
     </TabsPanel>
-  );
-}
-
-function StudentRow({
-  student,
-  detail,
-  children,
-}: {
-  student: Student;
-  detail?: string;
-  children: ReactNode;
-}) {
-  return (
-    <ListRow>
-      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 wrap-anywhere">
-        <bdi className="font-medium">{nameOf(student)}</bdi>{" "}
-        <Muted>
-          <bdi>{student.className}</bdi>
-          {student.studentNumber && (
-            <>
-              {" "}
-              · <bdi>{student.studentNumber}</bdi>
-            </>
-          )}
-          {detail && (
-            <>
-              {" "}
-              · <bdi>{detail}</bdi>
-            </>
-          )}
-        </Muted>
-      </span>
-      <span className="flex flex-wrap gap-2">{children}</span>
-    </ListRow>
   );
 }
 
