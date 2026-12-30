@@ -23,6 +23,7 @@ import { classesQuery } from "../../../lib/queries.ts";
 import { countColumns, usableChoices } from "../../../lib/question-rows.ts";
 import {
   columnItems,
+  SAVED_LABELS,
   STUDENT_PART_LABELS,
 } from "../../../lib/source-columns.ts";
 import {
@@ -164,6 +165,17 @@ function ImportStudents() {
                 }
                 source={sources[part]}
                 columns={columns}
+                valueLabel={
+                  part === "className" ? "Tüm öğrencilerin sınıfı" : undefined
+                }
+                saved={
+                  part === "className"
+                    ? {
+                        label: SAVED_LABELS.className,
+                        names: (classes.data ?? []).map(({ name }) => name),
+                      }
+                    : undefined
+                }
                 disabled={save.isPending}
                 onChange={(source) => {
                   save.reset();

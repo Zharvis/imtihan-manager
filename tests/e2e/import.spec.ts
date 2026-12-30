@@ -48,6 +48,15 @@ test("students are added by pasting a list", async ({ page }) => {
   await page.getByRole("link", { name: "Sınıflar", exact: true }).click();
   await page.getByRole("link", { name: "7-C" }).click();
   await expect(page.getByRole("link", { name: "Ece Kurt" })).toBeVisible();
+
+  // One saved class for the whole list.
+  await page.goto("/classes/import");
+  await list.fill("Nur\tAy");
+  await expect(page.getByText("1. satır (Sınıf eksik)")).toBeVisible();
+  await page.getByRole("combobox", { name: "Sınıf", exact: true }).click();
+  await page.getByRole("option", { name: "7-C", exact: true }).click();
+  await page.getByRole("button", { name: "1 öğrenciyi ekle" }).click();
+  await expect(page.getByText("1 öğrenci eklendi.")).toBeVisible();
 });
 
 test("questions are added by pasting a list and choosing its columns", async ({
@@ -101,7 +110,27 @@ test("questions are added by pasting a list and choosing its columns", async ({
   await expect(page.getByRole("link", { name: "Gök neden mavi?" })).toBeVisible();
   await page.getByRole("link", { name: "Soru listesi yapıştır" }).click();
   await list.fill("Optik\tRenk\tGök neden mavi?");
-  await expect(page.getByLabel("Tüm soruların alanı")).toHaveValue("Fizik");
+  const field = page.getByRole("combobox", { name: "Alan" });
+  await expect(field).toHaveText("Fizik");
   await page.getByRole("button", { name: "1 soruyu ekle" }).click();
   await expect(page.getByText("zaten kayıtlı olan 1 soru atlandı")).toBeVisible();
+
+  // Saved places can be chosen, each below the one chosen above it.
+  await list.fill("Işık nedir?");
+  await choose(page, "Ders", "Optik");
+  await choose(page, "Konu", "Ayna");
+  await expect(preview.getByRole("row").nth(1).getByRole("cell")).toHaveText([
+    "1",
+    "Işık nedir?",
+    "–",
+    "Fizik",
+    "Optik",
+    "Ayna",
+  ]);
+  await expect(page.getByText("yeni oluşturulacak")).toHaveCount(0);
+  await choose(page, "Alan", "Boş bırak");
+  await expect(page.getByRole("combobox", { name: "Ders" })).toHaveText("Boş bırak");
+  await choose(page, "Alan", "Fizik");
+  await page.getByRole("button", { name: "1 soruyu ekle" }).click();
+  await expect(page.getByText("1 soru eklendi.")).toBeVisible();
 });

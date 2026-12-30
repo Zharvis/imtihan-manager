@@ -158,6 +158,7 @@ test("an agent can use every page, and asks before it matters", async ({
     ["Kaydet", "press"],
   ]);
   await expect(page.getByRole("treeitem", { name: "Tarih" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const tree = "Alanlar, dersler ve konular";
   await run(page, [[tree, "setValue", "Tarih 0 soru"]]);
   await expect(page.getByText("Henüz soru yok.")).toBeVisible();
@@ -256,8 +257,8 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["1. sütun: Sevr nedir?", "setValue", "Kullanma"]]);
   await expect(page.getByText("Bir sette en az 2 soru olmalı")).toBeVisible();
   await run(page, [["1. sütun: Sevr nedir?", "setValue", "Soru"]]);
-  await run(page, [["Alan", "setValue", "Elle yaz"]]);
-  await run(page, [["Tüm setlerin alanı", "setValue", "Tarih"]]);
+  await run(page, [["Alan", "setValue", "Tarih"]]);
+  await run(page, [["Ders", "setValue", "Yakın çağ"]]);
   await readLabels(page);
   await run(page, [["1 seti ekle", "press"]]);
   await expect(page.getByText("1 soru seti eklendi.")).toBeVisible();
@@ -431,6 +432,9 @@ test("an agent can use every page, and asks before it matters", async ({
   await readLabels(page);
   await run(page, [["Sorular", "press"]]);
   await heading("Sorular");
+  await expect(
+    page.getByRole("link", { name: "TBMM ne zaman açıldı?" }),
+  ).toBeVisible();
   await run(page, [["TBMM ne zaman açıldı? (aç)", "press"]]);
   await heading("Soruyu düzenle");
   await expect(page.getByLabel("Soru metni")).toBeVisible();

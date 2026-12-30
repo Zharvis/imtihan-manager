@@ -1,12 +1,17 @@
+import { nameKey } from "../../shared/names.ts";
 import type { PlacePath } from "../../shared/place-paths.ts";
 import { PLACE_LEVELS, type PlaceLevel } from "../../shared/schemas/place.ts";
 import { bulkQuestionRowSchema } from "../../shared/schemas/question.ts";
+import type { Place } from "./places.ts";
 
 export const QUESTION_PARTS = ["text", "modelAnswer", ...PLACE_LEVELS] as const;
 export type QuestionPart = (typeof QUESTION_PARTS)[number];
 
-/** A column of the list, or one value for every question. */
-export type Source = { column: number } | { value: string } | null;
+/** A column of the list, or one value for every row: typed, or a saved name. */
+export type Source =
+  | { column: number }
+  | { value: string; saved?: boolean }
+  | null;
 export type Sources = Record<QuestionPart, Source>;
 export type PlaceSources = Record<PlaceLevel, Source>;
 
@@ -145,7 +150,7 @@ export function withPlace<T extends PlaceSources>(
   for (const [depth, level] of PLACE_LEVELS.entries()) {
     const value = path[depth];
     if (sources[level] || value === undefined) break;
-    filled[level] = { value };
+    filled[level] = { value, saved: true };
   }
   return { ...sources, ...filled };
 }
@@ -165,6 +170,52 @@ export const usableChoices = <T extends Record<string, Source>>(
 export function readSource(source: Source, cells: string[]) {
   if (!source) return "";
   return "value" in source ? source.value.trim() : (cells[source.column] ?? "");
+}
+
+/**
+ * The saved names to choose from at each level: those below what the rows have
+ * above it. A chosen one that's no longer among them is dropped.
+ */
+export function matchPlaces<T extends PlaceSources>(
+  sources: T,
+  table: TableRow[],
+  hasHeader: boolean,
+  places: Pick<Place, "id" | "parentId" | "name">[],
+): { sources: T; saved: Record<PlaceLevel, string[]> } {
+  const matched: PlaceSources = { ...sources };
+  const saved: Record<PlaceLevel, string[]> = {
+    field: [],
+    course: [],
+    topic: [],
+  };
+  const data = table.slice(hasHeader ? 1 : 0);
+  // Without a row yet, one value for the whole list still leads somewhere.
+  let rows: { cells: string[]; parentId: string | null }[] = (
+    data.length > 0 ? data : [{ cells: [] }]
+  ).map(({ cells }) => ({ cells, parentId: null }));
+  for (const level of PLACE_LEVELS) {
+    const parentIds = new Set(rows.map(({ parentId }) => parentId));
+    const names = new Map<string, string>();
+    const ids = new Map<string, string>();
+    for (const { id, parentId, name } of places) {
+      if (!parentIds.has(parentId)) continue;
+      const key = nameKey(name);
+      if (!names.has(key)) names.set(key, name);
+      if (!ids.has(`${parentId}\n${key}`)) ids.set(`${parentId}\n${key}`, id);
+    }
+    saved[level] = [...names.values()];
+    const source = sources[level];
+    if (source && "value" in source && source.saved) {
+      const value = names.get(nameKey(source.value));
+      matched[level] = value === undefined ? null : { value, saved: true };
+    }
+    rows = rows.flatMap(({ cells, parentId }) => {
+      const name = readSource(matched[level], cells);
+      const id = ids.get(`${parentId}\n${nameKey(name)}`);
+      return id === undefined ? [] : [{ cells, parentId: id }];
+    });
+  }
+  return { sources: { ...sources, ...matched }, saved };
 }
 
 export function readQuestions(
