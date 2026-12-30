@@ -27,9 +27,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Sözlü Sınav',
+        name: 'Imtihan Manager',
         lang: 'tr',
-        short_name: 'Sözlü Sınav',
+        short_name: 'Imtihan',
         description: 'Sözlü sınav uygulaması',
         theme_color: '#fafafa',
         background_color: '#fafafa',

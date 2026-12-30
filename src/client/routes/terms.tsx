@@ -12,8 +12,8 @@ function Terms() {
   return (
     <LegalPage title="Kullanım koşulları" updated="30 Aralık 2026">
       <p>
-        Sözlü Sınav’ı kullanarak bu koşulları kabul edersiniz. Okulunuzla
-        işletmeci arasında ayrı bir sözleşme varsa önce o geçerlidir.
+        Imtihan Manager uygulamasını kullanarak bu koşulları kabul edersiniz.
+        Okulunuzla işletmeci arasında ayrı bir sözleşme varsa önce o geçerlidir.
       </p>
       <LegalSection title="Hizmet">
         <p>

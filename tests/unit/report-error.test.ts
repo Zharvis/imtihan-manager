@@ -30,6 +30,6 @@ test("sends one notice per kind of error, without its message", () => {
   }
   expect(fetchMock).toHaveBeenCalledTimes(1);
   const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-  const text = "Oral exam app: Error 23505 in PUT /api/students/:id";
+  const text = "Imtihan Manager: Error 23505 in PUT /api/students/:id";
   expect(JSON.parse(String(init.body))).toEqual({ text, content: text });
 });

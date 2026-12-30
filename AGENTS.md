@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Oral exam app for schools, multi-tenant: each facility is one organization. `SPEC.md` describes what it does. React client and Hono API in one repo, deployed as one container. In production Hono serves both `/api/*` and the built client.
+Imtihan Manager, an oral exam app for schools, multi-tenant: each facility is one organization. `SPEC.md` describes what it does. React client and Hono API in one repo, deployed as one container. In production Hono serves both `/api/*` and the built client.
 
 ## Structure
 
@@ -90,7 +90,7 @@ Also run `pnpm lint`, and `pnpm test:e2e` after changing auth, routing or UI (it
 
 ### Issue tracker
 
-Issues and specs are tracked in GitHub Issues on `Zharvis/sifahi-imtihan`, using the `gh` CLI. The repo is public, so issues are too. See `docs/agents/issue-tracker.md`.
+Issues and specs are tracked in GitHub Issues on `Zharvis/imtihan-manager`, using the `gh` CLI. The repo is public, so issues are too. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

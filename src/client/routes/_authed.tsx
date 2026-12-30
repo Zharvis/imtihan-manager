@@ -71,13 +71,22 @@ function AuthedLayout() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8 p-4 sm:p-6">
       <header className="flex flex-wrap items-center gap-4 print:hidden">
+        <span className="font-semibold">Imtihan Manager</span>
         <OrgSwitcher
           organizations={organizations}
           activeId={active?.id ?? null}
         />
+        <Muted className="wrap-anywhere sm:ms-auto">{session.user.email}</Muted>
+        <Button
+          disabled={signOut.isPending}
+          onClick={() => signOut.mutate()}
+        >
+          Çıkış yap
+        </Button>
+        <ErrorMessage error={signOut.error} />
         <nav
           aria-label="Ana menü"
-          className="flex grow flex-wrap gap-x-4 gap-y-2"
+          className="flex basis-full flex-wrap gap-x-4 gap-y-2"
         >
           {[...EXAMINER_LINKS, ...(me.data?.isAdmin ? ADMIN_LINKS : [])].map(
             ({ to, label }) => (
@@ -95,14 +104,6 @@ function AuthedLayout() {
             Üyeler
           </AppLink>
         </nav>
-        <Muted>{session.user.email}</Muted>
-        <Button
-          disabled={signOut.isPending}
-          onClick={() => signOut.mutate()}
-        >
-          Çıkış yap
-        </Button>
-        <ErrorMessage error={signOut.error} />
       </header>
       <main>
         {active ? (
