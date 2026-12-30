@@ -41,6 +41,9 @@ _Avoid_: Number picker
 An ordered list of connected **Questions**, optionally titled, that are always asked together and in that order. Its questions belong to it alone, are never asked outside it, and share its one **Place**, if it has one.
 _Avoid_: Group, chain, linked questions
 
+**Withdraw**:
+To take a **Question** or **Question Set** out of use, by archiving it, or by deleting it if no created **Exam** uses it.
+
 **Criterion** (_Ölçüt_):
 One thing an answer is judged on. Its weight sets its share of whatever points the **Slot** gives the **Question**.
 

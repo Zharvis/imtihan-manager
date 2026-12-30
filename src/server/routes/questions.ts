@@ -11,15 +11,8 @@ import {
 import { addQuestions } from "../add-questions.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
-import {
-  examSections,
-  examSlots,
-  questions,
-  questionSets,
-  slotQuestions,
-} from "../db/schema.js";
-import { ApiError, isForeignKeyViolation, notFound } from "../errors.js";
-import { assertCanFill, lockExamsWithQuestion } from "../exam-structure.js";
+import { questions, questionSets } from "../db/schema.js";
+import { ApiError, notFound } from "../errors.js";
 import {
   requireAdmin,
   requireTenant,
@@ -28,74 +21,13 @@ import {
 import {
   assertPlace,
   insertCriteria,
+  ownedQuestion,
   replaceCriteria,
 } from "../question-bank.js";
 import { loadCriteria } from "../question-selection.js";
+import { archiveFromBank, deleteFromBank } from "../withdrawal.js";
 
 export function createQuestionRoutes(auth: Auth, db: Database) {
-  // A set's questions are only reached through their set.
-  const ownedQuestion = (id: string, organizationId: string) =>
-    and(
-      eq(questions.id, id),
-      eq(questions.organizationId, organizationId),
-      isNull(questions.setId),
-    );
-
-  /** Refuses when a created exam that is still in use couldn't do without it. */
-  async function archiveQuestion(
-    tx: Database,
-    id: string,
-    organizationId: string,
-  ) {
-    const usedBy = await lockExamsWithQuestion(tx, organizationId, id);
-    const [row] = await tx
-      .update(questions)
-      .set({ archivedAt: new Date() })
-      .where(ownedQuestion(id, organizationId))
-      .returning({ id: questions.id, archivedAt: questions.archivedAt });
-    if (!row) throw notFound();
-    for (const exam of usedBy) {
-      if (exam.status !== "created" || exam.archivedAt) continue;
-      const error = new ApiError(409, "question_needed", exam.title);
-      await assertCanFill(tx, organizationId, exam.id, error);
-    }
-    return row;
-  }
-
-  /** Also takes it out of drafts. Fails if a created exam uses it. */
-  async function deleteQuestion(
-    tx: Database,
-    id: string,
-    organizationId: string,
-  ) {
-    const usedBy = await lockExamsWithQuestion(tx, organizationId, id);
-    const draftIds = usedBy
-      .filter(({ status }) => status === "draft")
-      .map((exam) => exam.id);
-    if (draftIds.length > 0) {
-      const draftSlots = tx
-        .select({ id: examSlots.id })
-        .from(examSlots)
-        .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
-        .where(inArray(examSections.examId, draftIds));
-      await tx
-        .delete(slotQuestions)
-        .where(
-          and(
-            eq(slotQuestions.questionId, id),
-            eq(slotQuestions.organizationId, organizationId),
-            inArray(slotQuestions.slotId, draftSlots),
-          ),
-        );
-    }
-    const [row] = await tx
-      .delete(questions)
-      .where(ownedQuestion(id, organizationId))
-      .returning({ id: questions.id });
-    if (!row) throw notFound();
-    return row;
-  }
-
   return new Hono<TenantEnv>()
     .use(requireTenant(auth, db), requireAdmin)
     .get("/", zValidator("query", questionFilterSchema), async (c) => {
@@ -233,9 +165,7 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
         const organizationId = c.get("organizationId");
         if (c.req.valid("json").archived) {
           return c.json(
-            await db.transaction((tx) =>
-              archiveQuestion(tx, id, organizationId),
-            ),
+            await archiveFromBank(db, "question", organizationId, id),
           );
         }
         const [row] = await db
@@ -247,17 +177,14 @@ export function createQuestionRoutes(auth: Auth, db: Database) {
         return c.json(row);
       },
     )
-    // A question in a created exam is archived instead, so history stays complete.
-    .delete("/:id", zValidator("param", idSchema), async (c) => {
-      const { id } = c.req.valid("param");
-      const organizationId = c.get("organizationId");
-      try {
-        await db.transaction((tx) => deleteQuestion(tx, id, organizationId));
-        return c.json({ id, archived: false });
-      } catch (error) {
-        if (!isForeignKeyViolation(error)) throw error;
-      }
-      await db.transaction((tx) => archiveQuestion(tx, id, organizationId));
-      return c.json({ id, archived: true });
-    });
+    .delete("/:id", zValidator("param", idSchema), async (c) =>
+      c.json(
+        await deleteFromBank(
+          db,
+          "question",
+          c.get("organizationId"),
+          c.req.valid("param").id,
+        ),
+      ),
+    );
 }

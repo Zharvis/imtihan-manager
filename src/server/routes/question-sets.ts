@@ -10,22 +10,22 @@ import { questionFilterSchema } from "../../shared/schemas/question.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import { questions, questionSets } from "../db/schema.js";
-import { isForeignKeyViolation, notFound } from "../errors.js";
+import { notFound } from "../errors.js";
 import {
   requireAdmin,
   requireTenant,
   type TenantEnv,
 } from "../middleware/auth.js";
+import { ownedSet } from "../question-bank.js";
 import { loadCriteria } from "../question-selection.js";
 import {
   addSets,
-  archiveSet,
   createSet,
-  deleteSet,
   loadSets,
   restoreSet,
   updateSet,
 } from "../question-sets.js";
+import { archiveFromBank, deleteFromBank } from "../withdrawal.js";
 
 export function createQuestionSetRoutes(auth: Auth, db: Database) {
   return new Hono<TenantEnv>()
@@ -51,12 +51,7 @@ export function createQuestionSetRoutes(auth: Auth, db: Database) {
           placeId: questionSets.placeId,
         })
         .from(questionSets)
-        .where(
-          and(
-            eq(questionSets.id, id),
-            eq(questionSets.organizationId, organizationId),
-          ),
-        );
+        .where(ownedSet(id, organizationId));
       if (!set) throw notFound();
       const rows = await db
         .select({
@@ -121,22 +116,19 @@ export function createQuestionSetRoutes(auth: Auth, db: Database) {
         const organizationId = c.get("organizationId");
         return c.json(
           c.req.valid("json").archived
-            ? await db.transaction((tx) => archiveSet(tx, organizationId, id))
+            ? await archiveFromBank(db, "set", organizationId, id)
             : await restoreSet(db, organizationId, id),
         );
       },
     )
-    // A set in a created exam is archived instead, so history stays complete.
-    .delete("/:id", zValidator("param", idSchema), async (c) => {
-      const { id } = c.req.valid("param");
-      const organizationId = c.get("organizationId");
-      try {
-        await db.transaction((tx) => deleteSet(tx, organizationId, id));
-        return c.json({ id, archived: false });
-      } catch (error) {
-        if (!isForeignKeyViolation(error)) throw error;
-      }
-      await db.transaction((tx) => archiveSet(tx, organizationId, id));
-      return c.json({ id, archived: true });
-    });
+    .delete("/:id", zValidator("param", idSchema), async (c) =>
+      c.json(
+        await deleteFromBank(
+          db,
+          "set",
+          c.get("organizationId"),
+          c.req.valid("param").id,
+        ),
+      ),
+    );
 }
