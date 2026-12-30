@@ -155,8 +155,10 @@ Text needs 4.5:1 and control edges, focus outlines and state fills need 3:1, in 
 **Inter**, as a variable font served by the app, not by a font CDN. Load the `latin` and `latin-ext` subsets: Turkish `ğ`, `ş` and `İ` are in the second. The name appears in one token, so the font can be replaced there:
 
 ```css
---ui-font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+--ui-font-sans: "Inter Variable", "Noto Naskh Arabic Variable", ui-sans-serif, system-ui, sans-serif;
 ```
+
+**Noto Naskh Arabic** follows it for Arabic script, which Inter lacks. It loads only when a page has Arabic text, is enlarged to match Inter, and gets a line height of 1.9 so vowel marks fit.
 
 Use `--ui-font-mono`, the system monospace font, only for codes and IDs.
 
@@ -228,6 +230,16 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - Scoring takes one press. The selected score is filled with primary.
 - Saving is automatic and quiet: muted "Kaydediliyor…" and "Kaydedildi". Only a failure is loud, and it stays until it's resolved.
 - Nothing moves when a score is saved, so the next press lands where the examiner aims.
+
+## Text direction
+
+The interface is Turkish and stays left to right. What people type can be Arabic, so it follows its own direction:
+
+- **Text on its own**, like a question or a model answer: `WrittenText` in `src/client/components/page.tsx`. Arabic starts at the right edge. For a table cell, put `dir="auto"` on it.
+- **Text inside a line**, like a name, a title or a question before its place: wrap it in `<bdi>`, so it can't reorder what's around it.
+- **Names joined into a string**, as in a select's options: `joinNames` in `src/client/lib/format.ts`. A place's path always reads from the field on the left.
+- **Fields** do this by themselves: `Input` and `Textarea` have `dir="auto"`.
+- Align with `text-start` and `text-end`, never `text-left` or `text-right`.
 
 ## Quirks
 

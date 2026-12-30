@@ -18,14 +18,15 @@ import { fieldClass, type PartProps } from "./styles.ts";
 
 export type InputProps = PartProps<typeof InputPrimitive>;
 
+/** Follows the direction of what's typed, like the text area below. */
 export function Input({ className, ...props }: InputProps) {
-  return <InputPrimitive className={cn(fieldClass, className)} {...props} />;
+  return <InputPrimitive dir="auto" className={cn(fieldClass, className)} {...props} />;
 }
 
 export type TextareaProps = PartProps<typeof TextareaPrimitive>;
 
 export function Textarea({ className, ...props }: TextareaProps) {
-  return <TextareaPrimitive className={cn(fieldClass, className)} {...props} />;
+  return <TextareaPrimitive dir="auto" className={cn(fieldClass, className)} {...props} />;
 }
 
 interface NumberInputProps

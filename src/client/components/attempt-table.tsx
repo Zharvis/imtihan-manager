@@ -46,20 +46,22 @@ export function AttemptTable({
                 to="/students/$studentId"
                 params={{ studentId: attempt.studentId }}
               >
-                {attempt.studentName}
+                <bdi>{attempt.studentName}</bdi>
               </AppLink>{" "}
-              · {attempt.className}
+              · <bdi>{attempt.className}</bdi>
             </TableCell>
           )}
           <TableCell>
             <AppLink to="/results/$attemptId" params={{ attemptId: attempt.id }}>
-              {attempt.examTitle}
+              <bdi>{attempt.examTitle}</bdi>
               {!hideStudent && (
                 <span className="sr-only">, {attempt.studentName}</span>
               )}
             </AppLink>
           </TableCell>
-          <TableCell>{attempt.examinerName}</TableCell>
+          <TableCell>
+            <bdi>{attempt.examinerName}</bdi>
+          </TableCell>
           <TableCell className="whitespace-nowrap">
             <AttemptBadge status={attempt.status} />
           </TableCell>

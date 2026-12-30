@@ -16,6 +16,7 @@ import { Button } from "../../../components/ui/button.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
+import { joinNames } from "../../../lib/format.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import { classesQuery } from "../../../lib/queries.ts";
 import { parseStudentRows } from "../../../lib/student-rows.ts";
@@ -125,7 +126,7 @@ function ImportStudents() {
         )}
         {classes.data && newClasses.size > 0 && (
           <Message status="info" role="status">
-            Şu sınıflar yeni oluşturulacak: {[...newClasses.values()].join(", ")}.
+            Şu sınıflar yeni oluşturulacak: {joinNames([...newClasses.values()], ", ")}.
           </Message>
         )}
         <ErrorMessage error={classes.error ?? save.error} />
@@ -133,9 +134,9 @@ function ImportStudents() {
           <Message status="success" role="status">
             {save.data.added} öğrenci eklendi.
             {save.data.createdClasses.length > 0 &&
-              ` Oluşturulan sınıflar: ${save.data.createdClasses.join(", ")}.`}
+              ` Oluşturulan sınıflar: ${joinNames(save.data.createdClasses, ", ")}.`}
             {save.data.skipped.length > 0 &&
-              ` Zaten kayıtlı olduğu için atlananlar: ${save.data.skipped.join(", ")}.`}
+              ` Zaten kayıtlı olduğu için atlananlar: ${joinNames(save.data.skipped, ", ")}.`}
           </Message>
         )}
         <div>
@@ -164,9 +165,9 @@ function ImportStudents() {
           {rows.map((row) => (
             <tr key={row.line}>
               <TableCell numeric>{row.line}</TableCell>
-              <TableCell>{row.firstName}</TableCell>
-              <TableCell>{row.lastName}</TableCell>
-              <TableCell>{row.className || selected?.name}</TableCell>
+              <TableCell dir="auto">{row.firstName}</TableCell>
+              <TableCell dir="auto">{row.lastName}</TableCell>
+              <TableCell dir="auto">{row.className || selected?.name}</TableCell>
               <TableCell>
                 {row.studentNumber || <Muted>Otomatik</Muted>}
               </TableCell>

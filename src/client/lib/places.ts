@@ -1,5 +1,5 @@
 import type { PlaceLevel } from "../../shared/schemas/place.ts";
-import { includesText } from "./format.ts";
+import { includesText, joinNames } from "./format.ts";
 
 export interface Place {
   id: string;
@@ -43,7 +43,7 @@ export const pathNames = (places: Place[], id: string) =>
     .flatMap((part) => places.find((place) => place.id === part)?.name ?? []);
 
 /** Like "Matematik › Kalkülüs". */
-export const pathText = (names: string[]) => names.join(" › ");
+export const pathText = (names: string[]) => joinNames(names, " › ");
 
 export const placePath = (places: Place[], id: string | null) =>
   (id && pathText(pathNames(places, id))) || "Kategorisiz";

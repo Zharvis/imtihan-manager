@@ -194,7 +194,7 @@ export function ExamEditor({
             {classes.map(({ id, name }) => (
               <label key={id} className="flex items-center gap-2">
                 <Checkbox value={id} />
-                {name}
+                <bdi>{name}</bdi>
               </label>
             ))}
           </CheckboxGroup>
@@ -398,7 +398,11 @@ function PickedQuestions({
   const archived = ids.length - picked.length;
   return (
     <Muted className="min-w-0 wrap-anywhere">
-      {picked.length === 1 ? picked[0]!.text : `${picked.length} soru seçili`}
+      {picked.length === 1 ? (
+        <bdi>{picked[0]!.text}</bdi>
+      ) : (
+        `${picked.length} soru seçili`
+      )}
       {archived > 0 && ` · ${archived} arşivlenmiş soru çekilmez`}
     </Muted>
   );

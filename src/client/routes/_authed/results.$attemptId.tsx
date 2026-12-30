@@ -5,7 +5,7 @@ import { percentage } from "../../../shared/scoring.ts";
 import { AttemptBadge } from "../../components/attempt-badge.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
-import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
+import { Muted, PageHeader, SectionTitle, WrittenText } from "../../components/page.tsx";
 import { Button, ButtonLink } from "../../components/ui/button.tsx";
 import { Badge } from "../../components/ui/status.tsx";
 import { api, request } from "../../lib/api.ts";
@@ -104,12 +104,14 @@ function Result() {
             to="/students/$studentId"
             params={{ studentId: attempt.studentId }}
           >
-            {attempt.studentName}
+            <bdi>{attempt.studentName}</bdi>
           </AppLink>{" "}
-          · {attempt.className}
+          · <bdi>{attempt.className}</bdi>
         </dd>
         <dt className="text-(--ui-muted-foreground)">Görevli</dt>
-        <dd>{attempt.examinerName}</dd>
+        <dd>
+          <bdi>{attempt.examinerName}</bdi>
+        </dd>
         <dt className="text-(--ui-muted-foreground)">Durum</dt>
         <dd>
           <AttemptBadge status={attempt.status} />
@@ -132,7 +134,7 @@ function Result() {
           <div key={reopening.id} className="contents">
             <dt className="text-(--ui-muted-foreground)">Yeniden açıldı</dt>
             <dd className="tabular-nums">
-              {formatDateTime(reopening.createdAt)} · {reopening.userName}
+              {formatDateTime(reopening.createdAt)} · <bdi>{reopening.userName}</bdi>
             </dd>
           </div>
         ))}
@@ -140,8 +142,8 @@ function Result() {
           <div key={takeover.id} className="contents">
             <dt className="text-(--ui-muted-foreground)">Devralındı</dt>
             <dd className="tabular-nums">
-              {formatDateTime(takeover.createdAt)} · {takeover.userName} (önceki
-              görevli: {takeover.previousExaminerName})
+              {formatDateTime(takeover.createdAt)} · <bdi>{takeover.userName}</bdi>{" "}
+              (önceki görevli: <bdi>{takeover.previousExaminerName}</bdi>)
             </dd>
           </div>
         ))}
@@ -162,7 +164,9 @@ function Result() {
           className="flex flex-col gap-4"
         >
           <SectionTitle className="flex flex-wrap gap-2">
-            <span className="grow">{section.title}</span>
+            <span className="grow">
+              <bdi>{section.title}</bdi>
+            </span>
             {isFinished && (
               <span className="tabular-nums">{score(section.points, section.maxPoints)}</span>
             )}
@@ -197,10 +201,10 @@ function DrawResult({ draw }: { draw: AttemptDraw }) {
   const isCurrent = draw.status === "open" || draw.status === "scored";
   return (
     <div className="flex flex-col gap-1">
-      <p className="flex gap-4">
-        <span className="max-w-prose grow whitespace-pre-wrap wrap-anywhere">
-          {draw.questionText}
-        </span>
+      <div className="flex gap-4">
+        <div className="min-w-0 grow">
+          <WrittenText>{draw.questionText}</WrittenText>
+        </div>
         <span className="ml-auto shrink-0 tabular-nums">
           {!isCurrent ? (
             <Badge>{DRAW_STATUS_LABELS[draw.status]}</Badge>
@@ -210,7 +214,7 @@ function DrawResult({ draw }: { draw: AttemptDraw }) {
             `${formatPoints(draw.points)} / ${formatPoints(draw.maxPoints)}`
           )}
         </span>
-      </p>
+      </div>
       {isCurrent && draw.criteria.length > 0 && (
         <ul className="text-(--ui-muted-foreground)">
           {draw.criteria.map((criterion) => {
@@ -223,7 +227,7 @@ function DrawResult({ draw }: { draw: AttemptDraw }) {
                   )?.label;
             return (
               <li key={criterion.id} className="wrap-anywhere">
-                {criterion.label}: {label}
+                <bdi>{criterion.label}</bdi>: {label}
                 {mark !== undefined &&
                   criterion.kind === "count" &&
                   ` / ${criterion.maxCount}`}
@@ -233,7 +237,9 @@ function DrawResult({ draw }: { draw: AttemptDraw }) {
         </ul>
       )}
       {draw.note && (
-        <p className="max-w-prose whitespace-pre-wrap wrap-anywhere">Not: {draw.note}</p>
+        <p className="max-w-prose whitespace-pre-wrap wrap-anywhere">
+          Not: <bdi>{draw.note}</bdi>
+        </p>
       )}
     </div>
   );

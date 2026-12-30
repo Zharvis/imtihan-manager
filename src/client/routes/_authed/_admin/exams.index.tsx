@@ -77,7 +77,7 @@ function Exams() {
             <ListRow key={id}>
               <span className="grow wrap-anywhere">
                 <AppLink to="/exams/$examId" params={{ examId: id }}>
-                  {title}
+                  <bdi>{title}</bdi>
                   <span className="sr-only"> (aç)</span>
                 </AppLink>{" "}
                 <Badge>{status === "draft" ? "Taslak" : "Oluşturuldu"}</Badge>

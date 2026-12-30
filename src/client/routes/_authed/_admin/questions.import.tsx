@@ -22,6 +22,7 @@ import { FieldLegend, FieldSet } from "../../../components/ui/field.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
+import { joinNames } from "../../../lib/format.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import { pathNames, pathText } from "../../../lib/places.ts";
 import { placesQuery } from "../../../lib/queries.ts";
@@ -67,7 +68,7 @@ const shorten = (text: string) =>
   text.length > 40 ? `${text.slice(0, 40).trimEnd()}…` : text;
 
 const listPaths = (paths: string[][]) =>
-  paths.slice(0, SHOWN).map(pathText).join(", ") +
+  joinNames(paths.slice(0, SHOWN).map(pathText), ", ") +
   (paths.length > SHOWN ? ` ve ${paths.length - SHOWN} kayıt daha` : "");
 
 function ImportQuestions() {
@@ -251,7 +252,11 @@ function ImportQuestions() {
             <tr key={row.row}>
               <TableCell numeric>{row.row}</TableCell>
               {QUESTION_PARTS.map((part) => (
-                <TableCell key={part} className="whitespace-pre-line">
+                <TableCell
+                  key={part}
+                  dir="auto"
+                  className="whitespace-pre-line"
+                >
                   {row[part] || <Muted>–</Muted>}
                 </TableCell>
               ))}

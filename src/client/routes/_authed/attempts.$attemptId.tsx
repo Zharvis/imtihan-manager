@@ -13,7 +13,7 @@ import { Choice } from "../../components/choice.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { TextareaField } from "../../components/fields.tsx";
-import { Muted, PageHeader, SectionTitle } from "../../components/page.tsx";
+import { Muted, PageHeader, SectionTitle, WrittenText } from "../../components/page.tsx";
 import { Card } from "../../components/ui/card.tsx";
 import { Badge, Message } from "../../components/ui/status.tsx";
 import { Button } from "../../components/ui/button.tsx";
@@ -278,14 +278,16 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
     <div className="flex flex-col gap-6">
       <PageHeader title={attempt.studentName}>
         <Muted>
-          {attempt.className} · {attempt.examTitle}
+          <bdi>{attempt.className}</bdi> · <bdi>{attempt.examTitle}</bdi>
         </Muted>
       </PageHeader>
 
       <nav aria-label="Sorular" className="flex flex-col gap-3">
         {attempt.sections.map((section) => (
           <div key={section.id} className="flex flex-wrap items-center gap-2">
-            <h2 className="w-full text-sm font-semibold">{section.title}</h2>
+            <h2 className="w-full text-sm font-semibold">
+              <bdi>{section.title}</bdi>
+            </h2>
             {section.slots.map(({ id }) => {
               const position = slots.findIndex((other) => other.id === id);
               const { maxPoints, draw } = slots[position]!;
@@ -312,7 +314,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
 
       <Card aria-labelledby="slot-title" className="flex flex-col gap-6">
         <SectionTitle id="slot-title">
-          {slot.sectionTitle} · {index + 1}. soru{" "}
+          <bdi>{slot.sectionTitle}</bdi> · {index + 1}. soru{" "}
           <Muted className="text-sm font-normal">
             · {formatPoints(slot.maxPoints)} puan
           </Muted>
@@ -479,15 +481,11 @@ function DrawPanel({
 }) {
   return (
     <>
-      <p className="max-w-prose text-xl whitespace-pre-wrap wrap-anywhere">
-        {draw.questionText}
-      </p>
+      <WrittenText className="text-xl">{draw.questionText}</WrittenText>
       {draw.modelAnswer && (
         <div>
           <h3 className="text-sm font-semibold">Örnek cevap</h3>
-          <p className="max-w-prose whitespace-pre-wrap wrap-anywhere">
-            {draw.modelAnswer}
-          </p>
+          <WrittenText>{draw.modelAnswer}</WrittenText>
         </div>
       )}
       {draw.criteria.length > 0 ? (
@@ -495,7 +493,7 @@ function DrawPanel({
           {draw.criteria.map((criterion) => (
             <div key={criterion.id} className="flex flex-col gap-1.5">
               <span className="wrap-anywhere">
-                {criterion.label}
+                <bdi>{criterion.label}</bdi>
                 {criterion.kind === "count" && (
                   <Muted> (toplam {criterion.maxCount})</Muted>
                 )}

@@ -118,7 +118,7 @@ export function QuestionPicker({
                       }
                     />
                     <span className="min-w-0 wrap-anywhere">
-                      {text} <Muted>{placePath(places, placeId)}</Muted>
+                      <bdi>{text}</bdi> <Muted>{placePath(places, placeId)}</Muted>
                     </span>
                   </label>
                 </ListRow>

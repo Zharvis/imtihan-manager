@@ -8,7 +8,7 @@ import { ListStatus, Muted, PageHeader, SectionTitle } from "../../components/pa
 import { Button, ButtonLink } from "../../components/ui/button.tsx";
 import { List, ListRow } from "../../components/ui/list.tsx";
 import { api, request } from "../../lib/api.ts";
-import { formatDateTime } from "../../lib/format.ts";
+import { formatDateTime, joinNames } from "../../lib/format.ts";
 import { useOrganization, useOrgMutation } from "../../lib/organization.ts";
 import {
   attemptsQuery,
@@ -38,9 +38,10 @@ function RunExam() {
             {unfinished.data.map((attempt) => (
               <ListRow key={attempt.id}>
                 <span className="grow wrap-anywhere">
-                  {attempt.studentName}{" "}
+                  <bdi>{attempt.studentName}</bdi>{" "}
                   <Muted>
-                    {attempt.className} · {attempt.examTitle} ·{" "}
+                    <bdi>{attempt.className}</bdi> ·{" "}
+                    <bdi>{attempt.examTitle}</bdi> ·{" "}
                     {formatDateTime(attempt.startedAt)}
                   </Muted>
                 </span>
@@ -78,13 +79,14 @@ function StartForm() {
   const created = exams.data?.filter((exam) => exam.status === "created");
   const studentOptions = (students.data ?? []).map((student) => ({
     value: student.id,
-    label: [
-      `${student.firstName} ${student.lastName}`,
-      student.className,
-      student.studentNumber,
-    ]
-      .filter(Boolean)
-      .join(" · "),
+    label: joinNames(
+      [
+        `${student.firstName} ${student.lastName}`,
+        student.className,
+        ...(student.studentNumber ? [student.studentNumber] : []),
+      ],
+      " · ",
+    ),
   }));
 
   return (
