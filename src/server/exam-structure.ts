@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type {
   ExamProblem,
   ExamWarning,
@@ -12,7 +12,6 @@ import {
   examClasses,
   examSections,
   examSlots,
-  exams,
   linkSets,
   questions,
   questionSets,
@@ -343,62 +342,4 @@ export function lockSetsOfExam(
     )
     .orderBy(asc(questionSets.id))
     .for("share");
-}
-
-/**
- * Locks the exams a question is picked for, so none of them can be created and
- * no other question archived until this transaction ends.
- */
-export function lockExamsWithQuestion(
-  tx: Database,
-  organizationId: string,
-  questionId: string,
-) {
-  const picked = tx
-    .select({ id: slotQuestions.slotId })
-    .from(slotQuestions)
-    .innerJoin(examSlots, eq(examSlots.id, slotQuestions.slotId))
-    .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
-    .where(
-      and(
-        eq(examSections.examId, exams.id),
-        eq(slotQuestions.questionId, questionId),
-      ),
-    );
-  return lockExams(
-    tx,
-    and(eq(exams.organizationId, organizationId), exists(picked)),
-  );
-}
-
-/** The same for a question set. */
-export function lockExamsWithSet(
-  tx: Database,
-  organizationId: string,
-  setId: string,
-) {
-  const picked = tx
-    .select({ id: linkSets.linkId })
-    .from(linkSets)
-    .innerJoin(slotLinks, eq(slotLinks.id, linkSets.linkId))
-    .innerJoin(examSections, eq(examSections.id, slotLinks.sectionId))
-    .where(and(eq(examSections.examId, exams.id), eq(linkSets.setId, setId)));
-  return lockExams(
-    tx,
-    and(eq(exams.organizationId, organizationId), exists(picked)),
-  );
-}
-
-function lockExams(tx: Database, where: SQL | undefined) {
-  return tx
-    .select({
-      id: exams.id,
-      title: exams.title,
-      status: exams.status,
-      archivedAt: exams.archivedAt,
-    })
-    .from(exams)
-    .where(where)
-    .orderBy(asc(exams.id))
-    .for("update");
 }

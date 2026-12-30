@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
+  addQuestions,
   createClient,
   createExamWithSets,
   numberQuestion,
@@ -432,6 +433,38 @@ test("deleting a set that a created exam can spare archives it", async () => {
     archived: true,
   });
   expect(await admin("GET", "/question-sets?archived=true")).toHaveLength(1);
+});
+
+test("what a created exam needs stays, until that exam is archived", async () => {
+  for (const [path, error] of [
+    ["/questions", "question_needed"],
+    ["/question-sets", "set_needed"],
+  ] as const) {
+    await freshAdmin();
+    const isSet = path === "/question-sets";
+    const id = isSet
+      ? await addSet("a", "b")
+      : (await addQuestions(admin, null, [{}]))[0]!;
+    const { examId } = await createExamWithSets(admin, [
+      isSet
+        ? { linkedPoints: upTo(1, 1), setIds: [id] }
+        : { minPoints: 0, maxPoints: 1, questionIds: [id] },
+    ]);
+    const item = `${path}/${id}`;
+    const listed = async () =>
+      (await admin("GET", path)).map((row: any) => row.id);
+
+    const refusal = { error, detail: "Oral" };
+    expect(await admin("DELETE", item, undefined, 409)).toEqual(refusal);
+    expect(
+      await admin("PUT", `${item}/archived`, { archived: true }, 409),
+    ).toEqual(refusal);
+    expect(await listed()).toEqual([id]);
+
+    await admin("PUT", `/exams/${examId}/archived`, { archived: true });
+    expect(await admin("DELETE", item)).toEqual({ id, archived: true });
+    expect(await listed()).toEqual([]);
+  }
 });
 
 test("a set's number question gets its own number, and replacing it keeps the other scores", async () => {

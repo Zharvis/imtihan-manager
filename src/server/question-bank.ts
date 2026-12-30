@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import {
   missingPaths,
   pathKey,
@@ -9,8 +9,19 @@ import {
 import { PLACE_LEVELS } from "../shared/schemas/place.js";
 import type { Content } from "../shared/schemas/question.js";
 import type { Database } from "./db/index.js";
-import { criteria, places } from "./db/schema.js";
+import { criteria, places, questions, questionSets } from "./db/schema.js";
 import { ApiError } from "./errors.js";
+
+/** A set's questions are only reached through their set. */
+export const ownedQuestion = (id: string, organizationId: string) =>
+  and(
+    eq(questions.id, id),
+    eq(questions.organizationId, organizationId),
+    isNull(questions.setId),
+  );
+
+export const ownedSet = (id: string, organizationId: string) =>
+  and(eq(questionSets.id, id), eq(questionSets.organizationId, organizationId));
 
 export async function assertPlace(
   db: Database,

@@ -23,18 +23,15 @@ import {
   notFound,
   withUniqueName,
 } from "./errors.js";
-import { assertCanFill, lockExamsWithSet } from "./exam-structure.js";
 import {
   assertPlace,
   ensurePlaces,
   insertCriteria,
+  ownedSet,
   replaceCriteria,
 } from "./question-bank.js";
 
 type SetInput = z.output<typeof questionSetSchema>;
-
-const ownedSet = (id: string, organizationId: string) =>
-  and(eq(questionSets.id, id), eq(questionSets.organizationId, organizationId));
 
 /** Newest first, each with its questions in order. */
 export async function loadSets(
@@ -206,27 +203,6 @@ export async function updateSet(
   });
 }
 
-/** Refuses when a created exam that is still in use couldn't do without it. */
-export async function archiveSet(
-  tx: Database,
-  organizationId: string,
-  id: string,
-) {
-  const usedBy = await lockExamsWithSet(tx, organizationId, id);
-  const [row] = await tx
-    .update(questionSets)
-    .set({ archivedAt: new Date() })
-    .where(ownedSet(id, organizationId))
-    .returning({ id: questionSets.id, archivedAt: questionSets.archivedAt });
-  if (!row) throw notFound();
-  for (const exam of usedBy) {
-    if (exam.status !== "created" || exam.archivedAt) continue;
-    const error = new ApiError(409, "set_needed", exam.title);
-    await assertCanFill(tx, organizationId, exam.id, error);
-  }
-  return row;
-}
-
 export async function restoreSet(
   db: Database,
   organizationId: string,
@@ -237,40 +213,6 @@ export async function restoreSet(
     .set({ archivedAt: null })
     .where(ownedSet(id, organizationId))
     .returning({ id: questionSets.id, archivedAt: questionSets.archivedAt });
-  if (!row) throw notFound();
-  return row;
-}
-
-/** Also takes it out of drafts. Fails if a created exam uses it. */
-export async function deleteSet(
-  tx: Database,
-  organizationId: string,
-  id: string,
-) {
-  const usedBy = await lockExamsWithSet(tx, organizationId, id);
-  const draftIds = usedBy
-    .filter(({ status }) => status === "draft")
-    .map((exam) => exam.id);
-  if (draftIds.length > 0) {
-    const draftLinks = tx
-      .select({ id: slotLinks.id })
-      .from(slotLinks)
-      .innerJoin(examSections, eq(examSections.id, slotLinks.sectionId))
-      .where(inArray(examSections.examId, draftIds));
-    await tx
-      .delete(linkSets)
-      .where(
-        and(
-          eq(linkSets.setId, id),
-          eq(linkSets.organizationId, organizationId),
-          inArray(linkSets.linkId, draftLinks),
-        ),
-      );
-  }
-  const [row] = await tx
-    .delete(questionSets)
-    .where(ownedSet(id, organizationId))
-    .returning({ id: questionSets.id });
   if (!row) throw notFound();
   return row;
 }
