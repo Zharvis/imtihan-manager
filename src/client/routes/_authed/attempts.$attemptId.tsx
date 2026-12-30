@@ -6,13 +6,14 @@ import {
 } from "@tanstack/react-query";
 import { createFileRoute, Navigate, useBlocker } from "@tanstack/react-router";
 import { parseResponse } from "hono/client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ScoreInput } from "../../../shared/schemas/attempt.ts";
 import { calculatePoints } from "../../../shared/scoring.ts";
 import { Choice } from "../../components/choice.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
 import { TextareaField } from "../../components/fields.tsx";
+import { ScoreSlider } from "../../components/score-slider.tsx";
 import { SetTitle } from "../../components/set-title.tsx";
 import { Muted, PageHeader, SectionTitle, WrittenText } from "../../components/page.tsx";
 import { Card } from "../../components/ui/card.tsx";
@@ -187,6 +188,8 @@ function useAttemptActions(attemptId: string) {
     onSettled: refresh,
   });
 
+  // Slots being drawn for, so that coming back to one doesn't ask twice.
+  const drawingRef = useRef(new Set<string>());
   const draw = useMutation({
     mutationKey,
     scope,
@@ -198,8 +201,16 @@ function useAttemptActions(attemptId: string) {
           }),
         ),
       ),
-    onSettled: refresh,
+    onSettled: async (_draw, _error, slotId) => {
+      await refresh();
+      drawingRef.current.delete(slotId);
+    },
   });
+  function drawSlot(slotId: string) {
+    if (drawingRef.current.has(slotId)) return;
+    drawingRef.current.add(slotId);
+    draw.mutate(slotId);
+  }
   const reroll = useMutation({
     mutationKey,
     scope,
@@ -247,6 +258,7 @@ function useAttemptActions(attemptId: string) {
     score,
     retry,
     draw,
+    drawSlot,
     reroll,
     finish,
     cancel,
@@ -276,14 +288,30 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
   const togetherIds = together.map(({ id }) => id);
   const togetherDraws = together.flatMap(({ draw }) => draw ?? []);
   const showFirst = () => setIndex(slots.indexOf(together[0]!));
+  /** A question set that isn't drawn yet opens at its first question. */
+  function goTo(position: number) {
+    const { draw, linkId } = slots[position]!;
+    setIndex(
+      draw || !linkId
+        ? position
+        : slots.findIndex((other) => other.linkId === linkId),
+    );
+  }
+
+  // Opening a question draws it. One that's never opened doesn't count as seen.
+  // After a failure, the examiner decides when to try again.
+  const isDrawn = slot.draw !== null;
+  const drawOpened = useEffectEvent(actions.drawSlot);
+  useEffect(() => {
+    if (!isDrawn) drawOpened(slot.id);
+  }, [slot.id, isDrawn]);
+
   const unscored = slots.filter((candidate) => !isScored(candidate)).length;
   const total = slots.reduce((sum, { draw }) => sum + (draw?.points ?? 0), 0);
-  const drawError =
-    (togetherIds.includes(actions.draw.variables ?? "") &&
-      actions.draw.error) ||
-    (togetherIds.includes(actions.reroll.variables?.slotId ?? "") &&
-      actions.reroll.error) ||
-    null;
+  const drawError = isDrawn
+    ? togetherIds.includes(actions.reroll.variables?.slotId ?? "") &&
+      actions.reroll.error
+    : actions.draw.variables === slot.id && actions.draw.error;
   const isDrawing = actions.draw.isPending || actions.reroll.isPending;
 
   return (
@@ -308,7 +336,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
                   key={id}
                   aria-current={position === index ? "step" : undefined}
                   className="tabular-nums"
-                  onClick={() => setIndex(position)}
+                  onClick={() => goTo(position)}
                 >
                   {position + 1}. soru (
                   {draw && draw.points !== null
@@ -349,19 +377,20 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
               }
             />
           </div>
+        ) : actions.isSaving ? (
+          <p>Yükleniyor…</p>
+        ) : actions.hasUnsaved ? (
+          <p>Kaydedilemeyen değişiklikler kaydedilince soru görünecek.</p>
         ) : (
           <Button
             variant="solid"
             className="self-start"
-            disabled={isDrawing}
-            onClick={() =>
-              actions.draw.mutate(slot.id, { onSuccess: showFirst })
-            }
+            onClick={() => actions.drawSlot(slot.id)}
           >
             {slot.linkId ? "Soru seti çek" : "Soru çek"}
           </Button>
         )}
-        <ErrorMessage error={drawError} />
+        <ErrorMessage error={drawError || null} />
         <div className="flex flex-wrap gap-2">
           {slot.draw && (
             <RerollButton
@@ -382,13 +411,13 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           <span className="grow" />
           <Button
             disabled={index === 0}
-            onClick={() => setIndex(index - 1)}
+            onClick={() => goTo(index - 1)}
           >
             Önceki
           </Button>
           <Button
             disabled={index === slots.length - 1}
-            onClick={() => setIndex(index + 1)}
+            onClick={() => goTo(index + 1)}
           >
             Sonraki
           </Button>
@@ -503,6 +532,9 @@ function RerollButton({
   );
 }
 
+/** Up to this many steps above 0 get a button each. More get a slider. */
+const MAX_BUTTON_STEPS = 10;
+
 function DrawPanel({
   draw,
   onScore,
@@ -530,14 +562,27 @@ function DrawPanel({
                   <Muted> (toplam {criterion.maxCount})</Muted>
                 )}
               </span>
-              <Choice
-                label={criterion.label}
-                options={markOptions(criterion)}
-                value={draw.marks[criterion.id]?.toString() ?? null}
-                onChange={(value) =>
-                  onScore({ marks: { [criterion.id]: Number(value) } })
-                }
-              />
+              {criterion.kind === "count" &&
+              (criterion.maxCount ?? 0) > MAX_BUTTON_STEPS ? (
+                <ScoreSlider
+                  label={criterion.label}
+                  max={criterion.maxCount!}
+                  step={1}
+                  value={draw.marks[criterion.id] ?? null}
+                  onChange={(mark) =>
+                    onScore({ marks: { [criterion.id]: mark } })
+                  }
+                />
+              ) : (
+                <Choice
+                  label={criterion.label}
+                  options={markOptions(criterion)}
+                  value={draw.marks[criterion.id]?.toString() ?? null}
+                  onChange={(value) =>
+                    onScore({ marks: { [criterion.id]: Number(value) } })
+                  }
+                />
+              )}
             </div>
           ))}
           <p>
@@ -552,18 +597,28 @@ function DrawPanel({
       ) : (
         <div className="flex flex-col gap-1.5">
           <span>Puan</span>
-          <Choice
-            label="Puan"
-            options={Array.from(
-              { length: draw.maxPoints * 2 + 1 },
-              (_, step) => ({
-                value: String(step / 2),
-                label: formatPoints(step / 2),
-              }),
-            )}
-            value={draw.points?.toString() ?? null}
-            onChange={(value) => onScore({ points: Number(value) })}
-          />
+          {draw.maxPoints * 2 > MAX_BUTTON_STEPS ? (
+            <ScoreSlider
+              label="Puan"
+              max={draw.maxPoints}
+              step={0.5}
+              value={draw.points}
+              onChange={(points) => onScore({ points })}
+            />
+          ) : (
+            <Choice
+              label="Puan"
+              options={Array.from(
+                { length: draw.maxPoints * 2 + 1 },
+                (_, step) => ({
+                  value: String(step / 2),
+                  label: formatPoints(step / 2),
+                }),
+              )}
+              value={draw.points?.toString() ?? null}
+              onChange={(value) => onScore({ points: Number(value) })}
+            />
+          )}
         </div>
       )}
       <NoteField initial={draw.note} onSave={(note) => onScore({ note })} />

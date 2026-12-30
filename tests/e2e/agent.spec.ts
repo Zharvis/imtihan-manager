@@ -314,7 +314,6 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["Öğrenci", "setValue", "Deniz Arslan · 7-C · 12"]]);
   await run(page, [["Sınavı başlat", "press"]]);
   await heading("Deniz Arslan");
-  await run(page, [["Soru çek", "press"]]);
   await expect(page.getByLabel("Not")).toBeVisible();
   const asked = prompts.length;
   // The old question takes no score while it's being replaced, and a note still

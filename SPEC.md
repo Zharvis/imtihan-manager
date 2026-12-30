@@ -32,7 +32,7 @@ Built on this template: your facility is one organization. The interface is Turk
 - Three kinds: **yes/no**, **count** (5 of 8 named) and **scale** (0, 25, 50, 75, 100%).
 - Example, 4 points: "right number" with weight 1 and "lists the planets" with weight 3 are worth 1 and 3 points. Right number plus 4 of 8 planets = 2.5.
 - With criteria, points are calculated and can't be overridden. Only the question's final score is rounded, to half points.
-- Without criteria, the examiner enters 0 to the maximum in half-point steps. Either way, a note can be added.
+- Without criteria, the examiner enters 0 to the maximum in half-point steps, with a button for each step up to 5 points and a slider above that. Either way, a note can be added.
 
 ## Exams
 - An exam has a title, assigned classes and ordered sections. Each section has ordered slots. A slot has its own points and a list of questions picked from the bank, of which each student gets one. Slots can be duplicated, and can share questions.
@@ -43,13 +43,13 @@ Built on this template: your facility is one organization. The interface is Turk
 
 ## Testing a student
 - The examiner picks an exam and a student from its classes. Students can take the same exam any number of times; mock and real exams aren't distinguished.
-- "Draw question" picks at random from the slot's questions, never repeating within the attempt and never taking the last question another empty slot could use. The selection rule sits in one server function, ready to be replaced by smarter selection.
+- Opening a question draws it, also the first one when the exam starts. A question that is never opened isn't drawn and doesn't count as seen. The draw picks at random from the slot's questions, never repeating within the attempt and never taking the last question another empty slot could use. The selection rule sits in one server function, ready to be replaced by smarter selection.
 - Reroll draws another of the slot's questions under the same rule, without a limit. If none are left, the screen says so.
 - The examiner sees the model answer, moves freely between questions, and every change is saved. No timer.
 - The same examiner can resume or cancel an unfinished attempt. Finishing requires a score for every slot, 0 included, and locks the attempt. Only an admin can reopen it, and that is recorded.
 - An admin can take over an unfinished attempt, for example when its examiner has left. The admin becomes its examiner, and the change is recorded.
 
-- Drawing from any linked slot picks a random set, by the same rule, and fills them all in the set's order. A reroll replaces the whole set, and all its scores are dropped, after asking if there are any.
+- Opening any linked slot picks a random set, by the same rule, and fills them all in the set's order, starting at the first. A reroll replaces the whole set, and all its scores are dropped, after asking if there are any.
 
 ## Results and learning history
 - Results show points and percentage in total and per section, with criteria marks, notes and rerolls. No grades or pass/fail. The results list downloads as CSV, as filtered, and a single result can be printed.

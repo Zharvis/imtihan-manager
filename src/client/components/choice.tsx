@@ -2,7 +2,6 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "./ui/segmented-control.tsx";
-import { Select, SelectContent, SelectTrigger } from "./ui/select.tsx";
 
 interface ChoiceProps {
   label: string;
@@ -11,24 +10,11 @@ interface ChoiceProps {
   onChange: (value: string) => void;
 }
 
-/** One press for a few options, a list for many. */
+/** One press, for a few options. */
 export function Choice({ label, options, value, onChange }: ChoiceProps) {
   const handleChange = (next: unknown) => {
     if (typeof next === "string" && next !== value) onChange(next);
   };
-  if (options.length > 11) {
-    return (
-      <Select
-        items={options}
-        value={value}
-        placeholder="Seçin"
-        onValueChange={handleChange}
-      >
-        <SelectTrigger aria-label={label} />
-        <SelectContent />
-      </Select>
-    );
-  }
   return (
     <SegmentedControl
       aria-label={label}
