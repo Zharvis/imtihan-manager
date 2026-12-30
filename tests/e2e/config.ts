@@ -1,14 +1,16 @@
-export const baseURL = "http://localhost:3100";
-
 try {
   process.loadEnvFile();
 } catch {
   // CI sets the variables itself.
 }
 
+const port = process.env.E2E_PORT ?? "3100";
+export const baseURL = `http://localhost:${port}`;
+
 const database = new URL(process.env.DATABASE_URL!);
 // The web server's scripts inherit the suffixed URL and load this file again.
-if (!database.pathname.endsWith("_e2e")) database.pathname += "_e2e";
+const suffix = port === "3100" ? "_e2e" : `_e2e_${port}`;
+if (!database.pathname.endsWith(suffix)) database.pathname += suffix;
 
 /** Environment for the server under test, on a database of its own. */
 export const serverEnv = {

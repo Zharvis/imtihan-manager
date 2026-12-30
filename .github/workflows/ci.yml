@@ -34,6 +34,15 @@ jobs:
       - run: docker build .
 
   e2e:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: e2e
+            script: test:e2e
+          - name: e2e-agent
+            script: test:e2e:agent
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -58,10 +67,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - run: pnpm ${{ matrix.script }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.name }}
           path: test-results
           retention-days: 7

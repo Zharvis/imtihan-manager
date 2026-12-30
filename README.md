@@ -44,9 +44,10 @@ New people still need an invitation, sent to the address of their Google account
 
 - `pnpm test`: unit and integration tests on in-memory PGlite; needs no services.
 - `pnpm test:e2e`: Playwright against the production build. Needs `pnpm db:up`, and recreates a separate `<database>_e2e` database on every run. The first time, run `pnpm exec playwright install chromium`.
-- `pnpm test:e2e:agent`: the test of the browser agent bridge, for local use. The bridge exists only in development, so this leaves a development build in `dist`; run `pnpm build` before `pnpm start`.
+- `pnpm test:e2e:agent`: the test of the browser agent bridge. The bridge exists only in development, so this leaves a development build in `dist`; run `pnpm build` before `pnpm start`.
+- To run both Playwright suites at once, run the second in a git worktree with its own `pnpm install`, because both write to `dist`. In its `.env`, set `DATABASE_URL`, and `E2E_PORT` to a free port, which also gives the run its own database.
 
-CI (`.github/workflows/ci.yml`) runs the first two, lint, typecheck and the Docker build on every pull request and push to `main`.
+CI (`.github/workflows/ci.yml`) runs all three, lint, typecheck and the Docker build on every pull request and push to `main`.
 
 ## Deploying to Dokploy
 
