@@ -27,6 +27,7 @@ import { Route as AuthedAdminExamsIndexRouteImport } from './routes/_authed/_adm
 import { Route as AuthedAdminExamsExamIdRouteImport } from './routes/_authed/_admin/exams.$examId'
 import { Route as AuthedAdminQuestionsIndexRouteImport } from './routes/_authed/_admin/questions.index'
 import { Route as AuthedAdminQuestionsQuestionIdRouteImport } from './routes/_authed/_admin/questions.$questionId'
+import { Route as AuthedAdminQuestionsImportRouteImport } from './routes/_authed/_admin/questions.import'
 import { Route as AuthedAdminQuestionsNewRouteImport } from './routes/_authed/_admin/questions.new'
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -121,6 +122,12 @@ const AuthedAdminQuestionsQuestionIdRoute =
     path: '/questions/$questionId',
     getParentRoute: () => AuthedAdminRoute,
   } as any)
+const AuthedAdminQuestionsImportRoute =
+  AuthedAdminQuestionsImportRouteImport.update({
+    id: '/questions/import',
+    path: '/questions/import',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
 const AuthedAdminQuestionsNewRoute = AuthedAdminQuestionsNewRouteImport.update({
   id: '/questions/new',
   path: '/questions/new',
@@ -141,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/classes/import': typeof AuthedAdminClassesImportRoute
   '/exams/$examId': typeof AuthedAdminExamsExamIdRoute
   '/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
+  '/questions/import': typeof AuthedAdminQuestionsImportRoute
   '/questions/new': typeof AuthedAdminQuestionsNewRoute
   '/classes/': typeof AuthedAdminClassesIndexRoute
   '/exams/': typeof AuthedAdminExamsIndexRoute
@@ -160,6 +168,7 @@ export interface FileRoutesByTo {
   '/classes/import': typeof AuthedAdminClassesImportRoute
   '/exams/$examId': typeof AuthedAdminExamsExamIdRoute
   '/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
+  '/questions/import': typeof AuthedAdminQuestionsImportRoute
   '/questions/new': typeof AuthedAdminQuestionsNewRoute
   '/classes': typeof AuthedAdminClassesIndexRoute
   '/exams': typeof AuthedAdminExamsIndexRoute
@@ -182,6 +191,7 @@ export interface FileRoutesById {
   '/_authed/_admin/classes/import': typeof AuthedAdminClassesImportRoute
   '/_authed/_admin/exams/$examId': typeof AuthedAdminExamsExamIdRoute
   '/_authed/_admin/questions/$questionId': typeof AuthedAdminQuestionsQuestionIdRoute
+  '/_authed/_admin/questions/import': typeof AuthedAdminQuestionsImportRoute
   '/_authed/_admin/questions/new': typeof AuthedAdminQuestionsNewRoute
   '/_authed/_admin/classes/': typeof AuthedAdminClassesIndexRoute
   '/_authed/_admin/exams/': typeof AuthedAdminExamsIndexRoute
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/classes/import'
     | '/exams/$examId'
     | '/questions/$questionId'
+    | '/questions/import'
     | '/questions/new'
     | '/classes/'
     | '/exams/'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/classes/import'
     | '/exams/$examId'
     | '/questions/$questionId'
+    | '/questions/import'
     | '/questions/new'
     | '/classes'
     | '/exams'
@@ -243,6 +255,7 @@ export interface FileRouteTypes {
     | '/_authed/_admin/classes/import'
     | '/_authed/_admin/exams/$examId'
     | '/_authed/_admin/questions/$questionId'
+    | '/_authed/_admin/questions/import'
     | '/_authed/_admin/questions/new'
     | '/_authed/_admin/classes/'
     | '/_authed/_admin/exams/'
@@ -384,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminQuestionsQuestionIdRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
+    '/_authed/_admin/questions/import': {
+      id: '/_authed/_admin/questions/import'
+      path: '/questions/import'
+      fullPath: '/questions/import'
+      preLoaderRoute: typeof AuthedAdminQuestionsImportRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
     '/_authed/_admin/questions/new': {
       id: '/_authed/_admin/questions/new'
       path: '/questions/new'
@@ -399,6 +419,7 @@ interface AuthedAdminRouteChildren {
   AuthedAdminClassesImportRoute: typeof AuthedAdminClassesImportRoute
   AuthedAdminExamsExamIdRoute: typeof AuthedAdminExamsExamIdRoute
   AuthedAdminQuestionsQuestionIdRoute: typeof AuthedAdminQuestionsQuestionIdRoute
+  AuthedAdminQuestionsImportRoute: typeof AuthedAdminQuestionsImportRoute
   AuthedAdminQuestionsNewRoute: typeof AuthedAdminQuestionsNewRoute
   AuthedAdminClassesIndexRoute: typeof AuthedAdminClassesIndexRoute
   AuthedAdminExamsIndexRoute: typeof AuthedAdminExamsIndexRoute
@@ -410,6 +431,7 @@ const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminClassesImportRoute: AuthedAdminClassesImportRoute,
   AuthedAdminExamsExamIdRoute: AuthedAdminExamsExamIdRoute,
   AuthedAdminQuestionsQuestionIdRoute: AuthedAdminQuestionsQuestionIdRoute,
+  AuthedAdminQuestionsImportRoute: AuthedAdminQuestionsImportRoute,
   AuthedAdminQuestionsNewRoute: AuthedAdminQuestionsNewRoute,
   AuthedAdminClassesIndexRoute: AuthedAdminClassesIndexRoute,
   AuthedAdminExamsIndexRoute: AuthedAdminExamsIndexRoute,

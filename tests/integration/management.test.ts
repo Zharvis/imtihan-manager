@@ -49,6 +49,7 @@ test("examiners can't manage anything", async () => {
     ["GET", "/questions"],
     ["GET", question],
     ["POST", "/questions", body],
+    ["POST", "/questions/bulk", { questions: [{ text: "x" }] }],
     ["PUT", question, body],
     ["PUT", `${question}/archived`, { archived: true }],
     ["DELETE", question],
@@ -157,6 +158,74 @@ test("adds students in bulk, with their classes, and skips known ones", async ()
     await call("POST", "/students/bulk", { students: [other, bad] }, 400);
   }
   expect(await call("GET", "/classes")).toEqual(classes);
+});
+
+test("adds questions in bulk, with their places, and skips known ones", async () => {
+  const org = await app.createOrgWithOwner("QuestionList");
+  const call = createClient(app, org.cookie);
+  const { id: fieldId } = await call("POST", "/places", {
+    name: "Işık",
+    parentId: null,
+  });
+  const body = {
+    questions: [
+      { text: "First", modelAnswer: "Yes", field: " ışık ", course: "Optik" },
+      { text: "Second", field: "Işık", course: "optik", topic: "Renk" },
+      { text: "First", field: "Işık" },
+      { text: " first ", field: "IŞIK" },
+      { text: "First" },
+      { text: "Third", field: "Ses", course: "Optik" },
+    ],
+  };
+  expect(await call("POST", "/questions/bulk", body)).toEqual({
+    added: 5,
+    skipped: 1,
+    createdPlaces: [
+      ["ışık", "Optik"],
+      ["Işık", "optik", "Renk"],
+      ["Ses"],
+      ["Ses", "Optik"],
+    ],
+  });
+
+  const places = await call("GET", "/places");
+  expect(places).toHaveLength(5);
+  const idOf = (name: string, parentId: string | null) =>
+    places.find(
+      (place: { name: string; parentId: string | null }) =>
+        place.name === name && place.parentId === parentId,
+    ).id;
+  const optics = idOf("Optik", fieldId);
+  const rows = await call("GET", "/questions");
+  // In the order of the list.
+  expect(rows).toMatchObject([
+    { text: "First", placeId: optics },
+    { text: "Second", placeId: idOf("Renk", optics) },
+    { text: "First", placeId: fieldId },
+    { text: "First", placeId: null },
+    { text: "Third", placeId: idOf("Optik", idOf("Ses", null)) },
+  ]);
+  expect(await call("GET", `/questions/${rows[0].id}`)).toMatchObject({
+    modelAnswer: "Yes",
+    criteria: [],
+  });
+
+  expect(await call("POST", "/questions/bulk", body)).toEqual({
+    added: 0,
+    skipped: 6,
+    createdPlaces: [],
+  });
+
+  // One bad row rejects the whole list.
+  for (const bad of [
+    { text: " " },
+    { text: "x", course: "No field" },
+    { text: "x", field: "No course", topic: "x" },
+  ]) {
+    const questions = [{ text: "Fine", field: "New" }, bad];
+    await call("POST", "/questions/bulk", { questions }, 400);
+  }
+  expect(await call("GET", "/places")).toEqual(places);
 });
 
 test("rejects invalid input", async () => {

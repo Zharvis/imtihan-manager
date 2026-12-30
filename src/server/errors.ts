@@ -39,3 +39,13 @@ export async function deleteUnused<T>(run: () => Promise<T>) {
     throw error;
   }
 }
+
+/** Adds or renames a place. The unique indexes settle it when two requests add the same name at once. */
+export async function withUniqueName<T>(run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ApiError(409, "place_name_taken");
+    throw error;
+  }
+}

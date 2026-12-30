@@ -36,14 +36,17 @@ export function ancestorIds(places: Place[], id: string): string[] {
   return parentId ? [parentId, ...ancestorIds(places, parentId)] : [];
 }
 
+/** From the field down. Empty if there's no such place. */
+export const pathNames = (places: Place[], id: string) =>
+  [id, ...ancestorIds(places, id)]
+    .reverse()
+    .flatMap((part) => places.find((place) => place.id === part)?.name ?? []);
+
 /** Like "Matematik › Kalkülüs". */
-export function placePath(places: Place[], id: string | null): string {
-  const place = places.find((other) => other.id === id);
-  if (!place) return "Kategorisiz";
-  return place.parentId
-    ? `${placePath(places, place.parentId)} › ${place.name}`
-    : place.name;
-}
+export const pathText = (names: string[]) => names.join(" › ");
+
+export const placePath = (places: Place[], id: string | null) =>
+  (id && pathText(pathNames(places, id))) || "Kategorisiz";
 
 /** Every place with its path, in the order of the tree. */
 export const placeOptions = (places: Place[], parentId: string | null = null) =>

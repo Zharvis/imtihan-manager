@@ -3,18 +3,10 @@ import type { z } from "zod";
 import { nameKey } from "../shared/names.js";
 import type { bulkStudentsSchema, studentSchema } from "../shared/schemas/student.js";
 import type { Database } from "./db/index.js";
-import { classes, organization, students } from "./db/schema.js";
+import { lockOrganization } from "./db/lock.js";
+import { classes, students } from "./db/schema.js";
 import { ApiError } from "./errors.js";
 import { generateStudentNumber } from "./student-number.js";
-
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-
-const lockOrganization = (tx: Transaction, organizationId: string) =>
-  tx
-    .select({ id: organization.id })
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .for("no key update");
 
 /** Adds one student, with a generated number if they have none. */
 export function addStudent(

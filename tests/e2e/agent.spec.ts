@@ -179,6 +179,23 @@ test("an agent can use every page, and asks before it matters", async ({
   }
   await readLabels(page);
 
+  await run(page, [["Sorular", "press"]]);
+  await heading("Sorular");
+  await run(page, [["Soru listesi yapıştır", "press"]]);
+  await heading("Toplu soru ekle");
+  await run(page, [["Soru listesi", "setValue", "Osmanlı\tKuruluş ne zaman?"]]);
+  await expect(page.getByText("1. satır (Alan ve ders eksik)")).toBeVisible();
+  await run(page, [
+    ["Alan", "setValue", "Elle yaz"],
+    ["Ders", "setValue", "1. sütun: Osmanlı"],
+    ["Konu", "setValue", "Boş bırak"],
+  ]);
+  await run(page, [["Tüm soruların alanı", "setValue", "Tarih"]]);
+  await expect(page.getByText("yeni oluşturulacak: Tarih › Osmanlı")).toBeVisible();
+  await readLabels(page);
+  await run(page, [["1 soruyu ekle", "press"]]);
+  await expect(page.getByText("1 soru eklendi.")).toBeVisible();
+
   await run(page, [["Sınavlar", "press"]]);
   await heading("Sınavlar");
   await run(page, [["Sınav hazırla", "press"]]);

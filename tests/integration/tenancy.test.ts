@@ -176,6 +176,24 @@ test("bulk adding neither reads nor fills another organization's classes", async
   expect(await b.admin("GET", "/students")).toEqual(before);
 });
 
+test("bulk adding neither reads nor fills another organization's places", async () => {
+  const a = await createOrgWithExam("ListOne");
+  const b = await createOrgWithExam("ListTwo");
+  const body = { questions: [{ text: "x", field: "Shared", course: "Same" }] };
+  await b.admin("POST", "/questions/bulk", body);
+  const read = async () => [
+    await b.admin("GET", "/questions"),
+    await b.admin("GET", "/places"),
+  ];
+  const before = await read();
+  expect(await a.admin("POST", "/questions/bulk", body)).toEqual({
+    added: 1,
+    skipped: 0,
+    createdPlaces: [["Shared"], ["Shared", "Same"]],
+  });
+  expect(await read()).toEqual(before);
+});
+
 test("ignores an organizationId sent by the client", async () => {
   const a = await app.createOrgWithOwner("Five");
   const b = await app.createOrgWithOwner("Six");
@@ -199,6 +217,7 @@ test("every route needs a session", async () => {
     "/attempts",
   ].map((path) => ["GET", path]);
   lists.push(["POST", "/students/bulk", { students: [] }]);
+  lists.push(["POST", "/questions/bulk", { questions: [] }]);
   for (const [method, path, body] of [...lists, ...routesInto(org)]) {
     const res = await app.request(method, `/api${path}`, { body });
     expect(res.status, `${method} ${path}`).toBe(401);
