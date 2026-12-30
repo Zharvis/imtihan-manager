@@ -1,3 +1,5 @@
+import type { ScoreInput } from "./schemas/attempt.js";
+
 export const CRITERION_KINDS = ["yes_no", "count", "scale"] as const;
 export type CriterionKind = (typeof CRITERION_KINDS)[number];
 
@@ -88,6 +90,43 @@ export function isValidManualPoints(
   return (
     points >= minPoints && points <= maxPoints && Number.isInteger(points * 2)
   );
+}
+
+interface ScorableDraw extends PointRange {
+  criteria: Criterion[];
+  marks: Marks;
+  points: number | null;
+  note: string;
+}
+
+/**
+ * The draw's new marks, points and note, or null if the score isn't valid.
+ * With criteria, points are always calculated.
+ */
+export function applyScore(draw: ScorableDraw, input: ScoreInput) {
+  const note = input.note ?? draw.note;
+  if (draw.criteria.length === 0) {
+    const points = input.points === undefined ? draw.points : input.points;
+    if (
+      input.marks !== undefined ||
+      (points !== null && !isValidManualPoints(points, draw))
+    ) {
+      return null;
+    }
+    return { marks: draw.marks, points, note };
+  }
+
+  if (input.points !== undefined) return null;
+  const marks = { ...draw.marks };
+  for (const [criterionId, mark] of Object.entries(input.marks ?? {})) {
+    const criterion = draw.criteria.find(({ id }) => id === criterionId);
+    if (!criterion || (mark !== null && !isValidMark(criterion, mark))) {
+      return null;
+    }
+    if (mark === null) delete marks[criterionId];
+    else marks[criterionId] = mark;
+  }
+  return { marks, points: calculatePoints(draw.criteria, marks, draw), note };
 }
 
 export function percentage(points: number, maxPoints: number) {
