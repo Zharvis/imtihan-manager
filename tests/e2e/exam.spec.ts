@@ -136,7 +136,6 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await choose(examiner, "Sınav", "Fen sözlüsü");
   await choose(examiner, "Öğrenci", "Ayşe Yılmaz");
   await examiner.getByRole("button", { name: "Sınavı başlat" }).click();
-  await examiner.getByRole("button", { name: "Soru çek" }).click();
   await expect(examiner.getByText("Kaç gezegen var?")).toBeVisible();
   await expect(examiner.getByText("Sekiz")).toBeVisible();
 
@@ -261,7 +260,6 @@ async function addSecondAttempt(examiner: Page) {
   await choose(examiner, "Sınav", "Fen sözlüsü");
   await choose(examiner, "Öğrenci", "Ayşe Yılmaz");
   await examiner.getByRole("button", { name: "Sınavı başlat" }).click();
-  await examiner.getByRole("button", { name: "Soru çek" }).click();
   await expect(examiner.getByLabel("Not")).toBeVisible();
   const planets = examiner.getByText("Kaç gezegen var?");
   if (!(await planets.isVisible())) {

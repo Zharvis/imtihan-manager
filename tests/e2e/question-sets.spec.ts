@@ -133,13 +133,11 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByRole("button", { name: "Seti kaydet" }).click();
   await expect(page.getByRole("heading", { name: "Sorular" })).toBeVisible();
 
-  // Drawing from the second slot fills both and opens the first.
+  // Starting the exam draws a set, which fills both slots.
   await page.getByRole("link", { name: "Sınav yap" }).click();
   await choose(page, "Sınav", "Din sözlüsü");
   await choose(page, "Öğrenci", "Ayşe Yılmaz");
   await page.getByRole("button", { name: "Sınavı başlat" }).click();
-  await page.getByRole("button", { name: "2. soru (çekilmedi)" }).click();
-  await page.getByRole("button", { name: "Soru seti çek" }).click();
   await expect(page.getByText("setin 1/2. sorusu")).toBeVisible();
   const first = page.getByText(/^(İhlas|Felak|Nas)'ı okuyun$/);
   await expect(first).toBeVisible();

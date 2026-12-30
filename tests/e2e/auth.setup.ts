@@ -5,6 +5,7 @@ import {
   outsider,
   owner,
   password,
+  screenOwner,
   serverEnv,
   setsOwner,
 } from "./config.js";
@@ -28,6 +29,7 @@ setup("create organizations and sign in", async ({ page }) => {
   createOrg(outsider.org, outsider.email);
   createOrg(agentOwner.org, agentOwner.email);
   createOrg(setsOwner.org, setsOwner.email);
+  createOrg(screenOwner.org, screenOwner.email);
 
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);

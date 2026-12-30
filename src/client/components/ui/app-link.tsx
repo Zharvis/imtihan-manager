@@ -10,6 +10,7 @@ const linkClass = cva(
     variants: {
       variant: {
         text: "[font:inherit] text-(--app-link) underline decoration-current/40 hover:decoration-current",
+        brand: "font-semibold text-(--ui-foreground) no-underline",
         nav: "py-1 font-normal text-(--ui-muted-foreground) no-underline hover:text-(--ui-foreground) aria-[current=page]:font-medium aria-[current=page]:text-(--ui-foreground)",
       },
     },
@@ -18,7 +19,7 @@ const linkClass = cva(
 );
 
 interface LinkAnchorProps extends ComponentProps<"a"> {
-  variant?: "text" | "nav";
+  variant?: "text" | "brand" | "nav";
 }
 
 function LinkAnchor({ variant, className, ...props }: LinkAnchorProps) {

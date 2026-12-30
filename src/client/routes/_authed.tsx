@@ -71,7 +71,9 @@ function AuthedLayout() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8 p-4 sm:p-6">
       <header className="flex flex-wrap items-center gap-4 print:hidden">
-        <span className="font-semibold">Imtihan Manager</span>
+        <AppLink to="/" variant="brand">
+          Imtihan Manager
+        </AppLink>
         <OrgSwitcher
           organizations={organizations}
           activeId={active?.id ?? null}
