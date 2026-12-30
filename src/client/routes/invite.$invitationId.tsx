@@ -4,12 +4,15 @@ import { INVITATION_HEADER } from "../../shared/invitation.ts";
 import { AuthCard } from "../components/auth-card.tsx";
 import { ErrorMessage } from "../components/error-message.tsx";
 import { PasswordField, TextField } from "../components/fields.tsx";
+import { GoogleButton } from "../components/google-button.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { authClient } from "../lib/auth.ts";
+import { authErrorFromSearch, authErrorSearch } from "../lib/auth-error.ts";
 import { sessionQuery, unwrap } from "../lib/queries.ts";
 import { AppLink } from "../components/ui/app-link.tsx";
 
 export const Route = createFileRoute("/invite/$invitationId")({
+  validateSearch: authErrorSearch,
   loader: ({ context }) => context.queryClient.ensureQueryData(sessionQuery),
   component: Invite,
 });
@@ -53,6 +56,7 @@ function AcceptInvite({ email }: { email: string }) {
 
 function SignUp() {
   const { invitationId } = Route.useParams();
+  const search = Route.useSearch();
   const { queryClient } = Route.useRouteContext();
   const acceptInvite = useAcceptInvite();
   const signUp = useMutation({
@@ -99,7 +103,9 @@ function SignUp() {
           required
         />
         <PasswordField autoComplete="new-password" />
-        <ErrorMessage error={signUp.error} />
+        <ErrorMessage
+          error={signUp.error ?? authErrorFromSearch(search.error)}
+        />
         <Button
           type="submit"
           variant="solid"
@@ -108,6 +114,11 @@ function SignUp() {
           Hesap oluştur
         </Button>
       </form>
+      <GoogleButton
+        callbackURL={`/invite/${invitationId}`}
+        errorCallbackURL={`/invite/${invitationId}`}
+        invitationId={invitationId}
+      />
       <p>
         Hesabınız var mı?{" "}
         <AppLink

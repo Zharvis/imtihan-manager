@@ -4,13 +4,15 @@ import { z } from "zod";
 import { AuthCard } from "../components/auth-card.tsx";
 import { ErrorMessage } from "../components/error-message.tsx";
 import { PasswordField, TextField } from "../components/fields.tsx";
+import { GoogleButton } from "../components/google-button.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Muted } from "../components/page.tsx";
 import { authClient } from "../lib/auth.ts";
+import { authErrorFromSearch, authErrorSearch } from "../lib/auth-error.ts";
 import { sessionQuery, unwrap } from "../lib/queries.ts";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: z.object({
+  validateSearch: authErrorSearch.extend({
     // Same-site paths only, so a crafted link can't redirect elsewhere.
     redirect: z
       .string()
@@ -60,7 +62,9 @@ function Login() {
           required
         />
         <PasswordField autoComplete="current-password" />
-        <ErrorMessage error={signIn.error} />
+        <ErrorMessage
+          error={signIn.error ?? authErrorFromSearch(search.error)}
+        />
         <Button
           type="submit"
           variant="solid"
@@ -69,6 +73,14 @@ function Login() {
           Giriş yap
         </Button>
       </form>
+      <GoogleButton
+        callbackURL={search.redirect ?? "/"}
+        errorCallbackURL={
+          search.redirect
+            ? `/login?${new URLSearchParams({ redirect: search.redirect })}`
+            : "/login"
+        }
+      />
       <Muted>
         Hesabınız yok mu? Kurum yöneticinizden davet bağlantısı isteyin.
       </Muted>

@@ -7,6 +7,9 @@ try {
   // No .env file found, rely on process.env
 }
 
+// Blank counts as unset, as hosting panels often pass empty variables.
+const blank = z.literal("").transform(() => undefined);
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
@@ -15,10 +18,15 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.string().url(),
-  // Blank counts as unset, as hosting panels often pass empty variables.
-  ERROR_WEBHOOK_URL: z
-    .union([z.literal("").transform(() => undefined), z.url()])
-    .optional(),
+  ERROR_WEBHOOK_URL: z.union([blank, z.url()]).optional(),
+  // Shown on the public privacy and terms pages.
+  OPERATOR_NAME: z.union([blank, z.string()]).optional(),
+  OPERATOR_EMAIL: z.union([blank, z.email()]).optional(),
+  // Google sign-in is off without them.
+  GOOGLE_CLIENT_ID: z.union([blank, z.string()]).optional(),
+  GOOGLE_CLIENT_SECRET: z.union([blank, z.string()]).optional(),
+}).refine((env) => !env.GOOGLE_CLIENT_ID === !env.GOOGLE_CLIENT_SECRET, {
+  message: "Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither",
 });
 
 export const env = envSchema.parse(process.env);

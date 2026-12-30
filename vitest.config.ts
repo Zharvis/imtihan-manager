@@ -10,6 +10,8 @@ export default defineConfig({
       DATABASE_URL: "postgres://unused:unused@127.0.0.1:1/unused",
       BETTER_AUTH_SECRET: "test-secret-that-is-at-least-32-characters",
       BETTER_AUTH_URL: "http://localhost:5173",
+      GOOGLE_CLIENT_ID: "test-client-id",
+      GOOGLE_CLIENT_SECRET: "test-client-secret",
     },
   },
 });

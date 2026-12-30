@@ -87,6 +87,14 @@ test("an agent can use every page, and asks before it matters", async ({
     await (answer ? dialog.accept() : dialog.dismiss());
   });
 
+  for (const [path, title] of [
+    ["/privacy", "Gizlilik politikası"],
+    ["/terms", "Kullanım koşulları"],
+  ] as const) {
+    await page.goto(path);
+    await heading(title);
+    expect(await readLabels(page)).toContain("Giriş sayfası");
+  }
   await page.goto("/login");
   await heading("Giriş yap");
   await readLabels(page);

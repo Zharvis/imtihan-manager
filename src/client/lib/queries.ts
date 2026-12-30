@@ -26,6 +26,25 @@ export const sessionQuery = queryOptions({
   staleTime: 60_000,
 });
 
+export const signInMethodsQuery = queryOptions({
+  queryKey: ["sign-in-methods"],
+  queryFn: () => request(parseResponse(api["sign-in-methods"].$get())),
+  staleTime: Infinity,
+});
+
+export const operatorQuery = queryOptions({
+  queryKey: ["operator"],
+  queryFn: () => request(parseResponse(api.operator.$get())),
+  staleTime: Infinity,
+});
+
+/** How the signed-in user can sign in: with a password, Google or both. */
+export const accountsQuery = queryOptions({
+  queryKey: ["accounts"],
+  queryFn: () => unwrap(authClient.listAccounts()),
+  staleTime: 60_000,
+});
+
 export const organizationsQuery = queryOptions({
   queryKey: ["organizations"],
   queryFn: () => unwrap(authClient.organization.list()),
