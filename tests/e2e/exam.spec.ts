@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { choose, createInvitation, guestPage, signUp } from "./helpers.js";
+import {
+  choose,
+  createInvitation,
+  finishAndOpenResult,
+  guestPage,
+  signUp,
+} from "./helpers.js";
 
 async function addQuestion(page: Page, text: string, criteria = false) {
   await page.goto("/questions/new");
@@ -174,8 +180,7 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await expect(examiner.getByText("Kaydedildi")).toBeVisible();
 
   // A second attempt, scored by criteria, survives a failed save and a reload.
-  await examiner.getByRole("button", { name: "Sınavı bitir" }).click();
-  await examiner.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(examiner);
   await expect(examiner.getByText("3,5 / 4 (%87,5)").first()).toBeVisible();
   await addSecondAttempt(examiner);
 
@@ -206,8 +211,7 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await page.getByRole("button", { name: "Evet, devral" }).click();
   await expect(page.getByText("önceki görevli: Yeni Kişi")).toBeVisible();
   await page.getByRole("link", { name: "Devam et" }).click();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(page);
   await expect(page.getByText("Bitti")).toBeVisible();
 
   // On paper, only the result is left.
@@ -290,8 +294,7 @@ async function addSecondAttempt(examiner: Page) {
   await examiner.getByRole("link", { name: "Devam et" }).click();
   await expect(examiner.getByText("Toplam: 2,5 / 4")).toBeVisible();
   await expect(examiner.getByLabel("Not")).toHaveValue("Neptün'ü unuttu");
-  await examiner.getByRole("button", { name: "Sınavı bitir" }).click();
-  await examiner.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(examiner);
   await expect(examiner.getByText("Gezegenleri sayar: 4 / 8")).toBeVisible();
   await expect(examiner.getByText("Not: Neptün'ü unuttu")).toBeVisible();
 }

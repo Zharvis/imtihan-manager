@@ -433,12 +433,17 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["Sınavı bitir", "press"]]);
   await run(page, [["Evet, bitir", "press"]]);
   expect(prompts).toHaveLength(asked + 3);
-  await expect(page.getByText("Bitti")).toBeVisible();
+  // Finishing leads back to the main page.
+  await heading("Sınav yap");
   await readLabels(page);
 
   await run(page, [["Sonuçlar", "press"]]);
   await heading("Sonuçlar");
   await expect(page.getByRole("table")).toBeVisible();
+  await readLabels(page);
+
+  await run(page, [["Tarih sözlüsü , Deniz Arslan", "press"]]);
+  await expect(page.getByText("Bitti")).toBeVisible();
   await readLabels(page);
 
   await run(page, [["Deniz Arslan", "press"]]);

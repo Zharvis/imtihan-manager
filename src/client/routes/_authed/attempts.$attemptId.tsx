@@ -46,6 +46,7 @@ function AttemptPage() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const [isFinishing, setIsFinishing] = useState(false);
 
   if (!attempt.data) {
     return attempt.error ? (
@@ -54,16 +55,33 @@ function AttemptPage() {
       <p>Yükleniyor…</p>
     );
   }
+  // On to the next student. The result stays closed, because this one may
+  // still see the screen.
+  if (isFinishing && attempt.data.status === "finished") {
+    return <Navigate to="/" replace />;
+  }
   if (
     attempt.data.status !== "in_progress" ||
     attempt.data.examinerId !== organization.userId
   ) {
     return <Navigate to="/results/$attemptId" params={{ attemptId }} replace />;
   }
-  return <TestingScreen key={attemptId} attempt={attempt.data} />;
+  return (
+    <TestingScreen
+      key={attemptId}
+      attempt={attempt.data}
+      onFinish={() => setIsFinishing(true)}
+    />
+  );
 }
 
-function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
+function TestingScreen({
+  attempt,
+  onFinish,
+}: {
+  attempt: AttemptDetail;
+  onFinish: () => void;
+}) {
   const actions = useAttemptActions(attempt.id);
   const slots = listSlots(attempt);
   const isScored = (slot: (typeof slots)[number]) =>
@@ -269,7 +287,10 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           disabled={
             unscored > 0 || actions.hasUnsaved || runs.finish?.isPending
           }
-          onConfirm={() => void actions.finish()}
+          onConfirm={() => {
+            onFinish();
+            void actions.finish();
+          }}
         >
           Sınavı bitir
         </ConfirmButton>

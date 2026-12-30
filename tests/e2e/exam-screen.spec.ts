@@ -1,6 +1,9 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { baseURL, password, screenOwner } from "./config.js";
-import { guestPage } from "./helpers.js";
+import {
+  finishAndOpenResult,
+  guestPage,
+} from "./helpers.js";
 
 async function send(page: Page, method: string, path: string, data?: unknown) {
   const res = await page.request.fetch(`/api${path}`, {
@@ -205,9 +208,10 @@ test("only the number of a question is replaced", async ({ browser }) => {
   await expect(question).toHaveText(`${other}. sureyi oku`);
   await page.getByRole("radio", { name: "1", exact: true }).click();
   await expect(page.getByText("Kaydedildi")).toBeVisible();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
-  await expect(page.getByText(`${other}. sureyi oku`)).toBeVisible();
+  await finishAndOpenResult(page);
+  await expect(
+    page.getByText(`${other}. sureyi oku`, { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByText(`Değiştirilen sayılar: ${before.slice(0, 3)}`),
   ).toBeVisible();
@@ -332,8 +336,7 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
   await page.getByRole("radio", { name: "14,5" }).click();
   await expect(total).toHaveText("Toplam: 27,5 / 60");
   await expect(page.getByText("Kaydedildi")).toBeVisible();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(page);
 
   const result = page.getByRole("article").filter({ hasText: "Anlat" });
   await expect(result.getByText("7,5 / 10")).toBeVisible();
@@ -486,8 +489,7 @@ test("a fixed slot follows its question, and is cleared with it", async ({
   }
   await expect(total).toHaveText("Toplam: 11 / 16");
   await expect(page.getByText("Kaydedildi")).toBeVisible();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(page);
   await expect(
     page.getByRole("article").filter({ hasText: "Tecvid" }),
   ).toContainText("3 / 5");

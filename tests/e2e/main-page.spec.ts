@@ -66,10 +66,9 @@ test("the class is called one by one, and the exam stays picked", async ({
   await expect(page.getByText("Toplam: 2 / 2")).toBeVisible();
   await page.getByRole("button", { name: "Sınavı bitir" }).click();
   await page.getByRole("button", { name: "Evet, bitir" }).click();
-  await expect(page.getByText("Bitti")).toBeVisible();
 
-  // Back on the page, the exam and who was skipped are remembered.
-  await page.getByRole("link", { name: "Sınav yap" }).click();
+  // It leads back to the page, where the exam and who was skipped are remembered.
+  await expect(page).toHaveURL("/");
   await expect(next).toContainText("Cem Ak");
   await expect(next).toContainText("Tamamlanan: 1 / 3");
   await expect(

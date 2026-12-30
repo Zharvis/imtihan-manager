@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { password, setsOwner } from "./config.js";
-import { choose, guestPage } from "./helpers.js";
+import {
+  choose,
+  finishAndOpenResult,
+  guestPage,
+} from "./helpers.js";
 
 test("a question set goes from the bank or a list to a result", async ({
   browser,
@@ -202,8 +206,7 @@ test("a question set goes from the bank or a list to a result", async ({
   const three = page.getByRole("radio", { name: "3", exact: true });
   await yes.or(three).click();
   await expect(page.getByText("Toplam: 5 / 5")).toBeVisible();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(page);
   await expect(page.getByText("5 / 5 (%100)").first()).toBeVisible();
   await expect(page.getByText("Değiştirildi")).toHaveCount(2);
   await expect(page.getByText("Soru seti:").first()).toBeVisible();

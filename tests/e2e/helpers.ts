@@ -36,3 +36,12 @@ export async function signUp(page: Page, link: string, email: string) {
   await page.getByRole("textbox", { name: "Parola" }).fill(password);
   await page.getByRole("button", { name: "Hesap oluştur" }).click();
 }
+
+/** Finishes the open attempt, which leads to the main page, and opens its result. */
+export async function finishAndOpenResult(page: Page) {
+  const attemptId = new URL(page.url()).pathname.split("/").at(-1);
+  await page.getByRole("button", { name: "Sınavı bitir" }).click();
+  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto(`/results/${attemptId}`);
+}
