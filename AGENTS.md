@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Imtihan Manager, an oral exam app for schools, multi-tenant: each facility is one organization. `SPEC.md` describes what it does. React client and Hono API in one repo, deployed as one container. In production Hono serves both `/api/*` and the built client.
+Imtihan Manager, an oral exam app for schools, multi-tenant: each facility is one organization. React client and Hono API in one repo, deployed as one container. In production Hono serves both `/api/*` and the built client.
 
 ## Structure
 

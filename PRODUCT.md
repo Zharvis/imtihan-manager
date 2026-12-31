@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-Who the app is for and what future work must protect. `SPEC.md` describes what it does, `GLOSSARY.md` defines the terms and `DESIGN.md` says how it looks.
+Who the app is for and what future work must protect. `GLOSSARY.md` defines the terms and `DESIGN.md` says how it looks.
 
 ## Platform
 

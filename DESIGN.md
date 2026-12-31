@@ -1,6 +1,6 @@
 # DESIGN.md
 
-How the app looks and feels. Read this before building or changing UI. `AGENTS.md` covers how to build it (ui-sdk, agent marks, Turkish text); `SPEC.md` covers what it does.
+How the app looks and feels. Read this before building or changing UI. `AGENTS.md` covers how to build it (ui-sdk, agent marks, Turkish text).
 
 The tokens live in `src/client/styles.css` and the components in `src/client/components/ui/`. When a value or rule changes, change it here and there together.
 
