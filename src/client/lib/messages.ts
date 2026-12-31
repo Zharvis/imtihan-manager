@@ -22,6 +22,8 @@ export const API_ERRORS: Record<ErrorCode, string> = {
   student_archived: "Öğrenci arşivlenmiş. Önce arşivden çıkarın.",
   not_your_attempt: "Bu sınavı yalnızca başlatan görevli sürdürebilir.",
   attempt_closed: "Bu sınav bitirilmiş ya da iptal edilmiş.",
+  attempt_in_progress:
+    "Devam eden bir sınav silinemez. Önce bitirilmeli ya da iptal edilmeli.",
   attempt_not_finished: "Yalnızca bitirilmiş bir sınav yeniden açılabilir.",
   attempt_incomplete: "Bitirmek için her soruya puan verin.",
   already_drawn: "Bu sıra için zaten bir soru çekildi.",

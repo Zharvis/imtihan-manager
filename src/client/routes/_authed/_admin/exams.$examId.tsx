@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { fillNumber, type NumberRange } from "../../../../shared/number-question.ts";
 import { isFixed, isLinked } from "../../../../shared/slot-kinds.ts";
+import { CopyExamButton } from "../../../components/copy-exam-button.tsx";
+import { DeleteResultsButton } from "../../../components/delete-results-button.tsx";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
 import { Muted, PageHeader } from "../../../components/page.tsx";
@@ -101,6 +103,8 @@ function ExamPage() {
       <PageHeader title={title}>
         <Badge status="success">Oluşturuldu</Badge>
         <Muted className="tabular-nums">{formatPoints(total)} puan</Muted>
+        <CopyExamButton exam={{ id: examId, title }} />
+        <DeleteResultsButton exam={{ id: examId, title }} />
       </PageHeader>
       <Card className="flex flex-col gap-2">
         <p>

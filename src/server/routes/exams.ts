@@ -1,8 +1,9 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
+  deleteAttemptsSchema,
   examDraftSchema,
   examFilterSchema,
   newExamSchema,
@@ -14,26 +15,19 @@ import {
   attempts,
   classes,
   examClasses,
-  examSections,
-  examSlots,
   exams,
-  linkSets,
   questions,
   questionSets,
-  slotLinks,
-  slotQuestions,
   students,
 } from "../db/schema.js";
 import { ApiError, deleteUnused, notFound } from "../errors.js";
 import {
   assertCanFill,
   checkExam,
-  groupSlots,
-  loadClassIds,
-  loadLinkSets,
-  loadSections,
-  loadSlotQuestions,
+  copyStructure,
+  loadStructure,
   lockSetsOfExam,
+  saveStructure,
 } from "../exam-structure.js";
 import {
   requireAdmin,
@@ -218,36 +212,8 @@ export function createExamRoutes(auth: Auth, db: Database) {
         .from(exams)
         .where(ownedExam(id, organizationId));
       if (!exam) throw notFound();
-      const [classIds, sections, picked, pickedSets] = await Promise.all([
-        loadClassIds(db, organizationId, id),
-        loadSections(db, organizationId, id),
-        loadSlotQuestions(db, organizationId, id),
-        loadLinkSets(db, organizationId, id),
-      ]);
-      return c.json({
-        ...exam,
-        classIds,
-        sections: sections.map((section) => ({
-          ...section,
-          slots: groupSlots(section.slots).map(({ linkId, slots }) => {
-            if (linkId !== null) {
-              return {
-                id: linkId,
-                linkedPoints: slots.map(({ minPoints, maxPoints }) => ({
-                  minPoints,
-                  maxPoints,
-                })),
-                sets: pickedSets(linkId),
-              };
-            }
-            const slot = slots[0]!;
-            const { id, minPoints, maxPoints } = slot;
-            return isFixed(slot)
-              ? { id, minPoints, maxPoints, heading: slot.heading }
-              : { id, minPoints, maxPoints, questions: picked(id) };
-          }),
-        })),
-      });
+      const structure = await loadStructure(db, organizationId, id);
+      return c.json({ ...exam, ...structure });
     })
     .get(
       "/:id/check",
@@ -308,98 +274,37 @@ export function createExamRoutes(auth: Auth, db: Database) {
             .update(exams)
             .set({ title })
             .where(ownedExam(id, organizationId));
-          await tx
-            .delete(examClasses)
-            .where(
-              and(
-                eq(examClasses.examId, id),
-                eq(examClasses.organizationId, organizationId),
-              ),
-            );
-          await tx
-            .delete(examSections)
-            .where(
-              and(
-                eq(examSections.examId, id),
-                eq(examSections.organizationId, organizationId),
-              ),
-            );
-          if (classIds.length > 0) {
-            await tx
-              .insert(examClasses)
-              .values(
-                classIds.map((classId) => ({
-                  organizationId,
-                  examId: id,
-                  classId,
-                })),
-              );
-          }
-          for (const [position, section] of sections.entries()) {
-            const [row] = await tx
-              .insert(examSections)
-              .values({
-                organizationId,
-                examId: id,
-                position,
-                title: section.title,
-              })
-              .returning({ id: examSections.id });
-            let slotPosition = 0;
-            for (const slot of section.slots) {
-              if (isLinked(slot)) {
-                const [link] = await tx
-                  .insert(slotLinks)
-                  .values({ organizationId, sectionId: row!.id })
-                  .returning({ id: slotLinks.id });
-                const linkId = link!.id;
-                for (const { minPoints, maxPoints } of slot.linkedPoints) {
-                  await tx.insert(examSlots).values({
-                    organizationId,
-                    sectionId: row!.id,
-                    linkId,
-                    position: slotPosition++,
-                    minPoints,
-                    maxPoints,
-                  });
-                }
-                if (slot.setIds.length > 0) {
-                  await tx
-                    .insert(linkSets)
-                    .values(
-                      slot.setIds.map((setId) => ({
-                        organizationId,
-                        linkId,
-                        setId,
-                      })),
-                    );
-                }
-                continue;
-              }
-              const [slotRow] = await tx
-                .insert(examSlots)
-                .values({
-                  organizationId,
-                  sectionId: row!.id,
-                  position: slotPosition++,
-                  heading: isFixed(slot) ? slot.heading : null,
-                  minPoints: slot.minPoints,
-                  maxPoints: slot.maxPoints,
-                })
-                .returning({ id: examSlots.id });
-              if (!isFixed(slot) && slot.questionIds.length > 0) {
-                await tx.insert(slotQuestions).values(
-                  slot.questionIds.map((questionId) => ({
-                    organizationId,
-                    slotId: slotRow!.id,
-                    questionId,
-                  })),
-                );
-              }
-            }
-          }
+          await saveStructure(tx, organizationId, id, { classIds, sections });
         });
         return c.json({ id });
+      },
+    )
+    // A new draft with the exam's classes, sections and slots, but no attempts.
+    .post(
+      "/:id/copy",
+      requireAdmin,
+      zValidator("param", idSchema),
+      zValidator("json", newExamSchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        const organizationId = c.get("organizationId");
+        const copy = await db.transaction(async (tx) => {
+          // Keeps a draft from being saved, and its questions from being
+          // withdrawn, while it's read.
+          const [source] = await tx
+            .select({ id: exams.id })
+            .from(exams)
+            .where(ownedExam(id, organizationId))
+            .for("share");
+          if (!source) throw notFound();
+          const [row] = await tx
+            .insert(exams)
+            .values({ title: c.req.valid("json").title, organizationId })
+            .returning({ id: exams.id });
+          await copyStructure(tx, organizationId, id, row!.id);
+          return row!;
+        });
+        return c.json(copy, 201);
       },
     )
     // Locks the structure and makes the exam available to examiners.
@@ -451,6 +356,35 @@ export function createExamRoutes(auth: Auth, db: Database) {
           return { id: updated.id, archivedAt: updated.archivedAt };
         });
         return c.json(row);
+      },
+    )
+    // Unfinished attempts stay. The delete locks each row before it checks the
+    // status, so one reopened at the same moment stays too.
+    .post(
+      "/:id/delete-attempts",
+      requireAdmin,
+      zValidator("param", idSchema),
+      zValidator("json", deleteAttemptsSchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        const organizationId = c.get("organizationId");
+        const [exam] = await db
+          .select({ id: exams.id })
+          .from(exams)
+          .where(ownedExam(id, organizationId));
+        if (!exam) throw notFound();
+        const rows = await db
+          .delete(attempts)
+          .where(
+            and(
+              eq(attempts.examId, id),
+              eq(attempts.organizationId, organizationId),
+              inArray(attempts.id, c.req.valid("json").ids),
+              ne(attempts.status, "in_progress"),
+            ),
+          )
+          .returning({ id: attempts.id });
+        return c.json({ ids: rows.map((row) => row.id) });
       },
     )
     .delete("/:id", requireAdmin, zValidator("param", idSchema), async (c) => {

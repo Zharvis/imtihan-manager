@@ -87,7 +87,7 @@ scripts/check-backup.sh backup.sql.gz
 
 It restores the file into a throwaway Docker container and prints the row counts and the newest attempt.
 
-Erasing a student doesn't reach into older backups. They're gone once those backups expire, so don't keep backups longer than you need. After restoring one, erase again anyone who was erased since.
+Erasing a student doesn't reach into older backups. They're gone once those backups expire, so don't keep backups longer than you need. After restoring one, erase or delete again every student and result that was removed since.
 
 ## Privacy
 

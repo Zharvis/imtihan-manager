@@ -17,6 +17,7 @@ export const ERROR_CODES = [
   "student_archived",
   "not_your_attempt",
   "attempt_closed",
+  "attempt_in_progress",
   "attempt_not_finished",
   "attempt_incomplete",
   "already_drawn",

@@ -244,7 +244,67 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await expect(page.getByText("Arşivde sınav yok.")).toBeVisible();
   await examiner.context().close();
 
-  // Erasing the student takes the results along.
+  // The exam is the template for the next one, which can differ.
+  await page.getByRole("radio", { name: "Etkin" }).click();
+  await page.getByRole("button", { name: "Çoğalt Fen sözlüsü" }).click();
+  await expect(page.getByLabel("Yeni sınavın adı")).toHaveValue(
+    "Fen sözlüsü (kopya)",
+  );
+  await page.getByLabel("Yeni sınavın adı").fill("Fen sözlüsü 2");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Sınav taslağı" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Sınav adı")).toHaveValue("Fen sözlüsü 2");
+  await expect(page.getByRole("checkbox", { name: "9-A" })).toBeChecked();
+  await expect(page.getByText("2 soru seçili")).toBeVisible();
+  await expect(page.getByText("Toplam 4 puan")).toBeVisible();
+
+  // An exam that was run can be deleted once its results are.
+  const removeExam = async () => {
+    await page.getByRole("link", { name: "Sınavlar" }).click();
+    await page
+      .getByRole("button", { name: "Sil Fen sözlüsü", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Evet, sil" }).click();
+  };
+  await removeExam();
+  await expect(page.getByRole("alert")).toContainText("silinemez");
+  await page.getByRole("link", { name: "Sonuçlar" }).click();
+  const removeResult = page.getByRole("button", { name: /^Sil Ayşe Yılmaz/ });
+  await expect(removeResult).toHaveCount(2);
+  await removeResult.first().click();
+  await page.getByRole("button", { name: "Evet, sil" }).click();
+  await expect(removeResult).toHaveCount(1);
+  await page.getByRole("link", { name: "Ayşe Yılmaz", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Ayşe Yılmaz" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Fen sözlüsü" }).click();
+  await expect(page.getByText("Bitti")).toBeVisible();
+  await page.getByRole("link", { name: "Sınavlar" }).click();
+  await page.getByRole("link", { name: "Fen sözlüsü (aç)", exact: true }).click();
+  await page.getByRole("button", { name: "Sonuçları sil" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("1 sonucu");
+  await page.getByRole("button", { name: "Evet, hepsini sil" }).click();
+  await expect(
+    page.getByRole("button", { name: "Sonuçları sil" }),
+  ).toHaveCount(0);
+  // The deleted result isn't kept for going back to it. The error only shows
+  // after the query's own retries.
+  await page.goBack();
+  await page.goBack();
+  await expect(page.getByRole("alert")).toContainText("Kayıt bulunamadı.", {
+    timeout: 15_000,
+  });
+  await page.goBack();
+  await expect(page.getByText("Henüz sınav yok.")).toBeVisible();
+  await removeExam();
+  await expect(
+    page.getByRole("link", { name: "Fen sözlüsü (aç)", exact: true }),
+  ).toHaveCount(0);
+
+  // Erasing the student leaves nothing behind.
   await page.getByRole("link", { name: "Sınıflar" }).click();
   await page.getByRole("link", { name: "9-A" }).click();
   await page.getByRole("button", { name: "Arşivle Ayşe Yılmaz" }).click();

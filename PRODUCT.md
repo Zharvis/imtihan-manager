@@ -44,7 +44,7 @@ The learning history supports these; it isn't the main reason to use the app.
 - The interface is Turkish and left to right. Questions, answers and names can be in Arabic, each shown in its own direction.
 - Use the terms in `GLOSSARY.md`, with their Turkish names in the interface.
 - Results are points and percentages. There are no grades and no pass or fail.
-- Data about students is personal, and many may be minors. Schools are strictly separated, examiners see only the attempts they ran, and an admin can erase a student for good.
+- Data about students is personal, and many may be minors. Schools are strictly separated, examiners see only the attempts they ran, and an admin can delete results or erase a student for good.
 - It's an installable web app, but testing a student needs a connection to the server.
 
 ## Brand Commitments
@@ -61,7 +61,7 @@ The name is Imtihan Manager, or "Imtihan" as the installed app's short name. The
 
 1. **The student comes first.** While testing, the app takes as little of the examiner's attention as possible, on every device.
 2. **Fair and traceable.** Draws are random without repeats, scoring follows the same criteria, and later edits never change old results.
-3. **Prepare once, reuse.** The question bank, question sets and bulk imports save work with every exam.
+3. **Prepare once, reuse.** The question bank, question sets, bulk imports and copying an old exam save work with every exam.
 
 ## Accessibility & Inclusion
 
