@@ -38,6 +38,12 @@ import {
 } from "../middleware/auth.js";
 import { listAttempts, loadAttempt } from "../results.js";
 
+const ownedAttempt = (c: Context<TenantEnv>, id: string) =>
+  and(
+    eq(attempts.id, id),
+    eq(attempts.organizationId, c.get("organizationId")),
+  );
+
 export function createAttemptRoutes(auth: Auth, db: Database) {
   /** Admins see every attempt in the organization, examiners the ones they ran. */
   const visibleAttempts = (c: Context<TenantEnv>) =>
@@ -235,7 +241,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         await tx
           .update(attempts)
           .set({ status: "finished", finishedAt: new Date() })
-          .where(eq(attempts.id, id));
+          .where(ownedAttempt(c, id));
       });
       return c.json({ id });
     })
@@ -256,7 +262,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         await tx
           .update(attempts)
           .set({ status: "cancelled", cancelledAt: new Date() })
-          .where(eq(attempts.id, id));
+          .where(ownedAttempt(c, id));
       });
       return c.json({ id });
     })
@@ -283,7 +289,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           await tx
             .update(attempts)
             .set({ examinerId: userId })
-            .where(eq(attempts.id, id));
+            .where(ownedAttempt(c, id));
         });
         return c.json({ id });
       },
@@ -319,7 +325,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           await tx
             .update(attempts)
             .set({ status: "in_progress", finishedAt: null })
-            .where(eq(attempts.id, id));
+            .where(ownedAttempt(c, id));
         });
         return c.json({ id });
       },
@@ -334,12 +340,7 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         }
         await tx
           .delete(attempts)
-          .where(
-            and(
-              eq(attempts.id, id),
-              eq(attempts.organizationId, attempt.organizationId),
-            ),
-          );
+          .where(ownedAttempt(c, id));
       });
       return c.json({ id });
     });
