@@ -370,6 +370,14 @@ test("an agent can use every page, and asks before it matters", async ({
   answer = true;
   await run(page, [[confirmCreate, "press"]]);
   await expect(page.getByText("artık düzenlenemez")).toBeVisible();
+  await readLabels(page);
+  await run(page, [["Çoğalt Tarih sözlüsü", "press"]]);
+  await run(page, [
+    ["Yeni sınavın adı", "setValue", "Tarih sözlüsü 2"],
+    ["Kaydet", "press"],
+  ]);
+  await heading("Sınav taslağı");
+  await expect(page.getByText("Toplam 6 puan")).toBeVisible();
 
   await run(page, [["Sınav yap", "press"]]);
   await heading("Sınav yap");
@@ -462,7 +470,30 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(
     page.getByRole("table", { name: "Gördüğü sorular" }),
   ).toBeVisible();
+  // Refused, so that the result is still there to delete by itself.
+  await run(page, [["Sınavlar", "press"]]);
+  await heading("Sınavlar");
+  await run(page, [["Tarih sözlüsü (aç)", "press"]]);
+  await heading("Tarih sözlüsü");
+  await expect(page.getByRole("button", { name: "Sonuçları sil" })).toBeVisible();
   await readLabels(page);
+  await run(page, [["Sonuçları sil", "press"]]);
+  await expect(page.getByRole("alertdialog")).toContainText("1 sonucu");
+  answer = false;
+  expect((await act(page, [["Evet, hepsini sil", "press"]])).ok).toBe(false);
+  answer = true;
+  expect(prompts.at(-1)).toContain("Bütün sonuçlar silinsin mi?");
+  await page.goto("/results");
+  await bridgeReady(page);
+  await run(page, [["Deniz Arslan", "press"]]);
+  await heading("Deniz Arslan");
+  await expect(page.getByRole("button", { name: /^Sil / })).toBeVisible();
+  const labels = await readLabels(page);
+  const removeResult = labels.find((label) => label?.startsWith("Sil "))!;
+  await run(page, [[removeResult, "press"]]);
+  await run(page, [["Evet, sil", "press"]]);
+  expect(prompts.at(-1)).toContain("Sonuç silinsin mi?");
+  await expect(page.getByText("Henüz sınav yok.")).toBeVisible();
   await run(page, [["Sorular", "press"]]);
   await heading("Sorular");
   await run(page, [["TBMM ne zaman açıldı? (aç)", "press"]]);

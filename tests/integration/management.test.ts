@@ -3,8 +3,10 @@ import {
   addQuestions,
   createClient,
   createExam,
+  createExamWithSets,
   numberQuestion,
   startAttempt,
+  upTo,
   type Client,
 } from "../helpers/exam.js";
 import { createTestApp, type TestApp } from "../helpers/test-db.js";
@@ -66,7 +68,13 @@ test("examiners can't manage anything", async () => {
     ["GET", `/exams/${exam.examId}/check`],
     ["POST", "/exams", { title: "x" }],
     ["PUT", `/exams/${exam.examId}`, draft],
+    ["POST", `/exams/${exam.examId}/copy`, { title: "x" }],
     ["POST", `/exams/${exam.examId}/create`],
+    [
+      "POST",
+      `/exams/${exam.examId}/delete-attempts`,
+      { ids: [exam.examId] },
+    ],
     ["DELETE", `/exams/${exam.examId}`],
   ] as [string, string, unknown?][]) {
     expect(await examiner(method, path, input, 403)).toEqual({
@@ -656,6 +664,130 @@ test("an exam that was run can't be deleted, nor its student", async () => {
   await admin("DELETE", `/students/${exam.studentId}`, undefined, 409);
   const { id } = await admin("POST", "/exams", { title: "Unused" });
   await admin("DELETE", `/exams/${id}`);
+});
+
+test("an exam can be deleted once its attempts are", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const finished = await startAttempt(examiner, exam);
+  const path = `/attempts/${finished.id}`;
+  const { id: drawId } = await examiner(
+    "POST",
+    `${path}/slots/${finished.slotIds[0]}/draw`,
+  );
+  await examiner("PATCH", `${path}/draws/${drawId}`, { points: 3 });
+  expect(await admin("DELETE", path, undefined, 409)).toEqual({
+    error: "attempt_in_progress",
+  });
+  await examiner("POST", `${path}/finish`, undefined, 200);
+  // Reopening leaves a record that has to go too.
+  await admin("POST", `${path}/reopen`, undefined, 200);
+  await examiner("POST", `${path}/finish`, undefined, 200);
+  const cancelled = await startAttempt(examiner, exam);
+  await examiner("POST", `/attempts/${cancelled.id}/cancel`, undefined, 200);
+
+  expect(await examiner("DELETE", path, undefined, 403)).toEqual({
+    error: "admin_only",
+  });
+  await admin("DELETE", path);
+  await admin("GET", path, undefined, 404);
+  const student = await admin("GET", `/students/${exam.studentId}`);
+  expect(idsOf(student.attempts)).toEqual([cancelled.id]);
+  expect(student.questions).toEqual([]);
+
+  await admin("DELETE", `/exams/${exam.examId}`, undefined, 409);
+  await admin("DELETE", `/attempts/${cancelled.id}`);
+  await admin("DELETE", `/exams/${exam.examId}`);
+  await admin("GET", `/students/${exam.studentId}`);
+});
+
+test("deletes all of an exam's results, but nothing unfinished or of another exam", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const other = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
+  const cancel = (id: string) =>
+    examiner("POST", `/attempts/${id}/cancel`, undefined, 200);
+  const finished = await startAttempt(examiner, exam);
+  const path = `/attempts/${finished.id}`;
+  const { id: drawId } = await examiner(
+    "POST",
+    `${path}/slots/${finished.slotIds[0]}/draw`,
+  );
+  await examiner("PATCH", `${path}/draws/${drawId}`, { points: 3 });
+  await examiner("POST", `${path}/finish`, undefined, 200);
+  const cancelled = await startAttempt(examiner, exam);
+  await cancel(cancelled.id);
+  const open = await startAttempt(examiner, exam);
+  const elsewhere = await startAttempt(examiner, other);
+  await cancel(elsewhere.id);
+
+  // Finished after the admin was asked, so it isn't in the request.
+  const newer = await startAttempt(examiner, exam);
+  await cancel(newer.id);
+
+  const remove = (ids: string[]) =>
+    admin("POST", `/exams/${exam.examId}/delete-attempts`, { ids }, 200);
+  const { ids } = await remove(
+    [finished, cancelled, open, elsewhere].map(({ id }) => id),
+  );
+  expect(ids.toSorted()).toEqual([finished.id, cancelled.id].toSorted());
+  expect(idsOf(await admin("GET", `/attempts?examId=${exam.examId}`))).toEqual([
+    newer.id,
+    open.id,
+  ]);
+  await admin("GET", `/attempts/${elsewhere.id}`);
+  await admin("DELETE", `/exams/${exam.examId}`, undefined, 409);
+
+  await cancel(open.id);
+  await remove([open.id, newer.id]);
+  await admin("DELETE", `/exams/${exam.examId}`);
+});
+
+test("a copied exam is a draft of its own with the same structure", async () => {
+  const questionIds = await addQuestions(admin, null, [{}, {}]);
+  const { id: setId } = await admin("POST", "/question-sets", {
+    questions: [{ text: "x" }, { text: "y" }],
+  });
+  const { examId, studentId } = await createExamWithSets(admin, [
+    { minPoints: 1, maxPoints: 4, questionIds },
+    { linkedPoints: upTo(2, 3), setIds: [setId] },
+    { minPoints: 0, maxPoints: 2, heading: "Tajweed" },
+  ]);
+  const attempt = await startAttempt(examiner, { examId, studentId });
+  await admin("PUT", `/exams/${examId}/archived`, { archived: true });
+  // An archived question comes along, so that the admin sees what's missing.
+  await admin("PUT", `/questions/${questionIds[0]}/archived`, {
+    archived: true,
+  });
+
+  // IDs differ, but not those of the questions and sets.
+  const structure = ({ classIds, sections }: any) => ({
+    classIds,
+    sections: sections.map(({ title, slots }: any) => ({
+      title,
+      slots: slots.map(({ id: _id, ...slot }: any) => slot),
+    })),
+  });
+  const source = await admin("GET", `/exams/${examId}`);
+  const { id } = await admin("POST", `/exams/${examId}/copy`, {
+    title: "Next term",
+  });
+  const copy = await admin("GET", `/exams/${id}`);
+  expect(copy).toMatchObject({
+    title: "Next term",
+    status: "draft",
+    archivedAt: null,
+  });
+  expect(structure(copy)).toEqual(structure(source));
+  expect(await admin("GET", `/attempts?examId=${id}`)).toEqual([]);
+
+  // Changing the copy leaves the old exam and its attempt alone.
+  await admin("PUT", `/exams/${id}`, {
+    title: "Next term",
+    classIds: [],
+    sections: [],
+  });
+  expect(await admin("GET", `/exams/${examId}`)).toEqual(source);
+  await admin("GET", `/attempts/${attempt.id}`);
+  await admin("POST", `/exams/${examId}/copy`, { title: " " }, 400);
 });
 
 test("an archived exam can't be started, but an attempt goes on", async () => {

@@ -51,6 +51,11 @@ export const EXAM_STATUSES = ["draft", "created"] as const;
 
 export const newExamSchema = z.object({ title: nameSchema });
 
+/** The attempts an admin was asked about, so that no newer one goes too. */
+export const deleteAttemptsSchema = z.object({
+  ids: z.array(z.uuid()).min(1).max(10_000),
+});
+
 export const examFilterSchema = z.object({ archived: archivedFilter });
 
 /** The whole draft. Saving replaces its classes, sections and slots. */
@@ -72,6 +77,8 @@ export const examDraftSchema = z.object({
     .max(50),
 });
 export type ExamDraft = z.input<typeof examDraftSchema>;
+/** What a draft consists of, once validated. */
+export type ExamStructure = Omit<z.output<typeof examDraftSchema>, "title">;
 
 /** Section and slot numbers start at 1. */
 export interface SlotPosition {

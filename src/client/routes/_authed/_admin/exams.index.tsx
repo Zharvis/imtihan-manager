@@ -4,6 +4,7 @@ import { parseResponse } from "hono/client";
 import { z } from "zod";
 import { ArchiveFilter } from "../../../components/archive-filter.tsx";
 import { ConfirmButton } from "../../../components/confirm-button.tsx";
+import { CopyExamButton } from "../../../components/copy-exam-button.tsx";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { TextField } from "../../../components/fields.tsx";
 import { FormDialog } from "../../../components/form-dialog.tsx";
@@ -88,6 +89,7 @@ function Exams() {
                 </Badge>
               </span>
               <RowActions>
+                <CopyExamButton variant="quiet" exam={{ id, title }} />
                 {(archived || status === "created") && (
                   <Button
                     variant="quiet"
@@ -101,7 +103,7 @@ function Exams() {
                 <ConfirmButton
                   variant="quiet"
                   title="Sınav silinsin mi?"
-                  description={`“${title}” kalıcı olarak silinir. Yapılmış bir sınav silinemez, arşivlenebilir.`}
+                  description={`“${title}” kalıcı olarak silinir. Yapılmış bir sınavı silmek için önce sayfasını açıp sonuçlarını silin; devam edenler önce bitirilmeli ya da iptal edilmeli. Silmek yerine arşivleyebilirsiniz.`}
                   confirmLabel="Evet, sil"
                   disabled={remove.isPending}
                   onConfirm={() => remove.mutate(id)}

@@ -570,5 +570,24 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         });
         return c.json({ id });
       },
-    );
+    )
+    // Takes its draws and scores along. An exam without attempts can be deleted.
+    .delete("/:id", requireAdmin, zValidator("param", idSchema), async (c) => {
+      const { id } = c.req.valid("param");
+      await db.transaction(async (tx) => {
+        const attempt = await lockAttempt(tx, c, id);
+        if (attempt.status === "in_progress") {
+          throw new ApiError(409, "attempt_in_progress");
+        }
+        await tx
+          .delete(attempts)
+          .where(
+            and(
+              eq(attempts.id, id),
+              eq(attempts.organizationId, attempt.organizationId),
+            ),
+          );
+      });
+      return c.json({ id });
+    });
 }

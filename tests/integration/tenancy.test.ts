@@ -76,8 +76,14 @@ function routesInto(org: Org): [string, string, unknown?][] {
     ["GET", `/exams/${org.examId}/check`],
     ["GET", `/exams/${org.examId}/students`],
     ["PUT", `/exams/${org.examId}`, { title: "x", classIds: [], sections: [] }],
+    ["POST", `/exams/${org.examId}/copy`, { title: "x" }],
     ["POST", `/exams/${org.examId}/create`],
     ["PUT", `/exams/${org.examId}/archived`, { archived: true }],
+    [
+      "POST",
+      `/exams/${org.examId}/delete-attempts`,
+      { ids: [org.attempt.id] },
+    ],
     ["DELETE", `/exams/${org.examId}`],
     ["POST", "/attempts", { examId: org.examId, studentId: org.studentId }],
     ["GET", attempt],
@@ -89,6 +95,7 @@ function routesInto(org: Org): [string, string, unknown?][] {
     ["POST", `${attempt}/cancel`],
     ["POST", `${attempt}/reopen`],
     ["POST", `${attempt}/take-over`],
+    ["DELETE", attempt],
   ];
 }
 

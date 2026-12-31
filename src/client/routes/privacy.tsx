@@ -11,7 +11,7 @@ export const Route = createFileRoute("/privacy")({ component: Privacy });
 // Keep this true to what the app does, and to docs/datenschutz.md.
 function Privacy() {
   return (
-    <LegalPage title="Gizlilik politikası" updated="30 Aralık 2026">
+    <LegalPage title="Gizlilik politikası" updated="31 Aralık 2026">
       <p>
         Imtihan Manager, okulların sözlü sınav hazırlayıp yapmasını sağlayan bir
         uygulamadır. Bu sayfa hangi verilerin neden işlendiğini anlatır.
@@ -77,8 +77,8 @@ function Privacy() {
       <LegalSection title="Saklama ve silme">
         <p>
           Sınav verilerinin ne kadar saklanacağına okul karar verir. Yöneticiler
-          bir öğrenciyi bütün sonuçlarıyla silebilir. Hesabınızın silinmesini
-          kurum yöneticinizden ya da işletmeciden isteyebilirsiniz. Silinen
+          sonuçları ya da bir öğrenciyi bütün sonuçlarıyla silebilir.
+          Hesabınızın silinmesini kurum yöneticinizden ya da işletmeciden isteyebilirsiniz. Silinen
           veriler, süresi dolana kadar yedeklerde kalabilir.
         </p>
       </LegalSection>

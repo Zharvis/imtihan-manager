@@ -36,7 +36,7 @@ Die Anmeldung mit Google ist optional und nur aktiv, wenn der Betreiber sie einr
 
 - **Auskunft:** Die Seite der Schülerin oder des Schülers zeigt alle Prüfungen; einzelne Ergebnisse lassen sich drucken, die Ergebnisliste als CSV laden.
 - **Berichtigung:** Stammdaten kann die Verwaltung ändern. Beendete Prüfungen kann sie wieder öffnen; das wird festgehalten.
-- **Löschung:** Der Knopf „Tüm verilerini sil“ (alle Daten löschen) auf der Seite der Schülerin oder des Schülers entfernt die Person mit allen Prüfungen, Punkten und Notizen. In älteren Backups bleiben die Daten, bis diese ablaufen. Nach dem Einspielen eines Backups muss erneut gelöscht werden.
+- **Löschung:** Der Knopf „Tüm verilerini sil“ (alle Daten löschen) auf der Seite der Schülerin oder des Schülers entfernt die Person mit allen Prüfungen, Punkten und Notizen. Eine einzelne beendete oder abgebrochene Prüfung löscht die Verwaltung mit „Sil“ in der Ergebnisliste oder auf dieser Seite, alle beendeten und abgebrochenen einer Prüfung mit „Sonuçları sil“ auf der Seite der Prüfung. In älteren Backups bleiben die Daten, bis diese ablaufen. Nach dem Einspielen eines Backups muss erneut gelöscht werden.
 
 ## Technische und organisatorische Maßnahmen
 

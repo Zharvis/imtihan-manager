@@ -1,12 +1,13 @@
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type {
   ExamProblem,
+  ExamStructure,
   ExamWarning,
   LinkPosition,
   SlotPosition,
 } from "../shared/schemas/exam.js";
 import { setName } from "../shared/schemas/question-set.js";
-import { isFixed } from "../shared/slot-kinds.js";
+import { isFixed, isLinked } from "../shared/slot-kinds.js";
 import type { Database } from "./db/index.js";
 import {
   examClasses,
@@ -171,6 +172,177 @@ export function groupSlots<T extends { linkId: string | null }>(slots: T[]) {
     }
   }
   return groups;
+}
+
+/** An exam's classes, and its sections with what is picked for each slot. */
+export async function loadStructure(
+  db: Database,
+  organizationId: string,
+  examId: string,
+) {
+  const classIds = await loadClassIds(db, organizationId, examId);
+  const sections = await loadSections(db, organizationId, examId);
+  const picked = await loadSlotQuestions(db, organizationId, examId);
+  const pickedSets = await loadLinkSets(db, organizationId, examId);
+  return {
+    classIds,
+    sections: sections.map((section) => ({
+      ...section,
+      slots: groupSlots(section.slots).map(({ linkId, slots }) => {
+        if (linkId !== null) {
+          return {
+            id: linkId,
+            linkedPoints: slots.map(({ minPoints, maxPoints }) => ({
+              minPoints,
+              maxPoints,
+            })),
+            sets: pickedSets(linkId),
+          };
+        }
+        const slot = slots[0]!;
+        const { id, minPoints, maxPoints } = slot;
+        return isFixed(slot)
+          ? { id, minPoints, maxPoints, heading: slot.heading }
+          : { id, minPoints, maxPoints, questions: picked(id) };
+      }),
+    })),
+  };
+}
+
+/**
+ * Replaces an exam's classes, sections and slots. The caller locks the exam and
+ * checks that the classes, questions and sets are the organization's.
+ */
+export async function saveStructure(
+  tx: Database,
+  organizationId: string,
+  examId: string,
+  { classIds, sections }: ExamStructure,
+) {
+  await tx
+    .delete(examClasses)
+    .where(
+      and(
+        eq(examClasses.examId, examId),
+        eq(examClasses.organizationId, organizationId),
+      ),
+    );
+  await tx
+    .delete(examSections)
+    .where(
+      and(
+        eq(examSections.examId, examId),
+        eq(examSections.organizationId, organizationId),
+      ),
+    );
+  if (classIds.length > 0) {
+    await tx
+      .insert(examClasses)
+      .values(
+        classIds.map((classId) => ({
+          organizationId,
+          examId,
+          classId,
+        })),
+      );
+  }
+  for (const [position, section] of sections.entries()) {
+    const [row] = await tx
+      .insert(examSections)
+      .values({
+        organizationId,
+        examId,
+        position,
+        title: section.title,
+      })
+      .returning({ id: examSections.id });
+    let slotPosition = 0;
+    for (const slot of section.slots) {
+      if (isLinked(slot)) {
+        const [link] = await tx
+          .insert(slotLinks)
+          .values({ organizationId, sectionId: row!.id })
+          .returning({ id: slotLinks.id });
+        const linkId = link!.id;
+        for (const { minPoints, maxPoints } of slot.linkedPoints) {
+          await tx.insert(examSlots).values({
+            organizationId,
+            sectionId: row!.id,
+            linkId,
+            position: slotPosition++,
+            minPoints,
+            maxPoints,
+          });
+        }
+        if (slot.setIds.length > 0) {
+          await tx
+            .insert(linkSets)
+            .values(
+              slot.setIds.map((setId) => ({
+                organizationId,
+                linkId,
+                setId,
+              })),
+            );
+        }
+        continue;
+      }
+      const [slotRow] = await tx
+        .insert(examSlots)
+        .values({
+          organizationId,
+          sectionId: row!.id,
+          position: slotPosition++,
+          heading: isFixed(slot) ? slot.heading : null,
+          minPoints: slot.minPoints,
+          maxPoints: slot.maxPoints,
+        })
+        .returning({ id: examSlots.id });
+      if (!isFixed(slot) && slot.questionIds.length > 0) {
+        await tx.insert(slotQuestions).values(
+          slot.questionIds.map((questionId) => ({
+            organizationId,
+            slotId: slotRow!.id,
+            questionId,
+          })),
+        );
+      }
+    }
+  }
+}
+
+/** Archived questions and sets come along, so that a draft shows what's missing. */
+export async function copyStructure(
+  tx: Database,
+  organizationId: string,
+  fromExamId: string,
+  toExamId: string,
+) {
+  const { classIds, sections } = await loadStructure(
+    tx,
+    organizationId,
+    fromExamId,
+  );
+  await saveStructure(tx, organizationId, toExamId, {
+    classIds,
+    sections: sections.map(({ title, slots }) => ({
+      title,
+      slots: slots.map((slot) => {
+        if (isLinked(slot)) {
+          const { linkedPoints, sets } = slot;
+          return { linkedPoints, setIds: sets.map(({ id }) => id) };
+        }
+        const { minPoints, maxPoints } = slot;
+        return isFixed(slot)
+          ? { minPoints, maxPoints, heading: slot.heading }
+          : {
+              minPoints,
+              maxPoints,
+              questionIds: slot.questions.map(({ id }) => id),
+            };
+      }),
+    })),
+  });
 }
 
 /** What each slot, and each group of linked slots, can still draw. */
