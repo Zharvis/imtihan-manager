@@ -37,10 +37,11 @@ import {
   type SlotPoints,
 } from "../lib/slots.ts";
 import { notBlank } from "../lib/validation.ts";
-import { useUnsavedChanges } from "../lib/unsaved.ts";
+import { useEditSession } from "../lib/use-edit-session.ts";
 import { ErrorMessage } from "./error-message.tsx";
 import { ItemRow } from "./exam-slots.tsx";
 import { NumberField, SwitchField, TextField } from "./fields.tsx";
+import { Lockable } from "./lockable.tsx";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -135,7 +136,6 @@ export function ExamEditor({
   questions,
   sets,
 }: ExamEditorProps) {
-  const unsavedRef = useUnsavedChanges();
   const [title, setTitle] = useState(exam.title);
   const [classIds, setClassIds] = useState(exam.classIds);
   const [rule, setRule] = useState<MinimumRule>({
@@ -149,45 +149,36 @@ export function ExamEditor({
   const [pickerOpen, setPickerOpen] = useState(false);
   const param = { id: exam.id };
 
-  async function saveDraft() {
-    // Changes made while this request runs stay unsaved.
-    unsavedRef.current = false;
-    try {
-      await request(
-        parseResponse(
-          api.exams[":id"].$put({
-            param,
-            json: {
-              title,
-              classIds,
-              ...rule,
-              sections: sections.map((section) => ({
-                title: section.title,
-                slots: section.slots.map(savedSlot),
-              })),
-            },
-          }),
-        ),
-      );
-    } catch (error) {
-      unsavedRef.current = true;
-      throw error;
-    }
-  }
-
-  const save = useOrgMutation(saveDraft);
-  const check = useOrgMutation(async () => {
-    await saveDraft();
-    return request(parseResponse(api.exams[":id"].check.$get({ param })));
-  });
+  const saveDraft = () =>
+    request(
+      parseResponse(
+        api.exams[":id"].$put({
+          param,
+          json: {
+            title,
+            classIds,
+            ...rule,
+            sections: sections.map((section) => ({
+              title: section.title,
+              slots: section.slots.map(savedSlot),
+            })),
+          },
+        }),
+      ),
+    );
+  const checkDraft = () =>
+    request(parseResponse(api.exams[":id"].check.$get({ param })));
+  const { isSaving, error, saved, edited, save } =
+    useEditSession<Awaited<ReturnType<typeof checkDraft>>>();
   const create = useOrgMutation(() =>
     request(parseResponse(api.exams[":id"].create.$post({ param }))),
   );
 
-  function edited() {
-    unsavedRef.current = true;
-    save.reset();
-    check.reset();
+  async function saveAndCheck() {
+    const checked = (await save(saveDraft, checkDraft))?.check;
+    if (checked?.problems.length !== 0) return;
+    setPickerOpen(false);
+    setConfirming(true);
   }
   function changeRule(change: Partial<MinimumRule>) {
     edited();
@@ -224,8 +215,9 @@ export function ExamEditor({
     .find(({ slot }) => slot.id === pickingId);
 
   const total = slotsMaximum(sections.flatMap(({ slots }) => slots));
-  const isBusy = save.isPending || check.isPending || create.isPending;
-  const warnings = check.data?.warnings ?? [];
+  const isBusy = isSaving || create.isPending;
+  const problems = saved?.check?.problems ?? [];
+  const warnings = saved?.check?.warnings ?? [];
   const slotWarnings = warnings.filter(
     (warning) => warning.code === "no_reroll_questions",
   );
@@ -245,12 +237,12 @@ export function ExamEditor({
         onSubmit={(event) => {
           event.preventDefault();
           const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          create.reset();
+          setConfirming(false);
           if (submitter?.dataset.action === "create") {
-            check.mutate(undefined, {
-              onSuccess: ({ problems }) => setConfirming(problems.length === 0),
-            });
+            void saveAndCheck();
           } else {
-            save.mutate();
+            void save(saveDraft);
           }
         }}
       >
@@ -261,7 +253,11 @@ export function ExamEditor({
           </Muted>
         </PageHeader>
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="flex min-w-0 flex-col gap-6">
+          <Lockable
+            // Nothing can be saved once it's created.
+            isLocked={create.isPending}
+            className="flex min-w-0 flex-col gap-6"
+          >
             <Card className="flex flex-col gap-4">
               <TextField
                 label="Sınav adı"
@@ -346,7 +342,7 @@ export function ExamEditor({
               <PlusIcon />
               Bölüm ekle
             </Button>
-          </div>
+          </Lockable>
 
           <Card
             aria-label="Özet"
@@ -373,11 +369,11 @@ export function ExamEditor({
                 ))}
               </ol>
             )}
-            {check.data && check.data.problems.length > 0 && (
+            {problems.length > 0 && (
               <Message status="danger" role="alert">
                 <p>Sınavı oluşturmak için şunları giderin:</p>
                 <ul className="mt-1 list-outside list-disc ps-4">
-                  {check.data.problems.map((problem) => (
+                  {problems.map((problem) => (
                     <li key={JSON.stringify(problem)}>
                       {examProblemText(problem)}
                     </li>
@@ -385,7 +381,7 @@ export function ExamEditor({
                 </ul>
               </Message>
             )}
-            <ErrorMessage error={save.error ?? check.error ?? create.error} />
+            <ErrorMessage error={error ?? create.error} />
             <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
               {/* First, so that Enter in a field saves and doesn't create. */}
               <Button type="submit" disabled={isBusy}>
@@ -399,7 +395,7 @@ export function ExamEditor({
               >
                 Sınavı oluştur
               </Button>
-              {save.isSuccess && (
+              {saved && !saved.check && (
                 <Muted role="status" className="lg:text-center">
                   Taslak kaydedildi.
                 </Muted>
@@ -408,7 +404,11 @@ export function ExamEditor({
           </Card>
         </div>
 
-        <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialog
+          // An edit takes back what would be confirmed.
+          open={confirming && saved !== null}
+          onOpenChange={setConfirming}
+        >
           <AlertDialogContent>
             <AlertDialogTitle>Sınav oluşturulsun mu?</AlertDialogTitle>
             <AlertDialogDescription>

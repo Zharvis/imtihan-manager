@@ -18,7 +18,7 @@ What the folders and file names don't show:
 2. **Schemas**: put input schemas in `src/shared/schemas/`. Don't include `organizationId`.
 3. **Routes**: copy the shape of `routes/classes.ts`. Apply `requireTenant`, add `requireAdmin` unless examiners need the route, validate every input with `zValidator`, and chain the calls so RPC types are inferred. Mount the file in `createApiRoutes` in `app.ts`.
 4. **Scoping**: every query, including updates and deletes by ID, must filter by `c.get("organizationId")`. Never take the organization from the request. Throw `notFound()` for another tenant's row.
-5. **Client**: start the query key with `orgKey(organizationId)`, as `classesQuery` does, and write with `useOrgMutation`, which refreshes it.
+5. **Client**: start the query key with `orgKey(organizationId)`, as `classesQuery` does, and write with `useOrgMutation`, which refreshes it. An editor that can hold unsaved edits saves with `useEditSession` instead, which refreshes it too.
 6. **Tests**: add an integration test proving that a user in one organization can't read, change or delete another's rows. `tests/integration/tenancy.test.ts` has a list of routes to extend.
 
 ## Domain rules

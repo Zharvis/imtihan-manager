@@ -10,7 +10,7 @@ import {
 } from "../../shared/schemas/question-set.ts";
 import { api, request } from "../lib/api.ts";
 import { moveItem } from "../lib/list.ts";
-import { useOrganization, useOrgMutation } from "../lib/organization.ts";
+import { useOrganization } from "../lib/organization.ts";
 import { UNCATEGORIZED } from "../lib/places.ts";
 import { placesQuery } from "../lib/queries.ts";
 import {
@@ -19,9 +19,10 @@ import {
   type CriterionDraft,
   type QuestionContent,
 } from "../lib/question-content.ts";
-import { useUnsavedChanges } from "../lib/unsaved.ts";
+import { useEditSession } from "../lib/use-edit-session.ts";
 import { ErrorMessage } from "./error-message.tsx";
 import { TextField } from "./fields.tsx";
+import { Lockable } from "./lockable.tsx";
 import { PlaceSelect } from "./question-browser.tsx";
 import {
   CriteriaFields,
@@ -64,7 +65,9 @@ const emptyQuestion = (): QuestionDraft => ({
 export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
   const organization = useOrganization();
   const navigate = useNavigate();
-  const unsavedRef = useUnsavedChanges();
+  const { isSaving, error, saved, edited, save } = useEditSession();
+  // Also once saved, while the next page loads.
+  const isLocked = isSaving || saved !== null;
   const places = useQuery(placesQuery(organization.id));
   const [placeId, setPlaceId] = useState(set.placeId);
   const [title, setTitle] = useState(set.title ?? "");
@@ -77,20 +80,34 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
         }))
       : Array.from({ length: SET_LENGTH.min }, emptyQuestion),
   );
-  const save = useOrgMutation(async (json: QuestionSetInput) => {
+  async function saveAndLeave() {
     const { id } = set;
-    await request<unknown>(
-      id
-        ? parseResponse(
-            api["question-sets"][":id"].$put({ param: { id }, json }),
-          )
-        : parseResponse(api["question-sets"].$post({ json })),
+    const json: QuestionSetInput = {
+      placeId,
+      title,
+      questions: questions.map((question) => ({
+        id: question.id,
+        ...contentInput(question),
+      })),
+    };
+    const done = await save(() =>
+      request<unknown>(
+        id
+          ? parseResponse(
+              api["question-sets"][":id"].$put({ param: { id }, json }),
+            )
+          : parseResponse(api["question-sets"].$post({ json })),
+      ),
     );
-  });
+    if (!done) return;
+    await navigate({
+      to: "/questions",
+      search: { place: placeId ?? UNCATEGORIZED },
+    });
+  }
 
   function changeQuestions(next: QuestionDraft[]) {
-    unsavedRef.current = true;
-    save.reset();
+    edited();
     setQuestions(next);
   }
 
@@ -99,109 +116,92 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
       className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate(
-          {
-            placeId,
-            title,
-            questions: questions.map((question) => ({
-              id: question.id,
-              ...contentInput(question),
-            })),
-          },
-          {
-            onSuccess: () => {
-              unsavedRef.current = false;
-              return navigate({
-                to: "/questions",
-                search: { place: placeId ?? UNCATEGORIZED },
-              });
-            },
-          },
-        );
+        void saveAndLeave();
       }}
     >
       <ErrorMessage error={places.error} />
-      <Card className="flex flex-col gap-4">
-        <PlaceSelect
-          places={places.data ?? []}
-          value={placeId}
-          onValueChange={(value) => {
-            unsavedRef.current = true;
-            setPlaceId(value);
-          }}
-        />
-        <TextField
-          label="Setin adı (isteğe bağlı)"
-          description="Boş bırakırsanız set ilk sorusuyla gösterilir."
-          autoComplete="off"
-          maxLength={200}
-          value={title}
-          onValueChange={(value: string) => {
-            unsavedRef.current = true;
-            setTitle(value);
-          }}
-        />
-      </Card>
-      <CriteriaHint />
+      <Lockable isLocked={isLocked} className="flex flex-col gap-6">
+        <Card className="flex flex-col gap-4">
+          <PlaceSelect
+            places={places.data ?? []}
+            value={placeId}
+            onValueChange={(value) => {
+              edited();
+              setPlaceId(value);
+            }}
+          />
+          <TextField
+            label="Setin adı (isteğe bağlı)"
+            description="Boş bırakırsanız set ilk sorusuyla gösterilir."
+            autoComplete="off"
+            maxLength={200}
+            value={title}
+            onValueChange={(value: string) => {
+              edited();
+              setTitle(value);
+            }}
+          />
+        </Card>
+        <CriteriaHint />
 
-      {questions.map((question, index) => {
-        const name = `${index + 1}. soru`;
-        const change = (content: QuestionContent) =>
-          changeQuestions(
-            questions.map((other) =>
-              other.key === question.key ? { ...other, ...content } : other,
-            ),
+        {questions.map((question, index) => {
+          const name = `${index + 1}. soru`;
+          const change = (content: QuestionContent) =>
+            changeQuestions(
+              questions.map((other) =>
+                other.key === question.key ? { ...other, ...content } : other,
+              ),
+            );
+          return (
+            <Card key={question.key} size="flush" aria-label={name}>
+              <CardBand className="justify-between">
+                <CardTitle>{name}</CardTitle>
+                <RowMenu
+                  name={name}
+                  index={index}
+                  count={questions.length}
+                  removeDisabled={questions.length <= SET_LENGTH.min}
+                  onMove={(to) => changeQuestions(moveItem(questions, index, to))}
+                  onRemove={() =>
+                    changeQuestions(
+                      questions.filter(({ key }) => key !== question.key),
+                    )
+                  }
+                />
+              </CardBand>
+              <div className="flex flex-col gap-4 p-4">
+                <QuestionContentFields
+                  name={name}
+                  isSaved={question.id !== undefined}
+                  value={question}
+                  onChange={change}
+                />
+              </div>
+              <div className="border-t border-(--ui-border)">
+                <h3 className="px-4 pt-3 text-sm font-semibold">
+                  Ölçütler (isteğe bağlı)
+                </h3>
+                <CriteriaFields name={name} value={question} onChange={change} />
+              </div>
+            </Card>
           );
-        return (
-          <Card key={question.key} size="flush" aria-label={name}>
-            <CardBand className="justify-between">
-              <CardTitle>{name}</CardTitle>
-              <RowMenu
-                name={name}
-                index={index}
-                count={questions.length}
-                removeDisabled={questions.length <= SET_LENGTH.min}
-                onMove={(to) => changeQuestions(moveItem(questions, index, to))}
-                onRemove={() =>
-                  changeQuestions(
-                    questions.filter(({ key }) => key !== question.key),
-                  )
-                }
-              />
-            </CardBand>
-            <div className="flex flex-col gap-4 p-4">
-              <QuestionContentFields
-                name={name}
-                isSaved={question.id !== undefined}
-                value={question}
-                onChange={change}
-              />
-            </div>
-            <div className="border-t border-(--ui-border)">
-              <h3 className="px-4 pt-3 text-sm font-semibold">
-                Ölçütler (isteğe bağlı)
-              </h3>
-              <CriteriaFields name={name} value={question} onChange={change} />
-            </div>
-          </Card>
-        );
-      })}
-      <Button
-        variant="quiet"
-        className="self-start"
-        disabled={questions.length >= SET_LENGTH.max}
-        onClick={() => changeQuestions([...questions, emptyQuestion()])}
-      >
-        <PlusIcon />
-        Sete soru ekle
-      </Button>
-
-      <ErrorMessage error={save.error} />
+        })}
+        <Button
+          variant="quiet"
+          className="self-start"
+          disabled={questions.length >= SET_LENGTH.max}
+          onClick={() => changeQuestions([...questions, emptyQuestion()])}
+        >
+          <PlusIcon />
+          Sete soru ekle
+        </Button>
+      </Lockable>
+      <ErrorMessage error={error} />
       <Button
         type="submit"
         variant="solid"
         className="self-start"
-        disabled={save.isPending}
+        disabled={isLocked}
       >
         Seti kaydet
       </Button>

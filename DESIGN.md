@@ -128,6 +128,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - **Selection.** Hover uses `--ui-muted`. Selected must be clearer than hover: a solid fill, a full outline or a heavier weight. Only the menu and tabs use a line under the text.
 - **Focus.** Always visible, 2px, `--ui-ring`. Never remove an outline.
 - **Disabled.** 50% opacity. When the reason isn't obvious, say it nearby.
+- **Locked.** What takes no input while the server works on it, like a question being saved or replaced, goes into `Lockable`: `inert`, at 60% opacity. What the page keeps after a save, like an exam draft, stays editable meanwhile.
 - **Empty.** One sentence, and the action that fixes it if the user can take it.
 - **Loading.** Plain "Yükleniyor…". Keep old content on screen while it refreshes.
 - **Errors.** Next to what failed: what happened and what to do. Never only in a message that disappears.

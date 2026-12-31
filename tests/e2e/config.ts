@@ -40,4 +40,5 @@ export const agentOwner = { email: "agent@example.com", org: "Umbrella" };
 export const setsOwner = { email: "sets@example.com", org: "Hooli" };
 export const screenOwner = { email: "screen@example.com", org: "Initrode" };
 export const runOwner = { email: "run@example.com", org: "Soylent" };
+export const editorOwner = { email: "editor@example.com", org: "Vandelay" };
 export const outsider = { email: "outsider@example.com", org: "Initech" };
