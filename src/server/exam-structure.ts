@@ -279,8 +279,8 @@ export async function loadStructure(
 
 /**
  * Replaces an exam's classes, sections and slots, and the rule for their
- * minimums. The caller locks the exam and checks that the classes, questions
- * and sets are the organization's.
+ * minimums. The caller locks the exam, checks that the classes, questions and
+ * sets are the organization's, and keeps them from being deleted meanwhile.
  */
 export async function saveStructure(
   tx: Database,

@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { classes, questions, questionSets } from "../../src/server/db/schema.js";
 import {
   addQuestions,
   createClient,
@@ -478,6 +480,45 @@ test("places form a tree of fields, courses and topics", async () => {
     await admin("POST", "/questions/move", { ids, placeId: math }, 200),
   ).toEqual({ moved: 2 });
   expect(await placeOf(inCourse)).toBe(math);
+});
+
+test("saving a draft says so when something it uses was just deleted", async () => {
+  const { id: examId } = await admin("POST", "/exams", { title: "Before" });
+  const { id: classId } = await admin("POST", "/classes", { name: "9-A" });
+  const [questionId] = await addQuestions(admin, null, [{}]);
+  const { id: setId } = await admin("POST", "/question-sets", {
+    questions: [{ text: "a" }, { text: "b" }],
+  });
+  const points = { minPoints: 0, maxPoints: 1 };
+  const picks = [{ ...points, questionIds: [questionId] }];
+  const links = [{ linkedPoints: [points, points], setIds: [setId] }];
+  const cases = [
+    { table: questionSets, id: setId, classIds: [], slots: links },
+    { table: questions, id: questionId!, classIds: [], slots: picks },
+    { table: classes, id: classId, classIds: [classId], slots: [] },
+  ];
+  for (const { table, id, classIds, slots } of cases) {
+    // Deletes it at the last moment before the save's own transaction.
+    const transaction = app.db.transaction.bind(app.db);
+    const spy = vi.spyOn(app.db, "transaction");
+    spy.mockImplementationOnce(async (...args) => {
+      await app.db.delete(table).where(eq(table.id, id));
+      return transaction(...args);
+    });
+    const draft = {
+      title: "After",
+      classIds,
+      sections: [{ title: "Part 1", slots }],
+    };
+    expect(await admin("PUT", `/exams/${examId}`, draft, 400)).toEqual({
+      error: "invalid_reference",
+    });
+    spy.mockRestore();
+  }
+  expect(await admin("GET", `/exams/${examId}`)).toMatchObject({
+    title: "Before",
+    sections: [],
+  });
 });
 
 test("creating an exam is blocked until it's complete", async () => {
