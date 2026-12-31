@@ -174,16 +174,26 @@ export const examQuery = (organizationId: string, id: string) =>
     gcTime: 0,
   });
 
+/** Admins only. */
+export const examProgressQuery = (organizationId: string) =>
+  queryOptions({
+    queryKey: [...orgKey(organizationId), "exams", "progress"],
+    queryFn: () => request(parseResponse(api.exams.progress.$get())),
+  });
+
+const getExamStudents = (id: string) =>
+  request(parseResponse(api.exams[":id"].students.$get({ param: { id } })));
+export type ExamStudent = Awaited<ReturnType<typeof getExamStudents>>[number];
+
 export const examStudentsQuery = (organizationId: string, id: string) =>
   queryOptions({
     queryKey: [...orgKey(organizationId), "exams", id, "students"],
-    queryFn: () =>
-      request(parseResponse(api.exams[":id"].students.$get({ param: { id } }))),
+    queryFn: () => getExamStudents(id),
   });
 
 export const attemptsQuery = (
   organizationId: string,
-  filter: { status?: AttemptStatus; mine?: boolean },
+  filter: { status?: AttemptStatus; mine?: boolean; examId?: string },
 ) =>
   queryOptions({
     queryKey: [...orgKey(organizationId), "attempts", filter],
@@ -194,6 +204,7 @@ export const attemptsQuery = (
             query: {
               status: filter.status,
               mine: filter.mine ? "true" : undefined,
+              examId: filter.examId,
             },
           }),
         ),

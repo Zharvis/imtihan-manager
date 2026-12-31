@@ -1,16 +1,6 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { baseURL, password, screenOwner } from "./config.js";
-import { guestPage } from "./helpers.js";
-
-async function send(page: Page, method: string, path: string, data?: unknown) {
-  const res = await page.request.fetch(`/api${path}`, {
-    method,
-    data,
-    headers: { origin: baseURL },
-  });
-  expect(res.ok(), `${method} ${path}: ${await res.text()}`).toBe(true);
-  return res.json();
-}
+import { expect, test, type Page } from "@playwright/test";
+import { screenOwner } from "./config.js";
+import { finishAndOpenResult, rowAction, send, signIn } from "./helpers.js";
 
 /** An exam with single slots worth 8, 2 and 1 points, then a set of two. */
 async function startExam(page: Page) {
@@ -51,20 +41,10 @@ async function startExam(page: Page) {
   await page.goto(`/attempts/${id}`);
 }
 
-async function signIn(browser: Browser) {
-  const page = await guestPage(browser);
-  await page.goto("/login");
-  await page.getByLabel("E-posta").fill(screenOwner.email);
-  await page.getByRole("textbox", { name: "Parola" }).fill(password);
-  await page.getByRole("button", { name: "Giriş yap" }).click();
-  await expect(page.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
-  return page;
-}
-
 test("opening a question draws it, and many points get a slider", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   await startExam(page);
 
   await expect(page.getByText("Birinci", { exact: true })).toBeVisible();
@@ -128,7 +108,7 @@ test("opening a question draws it, and many points get a slider", async ({
 });
 
 test("only the number of a question is replaced", async ({ browser }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   const { id: classId } = await send(page, "POST", "/classes", { name: "9-C" });
   const { id: studentId } = await send(page, "POST", "/students", {
     firstName: "Ece",
@@ -205,9 +185,10 @@ test("only the number of a question is replaced", async ({ browser }) => {
   await expect(question).toHaveText(`${other}. sureyi oku`);
   await page.getByRole("radio", { name: "1", exact: true }).click();
   await expect(page.getByText("Kaydedildi")).toBeVisible();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
-  await expect(page.getByText(`${other}. sureyi oku`)).toBeVisible();
+  await finishAndOpenResult(page);
+  await expect(
+    page.getByText(`${other}. sureyi oku`, { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByText(`Değiştirilen sayılar: ${before.slice(0, 3)}`),
   ).toBeVisible();
@@ -224,7 +205,7 @@ test("only the number of a question is replaced", async ({ browser }) => {
 test("a slot's minimum is set in the draft and starts its scores", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   const { id: classId } = await send(page, "POST", "/classes", { name: "9-B" });
   const { id: studentId } = await send(page, "POST", "/students", {
     firstName: "Can",
@@ -263,13 +244,17 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
     page.getByLabel(`1. bölüm, ${slot}. soru en ${which} puanı`, {
       exact: true,
     });
-  const quick = (slot: number, value: number) =>
-    page
+  const quick = async (slot: number, value: number) => {
+    await page
       .getByRole("button", {
-        name: `1. bölüm, ${slot}. soru en yüksek puanı: ${value}`,
-        exact: true,
+        name: `1. bölüm, ${slot}. soru en yüksek puanı: hazır değerler`,
       })
       .click();
+    await page
+      .getByRole("menuitem", { name: `${value} puan`, exact: true })
+      .click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  };
   await expect(field(1, "düşük")).toHaveValue("0");
   await quick(1, 5);
   await expect(field(1, "yüksek")).toHaveValue("5");
@@ -290,10 +275,10 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
   // The quick options leave the minimum alone, and a copy keeps both.
   await quick(1, 20);
   await expect(field(1, "düşük")).toHaveValue("5");
-  await page.getByRole("button", { name: "Çoğalt 1. bölüm, 1. soru" }).click();
+  await rowAction(page, "1. bölüm, 1. soru", "Çoğalt");
   await expect(field(2, "düşük")).toHaveValue("5");
   await expect(field(2, "yüksek")).toHaveValue("20");
-  await page.getByRole("button", { name: "Kaldır 1. bölüm, 2. soru" }).click();
+  await rowAction(page, "1. bölüm, 2. soru", "Kaldır");
   // An emptied minimum is 0.
   await field(3, "düşük").fill("");
   await create.click();
@@ -332,8 +317,7 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
   await page.getByRole("radio", { name: "14,5" }).click();
   await expect(total).toHaveText("Toplam: 27,5 / 60");
   await expect(page.getByText("Kaydedildi")).toBeVisible();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(page);
 
   const result = page.getByRole("article").filter({ hasText: "Anlat" });
   await expect(result.getByText("7,5 / 10")).toBeVisible();
@@ -353,7 +337,7 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
 test("a fixed slot follows its question, and is cleared with it", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   const { id: classId } = await send(page, "POST", "/classes", { name: "9-D" });
   const { id: studentId } = await send(page, "POST", "/students", {
     firstName: "Elif",
@@ -389,21 +373,21 @@ test("a fixed slot follows its question, and is cleared with it", async ({
   await page.getByRole("button", { name: "Sabit soru ekle 1. bölüm" }).click();
   const fixed = page.getByRole("group", { name: /sabit soru$/ });
   await expect(fixed).toContainText("2–3. sorulardaki sete bağlı.");
-  await page.getByRole("button", { name: "Yukarı 1. bölüm, 4. soru" }).click();
+  await rowAction(page, "1. bölüm, 4. soru", "Yukarı taşı");
   await expect(fixed).toContainText("1. soruya bağlı.");
-  await page.getByRole("button", { name: "Yukarı 1. bölüm, 2. soru" }).click();
+  await rowAction(page, "1. bölüm, 2. soru", "Yukarı taşı");
   await expect(fixed).toContainText("Başka soruya bağlı değil.");
-  await page.getByRole("button", { name: "Aşağı 1. bölüm, 1. soru" }).click();
+  await rowAction(page, "1. bölüm, 1. soru", "Aşağı taşı");
   await page
-    .getByRole("button", { name: "1. bölüm, 2. soru en yüksek puanı: 5" })
-    .click();
+    .getByLabel("1. bölüm, 2. soru en yüksek puanı", { exact: true })
+    .fill("5");
   const create = page.getByRole("button", { name: "Sınavı oluştur" });
   await create.click();
   await expect(page.getByRole("alert")).toContainText(
     "1. bölümün 2. sorusu için başlık yazın.",
   );
   await page.getByLabel("1. bölüm, 2. soru başlığı").fill("Tecvid");
-  await page.getByRole("button", { name: "Çoğalt 1. bölüm, 2. soru" }).click();
+  await rowAction(page, "1. bölüm, 2. soru", "Çoğalt");
   await page.getByLabel("1. bölüm, 3. soru başlığı").fill("Mahreç");
   await expect(fixed.last()).toContainText("1. soruya bağlı.");
   await create.click();
@@ -486,8 +470,7 @@ test("a fixed slot follows its question, and is cleared with it", async ({
   }
   await expect(total).toHaveText("Toplam: 11 / 16");
   await expect(page.getByText("Kaydedildi")).toBeVisible();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(page);
   await expect(
     page.getByRole("article").filter({ hasText: "Tecvid" }),
   ).toContainText("3 / 5");
@@ -557,7 +540,7 @@ const score = (page: Page, points: string) =>
 test("a score for a number replaced in another tab is dropped", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   await startFollowUps(page, "9-E");
   const asked = (tab: Page) => tab.getByText(/^\d\. sayfayı oku$/);
   await expect(asked(page)).toBeVisible();
@@ -598,7 +581,7 @@ test("a score for a number replaced in another tab is dropped", async ({
 test("a replacement shows while other changes are still unsaved", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   await startFollowUps(page, "9-F");
   const asked = page.getByText(/^\d\. sayfayı oku$/);
   await expect(asked).toBeVisible();
@@ -660,7 +643,7 @@ test("a replacement shows while other changes are still unsaved", async ({
 test("a replaced question takes no input until the new one is loaded", async ({
   browser,
 }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   await startFollowUps(page, "9-G");
   const asked = page.getByText(/^\d\. sayfayı oku$/);
   await expect(asked).toBeVisible();
@@ -684,7 +667,7 @@ test("a replaced question takes no input until the new one is loaded", async ({
 });
 
 test("an archived question can be taken out of a draft", async ({ browser }) => {
-  const page = await signIn(browser);
+  const page = await signIn(browser, screenOwner.email);
   const ids: string[] = [];
   for (const text of ["Kalan soru", "Arşivlenen soru", "Başka arşivlenen soru"]) {
     const { id } = await send(page, "POST", "/questions", { placeId: null, text });

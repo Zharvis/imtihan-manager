@@ -43,6 +43,7 @@ export function AttemptTable({
           {!hideStudent && (
             <TableCell>
               <AppLink
+                variant="table"
                 to="/students/$studentId"
                 params={{ studentId: attempt.studentId }}
               >
@@ -52,7 +53,11 @@ export function AttemptTable({
             </TableCell>
           )}
           <TableCell>
-            <AppLink to="/results/$attemptId" params={{ attemptId: attempt.id }}>
+            <AppLink
+              variant="table"
+              to="/results/$attemptId"
+              params={{ attemptId: attempt.id }}
+            >
               <bdi>{attempt.examTitle}</bdi>
               {!hideStudent && (
                 <span className="sr-only">, {attempt.studentName}</span>

@@ -10,11 +10,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "./ui/dialog.tsx";
+import type { ButtonVariant } from "./ui/styles.ts";
 
 interface FormDialogProps {
   trigger: ReactNode;
   title: string;
-  solid?: boolean;
+  /** How the trigger looks. */
+  variant?: ButtonVariant;
   /** The dialog closes once this resolves. */
   onSubmit: (data: FormData) => Promise<unknown>;
   children: ReactNode;
@@ -23,7 +25,7 @@ interface FormDialogProps {
 export function FormDialog({
   trigger,
   title,
-  solid,
+  variant,
   onSubmit,
   children,
 }: FormDialogProps) {
@@ -38,7 +40,7 @@ export function FormDialog({
         if (next) save.reset();
       }}
     >
-      <DialogTrigger variant={solid ? "solid" : "outline"}>
+      <DialogTrigger variant={variant}>
         {trigger}
       </DialogTrigger>
       <DialogContent>

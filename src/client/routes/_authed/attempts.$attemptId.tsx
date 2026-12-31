@@ -15,6 +15,7 @@ import { Card } from "../../components/ui/card.tsx";
 import { Badge, Message } from "../../components/ui/status.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { useAttemptActions } from "../../lib/attempt-actions.ts";
+import { useExamChoice } from "../../lib/exam-choice.ts";
 import {
   drawKey,
   findReplacement,
@@ -46,6 +47,8 @@ function AttemptPage() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const [isFinishing, setIsFinishing] = useState(false);
+  const examChoice = useExamChoice(organization.id, organization.userId);
 
   if (!attempt.data) {
     return attempt.error ? (
@@ -54,16 +57,39 @@ function AttemptPage() {
       <p>Yükleniyor…</p>
     );
   }
+  // On to the next student. The result stays closed, because this one may
+  // still see the screen.
+  if (isFinishing && attempt.data.status === "finished") {
+    return <Navigate to="/" replace />;
+  }
   if (
     attempt.data.status !== "in_progress" ||
     attempt.data.examinerId !== organization.userId
   ) {
+    // It may have been reopened since it was cached.
+    if (attempt.isFetching) return <p>Yükleniyor…</p>;
     return <Navigate to="/results/$attemptId" params={{ attemptId }} replace />;
   }
-  return <TestingScreen key={attemptId} attempt={attempt.data} />;
+  return (
+    <TestingScreen
+      key={attemptId}
+      attempt={attempt.data}
+      onFinish={() => {
+        setIsFinishing(true);
+        // The next student is one of this exam's, also if it was resumed.
+        examChoice.remember(attempt.data.examId);
+      }}
+    />
+  );
 }
 
-function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
+function TestingScreen({
+  attempt,
+  onFinish,
+}: {
+  attempt: AttemptDetail;
+  onFinish: () => void;
+}) {
   const actions = useAttemptActions(attempt.id);
   const slots = listSlots(attempt);
   const isScored = (slot: (typeof slots)[number]) =>
@@ -261,7 +287,7 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           Sınavı iptal et
         </ConfirmButton>
         <ConfirmButton
-          solid
+          variant="solid"
           destructive={false}
           title="Sınav bitirilsin mi?"
           description="Puanlar kilitlenir. Sınavı yalnızca bir yönetici yeniden açabilir."
@@ -269,7 +295,10 @@ function TestingScreen({ attempt }: { attempt: AttemptDetail }) {
           disabled={
             unscored > 0 || actions.hasUnsaved || runs.finish?.isPending
           }
-          onConfirm={() => void actions.finish()}
+          onConfirm={() => {
+            onFinish();
+            void actions.finish();
+          }}
         >
           Sınavı bitir
         </ConfirmButton>

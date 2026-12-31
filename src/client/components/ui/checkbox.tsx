@@ -3,6 +3,7 @@ import {
   CheckboxGroup,
   CheckboxIndicator,
 } from "@ui-sdk/react/checkbox";
+import type { ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { fieldClass, type PartProps } from "./styles.ts";
 
@@ -19,5 +20,20 @@ export function Checkbox({
     >
       <CheckboxIndicator />
     </Primitive>
+  );
+}
+
+/** A checkbox in a box of its own, for a few short choices beside each other. */
+export function CheckboxChip({
+  children,
+  ...props
+}: Omit<PartProps<typeof Primitive>, "children" | "className"> & {
+  children: ReactNode;
+}) {
+  return (
+    <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-(--ui-radius) border border-(--ui-border) px-3 py-1 wrap-anywhere transition-colors duration-150 ease-out hover:bg-(--ui-muted) has-data-checked:border-(--ui-input) has-data-checked:font-medium pointer-coarse:min-h-11">
+      <Checkbox {...props} />
+      {children}
+    </label>
   );
 }

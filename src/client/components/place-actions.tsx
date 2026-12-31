@@ -9,6 +9,7 @@ import { ConfirmButton } from "./confirm-button.tsx";
 import { ErrorMessage } from "./error-message.tsx";
 import { SelectField, TextField } from "./fields.tsx";
 import { FormDialog } from "./form-dialog.tsx";
+import { PlusIcon } from "./ui/icons.tsx";
 
 interface PlaceActionsProps {
   places: Place[];
@@ -26,13 +27,14 @@ export function PlaceActions({ places, place, onSelect }: PlaceActionsProps) {
     place && PLACE_LEVELS[PLACE_LEVELS.indexOf(place.level) + 1];
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1">
       <AddPlace level="field" parent={null} />
       {place && childLevel && <AddPlace level={childLevel} parent={place} />}
       {place && (
         <>
           <FormDialog
             key={place.id}
+            variant="quiet"
             trigger={
               <>
                 Düzenle<span className="sr-only"> {place.name}</span>
@@ -74,6 +76,7 @@ export function PlaceActions({ places, place, onSelect }: PlaceActionsProps) {
             )}
           </FormDialog>
           <ConfirmButton
+            variant="quiet"
             title={PLACE_LABELS[place.level].confirmDelete}
             description={describeRemoval(places, place)}
             confirmLabel="Evet, sil"
@@ -103,8 +106,10 @@ function AddPlace({
   const labels = PLACE_LABELS[level];
   return (
     <FormDialog
+      variant="quiet"
       trigger={
         <>
+          <PlusIcon />
           {labels.add}
           {parent && <span className="sr-only"> {parent.name}</span>}
         </>

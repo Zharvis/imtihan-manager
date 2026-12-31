@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { password, setsOwner } from "./config.js";
-import { choose, guestPage } from "./helpers.js";
+import {
+  choose,
+  finishAndOpenResult,
+  guestPage,
+  openPasteList,
+  rowAction,
+} from "./helpers.js";
 
 test("a question set goes from the bank or a list to a result", async ({
   browser,
@@ -59,19 +65,19 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByLabel("Setin adı").fill("İhlas");
   await page.getByLabel("1. soru metni").fill("İhlas'ı okuyun");
   await page.getByLabel("2. soru metni").fill("İhlas'ı açıklayın");
-  await expect(
-    page.getByRole("button", { name: "Kaldır 1. soru" }),
-  ).toBeDisabled();
+  await page.getByRole("button", { name: "Seçenekler 1. soru" }).click();
+  await expect(page.getByRole("menuitem", { name: "Kaldır" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Sete soru ekle" }).click();
   await page.getByLabel("3. soru metni").fill("Fazla");
-  await page.getByRole("button", { name: "Kaldır 3. soru" }).click();
+  await rowAction(page, "3. soru", "Kaldır");
   await page.getByRole("button", { name: "Ölçüt ekle 2. soru" }).click();
   await page.getByLabel("2. soru, 1. ölçütün adı").fill("Anlamı söyler");
   await page.getByRole("button", { name: "Seti kaydet" }).click();
   await expect(page.getByText("Soru seti · 2 soru · Kategorisiz")).toBeVisible();
 
   // From a list, whose columns depend on the switch.
-  await page.getByRole("link", { name: "Soru seti listesi yapıştır" }).click();
+  await openPasteList(page, "Soru seti listesi yapıştır");
   const list = page.getByLabel("Soru seti listesi");
   const answers = page.getByRole("switch", { name: "Cevaplar da var" });
   await expect(answers).toBeChecked();
@@ -169,14 +175,12 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByLabel("3. soru metni").fill("Fazla");
   await page.getByRole("button", { name: "Seti kaydet" }).click();
   await expect(page.getByRole("alert")).toContainText("“Din sözlüsü” sınavında");
-  await page.getByRole("button", { name: "Kaldır 3. soru" }).click();
+  await rowAction(page, "3. soru", "Kaldır");
   await page.getByRole("button", { name: "Seti kaydet" }).click();
   await expect(page.getByRole("heading", { name: "Sorular" })).toBeVisible();
 
   // Starting the exam draws a set, which fills both slots.
   await page.getByRole("link", { name: "Sınav yap" }).click();
-  await choose(page, "Sınav", "Din sözlüsü");
-  await choose(page, "Öğrenci", "Ayşe Yılmaz");
   await page.getByRole("button", { name: "Sınavı başlat" }).click();
   await expect(page.getByText("setin 1/2. sorusu")).toBeVisible();
   const first = page.getByText(/^(İhlas|Felak|Nas)'ı okuyun$/);
@@ -204,8 +208,7 @@ test("a question set goes from the bank or a list to a result", async ({
   const three = page.getByRole("radio", { name: "3", exact: true });
   await yes.or(three).click();
   await expect(page.getByText("Toplam: 5 / 5")).toBeVisible();
-  await page.getByRole("button", { name: "Sınavı bitir" }).click();
-  await page.getByRole("button", { name: "Evet, bitir" }).click();
+  await finishAndOpenResult(page);
   await expect(page.getByText("5 / 5 (%100)").first()).toBeVisible();
   await expect(page.getByText("Değiştirildi")).toHaveCount(2);
   await expect(page.getByText("Soru seti:").first()).toBeVisible();

@@ -41,6 +41,7 @@ export function listAttempts(db: Database, where: SQL | undefined) {
       status: attempts.status,
       startedAt: attempts.startedAt,
       finishedAt: attempts.finishedAt,
+      examId: attempts.examId,
       examTitle: exams.title,
       studentId: students.id,
       studentName: sql<string>`${students.firstName} || ' ' || ${students.lastName}`,

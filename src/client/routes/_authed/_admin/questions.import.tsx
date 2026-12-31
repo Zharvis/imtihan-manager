@@ -13,6 +13,7 @@ import { Muted, PageHeader } from "../../../components/page.tsx";
 import { ColumnsCard, SourceFields } from "../../../components/source-fields.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { Card } from "../../../components/ui/card.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
@@ -64,7 +65,7 @@ function ImportQuestions() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-wide className="flex flex-col gap-6">
       <AppLink to="/questions" search={{ place: placeId }}>
         Sorular
       </AppLink>
@@ -83,12 +84,14 @@ function ImportQuestions() {
           );
         }}
       >
-        <TextareaField
-          label="Soru listesi"
-          description="Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Başlık satırı yoksa sütunlar alan, ders, konu, soru, örnek cevap sırasıyla okunur; daha az sütun varsa son sütun sorudur. Listede olmayan bir alanı, dersi ya da konuyu aşağıda elle yazabilirsiniz."
-          rows={8}
-          {...textProps}
-        />
+        <Card className="flex flex-col gap-4">
+          <TextareaField
+            label="Soru listesi"
+            description="Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Başlık satırı yoksa sütunlar alan, ders, konu, soru, örnek cevap sırasıyla okunur; daha az sütun varsa son sütun sorudur. Listede olmayan bir alanı, dersi ya da konuyu aşağıda elle yazabilirsiniz."
+            rows={8}
+            {...textProps}
+          />
+        </Card>
         {list.columns.length > 0 && (
           <ColumnsCard {...headerProps}>
             {QUESTION_PARTS.map((part) => (

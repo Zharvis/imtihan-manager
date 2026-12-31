@@ -328,7 +328,9 @@ test("a student has to be in one of the exam's classes", async () => {
     await examiner("POST", "/attempts", { examId: exam.examId, studentId }, 409),
   ).toEqual({ error: "student_not_in_exam" });
   const students = await examiner("GET", `/exams/${exam.examId}/students`);
-  expect(students.map((s: { id: string }) => s.id)).toEqual([exam.studentId]);
+  expect(students).toEqual([
+    expect.objectContaining({ id: exam.studentId, classId: exam.classId }),
+  ]);
 });
 
 test("later edits to a question don't change old results", async () => {
@@ -852,4 +854,51 @@ test("a fixed slot doesn't keep a question from being archived", async () => {
   ]);
   await admin("PUT", `/questions/${spare}/archived`, { archived: true });
   await admin("PUT", `/questions/${kept}/archived`, { archived: true }, 409);
+});
+
+test("admins see how many students finished each exam", async () => {
+  const exam = await createExam(admin, [{ maxPoints: 4, questions: [planets] }]);
+  await admin("POST", "/students", {
+    firstName: "Can",
+    lastName: "Demir",
+    classId: exam.classId,
+  });
+  const progress = async () =>
+    (await admin("GET", "/exams/progress")).find(
+      ({ id }: { id: string }) => id === exam.examId,
+    );
+  expect(await progress()).toMatchObject({ students: 2, finished: 0 });
+
+  // Two examiners, one student: that is still one student done.
+  for (const call of [examiner, otherExaminer]) {
+    const { id, slotIds } = await startAttempt(call, exam);
+    const drawId = await drawInto(call, id, slotIds[0]!);
+    const { draw } = (await call("GET", `/attempts/${id}`)).sections[0].slots[0];
+    await call("PATCH", `/attempts/${id}/draws/${drawId}`, {
+      marks: Object.fromEntries(
+        draw.criteria.map((criterion: { id: string }) => [criterion.id, 1]),
+      ),
+    });
+    await post(call, `/attempts/${id}/finish`);
+  }
+  expect(await progress()).toMatchObject({ students: 2, finished: 1 });
+  await admin("PUT", `/students/${exam.studentId}/archived`, { archived: true });
+  expect(await progress()).toMatchObject({ students: 1, finished: 0 });
+  await examiner("GET", "/exams/progress", undefined, 403);
+});
+
+test("lists one exam's attempts, and only the examiner's own", async () => {
+  const [exam, other] = [
+    await createExam(admin, [{ maxPoints: 4, questions: [planets] }]),
+    await createExam(admin, [{ maxPoints: 4, questions: [planets] }]),
+  ];
+  const { id } = await startAttempt(examiner, exam);
+  await startAttempt(examiner, other);
+  const list = async (call: Client) =>
+    (await call("GET", `/attempts?examId=${exam.examId}`)).map(
+      (row: { id: string }) => row.id,
+    );
+  expect(await list(examiner)).toEqual([id]);
+  expect(await list(admin)).toEqual([id]);
+  expect(await list(otherExaminer)).toEqual([]);
 });

@@ -9,7 +9,7 @@ import { TextField } from "../../../components/fields.tsx";
 import { FormDialog } from "../../../components/form-dialog.tsx";
 import { ListStatus, PageHeader } from "../../../components/page.tsx";
 import { Button } from "../../../components/ui/button.tsx";
-import { List, ListRow } from "../../../components/ui/list.tsx";
+import { List, ListRow, RowActions } from "../../../components/ui/list.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import { examsQuery } from "../../../lib/queries.ts";
@@ -45,7 +45,7 @@ function Exams() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Sınavlar">
         <FormDialog
-          solid
+          variant="solid"
           trigger="Sınav hazırla"
           title="Yeni sınav taslağı"
           onSubmit={async (data) => {
@@ -72,34 +72,43 @@ function Exams() {
         empty={archived ? "Arşivde sınav yok." : "Henüz sınav yok."}
       />
       {exams.data && exams.data.length > 0 && (
-        <List label="Sınavlar">
+        <List surface label="Sınavlar">
           {exams.data.map(({ id, title, status }) => (
             <ListRow key={id}>
               <span className="grow wrap-anywhere">
-                <AppLink to="/exams/$examId" params={{ examId: id }}>
+                <AppLink variant="row" to="/exams/$examId" params={{ examId: id }}>
                   <bdi>{title}</bdi>
                   <span className="sr-only"> (aç)</span>
                 </AppLink>{" "}
-                <Badge>{status === "draft" ? "Taslak" : "Oluşturuldu"}</Badge>
-              </span>
-              {(archived || status === "created") && (
-                <Button
-                  disabled={setArchived.isPending}
-                  onClick={() => setArchived.mutate({ id, archived: !archived })}
+                <Badge
+                  className="ms-1"
+                  status={status === "draft" ? "neutral" : "success"}
                 >
-                  {archived ? "Arşivden çıkar" : "Arşivle"}
-                  <span className="sr-only"> {title}</span>
-                </Button>
-              )}
-              <ConfirmButton
-                title="Sınav silinsin mi?"
-                description={`“${title}” kalıcı olarak silinir. Yapılmış bir sınav silinemez, arşivlenebilir.`}
-                confirmLabel="Evet, sil"
-                disabled={remove.isPending}
-                onConfirm={() => remove.mutate(id)}
-              >
-                Sil<span className="sr-only"> {title}</span>
-              </ConfirmButton>
+                  {status === "draft" ? "Taslak" : "Oluşturuldu"}
+                </Badge>
+              </span>
+              <RowActions>
+                {(archived || status === "created") && (
+                  <Button
+                    variant="quiet"
+                    disabled={setArchived.isPending}
+                    onClick={() => setArchived.mutate({ id, archived: !archived })}
+                  >
+                    {archived ? "Arşivden çıkar" : "Arşivle"}
+                    <span className="sr-only"> {title}</span>
+                  </Button>
+                )}
+                <ConfirmButton
+                  variant="quiet"
+                  title="Sınav silinsin mi?"
+                  description={`“${title}” kalıcı olarak silinir. Yapılmış bir sınav silinemez, arşivlenebilir.`}
+                  confirmLabel="Evet, sil"
+                  disabled={remove.isPending}
+                  onConfirm={() => remove.mutate(id)}
+                >
+                  Sil<span className="sr-only"> {title}</span>
+                </ConfirmButton>
+              </RowActions>
             </ListRow>
           ))}
         </List>

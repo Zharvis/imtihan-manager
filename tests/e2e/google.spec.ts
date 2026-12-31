@@ -37,9 +37,9 @@ test("a failed Google sign-in says why", async ({ browser }) => {
   await guest.context().close();
 });
 
-test("a member can connect Google on the members page", async ({ page }) => {
+test("a member can connect Google in the settings", async ({ page }) => {
   await stubGoogle(page);
-  await page.goto("/members");
+  await page.goto("/settings");
   await page.getByRole("button", { name: "Google hesabını bağla" }).click();
   await expect(page.getByRole("heading", { name: "Google" })).toBeVisible();
 });

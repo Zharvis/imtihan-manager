@@ -16,7 +16,14 @@ import {
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button, ButtonLink } from "../../../components/ui/button.tsx";
 import { Checkbox } from "../../../components/ui/checkbox.tsx";
-import { List, ListRow } from "../../../components/ui/list.tsx";
+import { ChevronDownIcon } from "../../../components/ui/icons.tsx";
+import {
+  Menu,
+  MenuContent,
+  MenuLink,
+  MenuTrigger,
+} from "../../../components/ui/menu.tsx";
+import { List, ListRow, RowActions } from "../../../components/ui/list.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
@@ -124,12 +131,20 @@ function Questions() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Sorular">
-        <ButtonLink to="/questions/import" search={{ place: place?.id }}>
-          Soru listesi yapıştır
-        </ButtonLink>
-        <ButtonLink to="/questions/sets/import" search={{ place: place?.id }}>
-          Soru seti listesi yapıştır
-        </ButtonLink>
+        <Menu>
+          <MenuTrigger>
+            Liste yapıştır
+            <ChevronDownIcon />
+          </MenuTrigger>
+          <MenuContent align="end">
+            <MenuLink to="/questions/import" search={{ place: place?.id }}>
+              Soru listesi yapıştır
+            </MenuLink>
+            <MenuLink to="/questions/sets/import" search={{ place: place?.id }}>
+              Soru seti listesi yapıştır
+            </MenuLink>
+          </MenuContent>
+        </Menu>
         <ButtonLink to="/questions/sets/new" search={{ place: place?.id }}>
           Soru seti ekle
         </ButtonLink>
@@ -151,27 +166,30 @@ function Questions() {
         </Message>
       )}
       <QuestionBrowser
+        surface
         places={places}
         questions={all}
         filter={filter}
         onFilterChange={setFilter}
         search={search}
         onSearchChange={setSearch}
+        filters={
+          <ArchiveFilter
+            archived={archived}
+            onChange={(next) =>
+              navigate({
+                search: (previous) => ({
+                  ...previous,
+                  archived: next || undefined,
+                }),
+              })
+            }
+          />
+        }
         treeActions={
           <PlaceActions places={places} place={place} onSelect={setFilter} />
         }
       >
-        <ArchiveFilter
-          archived={archived}
-          onChange={(next) =>
-            navigate({
-              search: (previous) => ({
-                ...previous,
-                archived: next || undefined,
-              }),
-            })
-          }
-        />
         <ListStatus
           query={{
             error: questions.error ?? sets.error,
@@ -217,7 +235,7 @@ function Questions() {
                 </>
               )}
             </div>
-            <List label="Sorular">
+            <List surface label="Sorular">
               {shown.map(({ id, text, placeId, length }) => (
                 <ListRow key={id}>
                   <Checkbox
@@ -230,8 +248,9 @@ function Questions() {
                       setChecked(ids);
                     }}
                   />
-                  <span className="min-w-0 grow basis-60 wrap-anywhere">
+                  <span className="min-w-0 grow basis-44 wrap-anywhere">
                     <AppLink
+                      variant="row"
                       {...(length === null
                         ? {
                             to: "/questions/$questionId",
@@ -245,43 +264,47 @@ function Questions() {
                       <bdi>{text}</bdi>
                       <span className="sr-only"> (aç)</span>
                     </AppLink>{" "}
-                    <Muted>
+                    <Muted className="block text-xs">
                       {length !== null && `Soru seti · ${length} soru · `}
                       {placePath(places, placeId)}
                     </Muted>
                   </span>
-                  <Button
-                    disabled={setArchived.isPending}
-                    onClick={() =>
-                      setArchived.mutate({
-                        id,
-                        isSet: length !== null,
-                        archived: !archived,
-                      })
-                    }
-                  >
-                    {archived ? "Arşivden çıkar" : "Arşivle"}
-                    <span className="sr-only"> {text}</span>
-                  </Button>
-                  {!archived && (
-                    <ConfirmButton
-                      title={
-                        length === null
-                          ? "Soru silinsin mi?"
-                          : "Soru seti silinsin mi?"
+                  <RowActions>
+                    <Button
+                      variant="quiet"
+                      disabled={setArchived.isPending}
+                      onClick={() =>
+                        setArchived.mutate({
+                          id,
+                          isSet: length !== null,
+                          archived: !archived,
+                        })
                       }
-                      description={
-                        length === null
-                          ? "Taslaklardan da çıkarılır. Oluşturulmuş bir sınavda kullanılan soru silinmez, arşivlenir."
-                          : `İçindeki ${length} soru da silinir. Set taslaklardan da çıkarılır. Oluşturulmuş bir sınavda kullanılan set silinmez, arşivlenir.`
-                      }
-                      confirmLabel="Evet, sil"
-                      disabled={remove.isPending}
-                      onConfirm={() => remove.mutate({ id, isSet: length !== null })}
                     >
-                      Sil<span className="sr-only"> {text}</span>
-                    </ConfirmButton>
-                  )}
+                      {archived ? "Arşivden çıkar" : "Arşivle"}
+                      <span className="sr-only"> {text}</span>
+                    </Button>
+                    {!archived && (
+                      <ConfirmButton
+                        variant="quiet"
+                        title={
+                          length === null
+                            ? "Soru silinsin mi?"
+                            : "Soru seti silinsin mi?"
+                        }
+                        description={
+                          length === null
+                            ? "Taslaklardan da çıkarılır. Oluşturulmuş bir sınavda kullanılan soru silinmez, arşivlenir."
+                            : `İçindeki ${length} soru da silinir. Set taslaklardan da çıkarılır. Oluşturulmuş bir sınavda kullanılan set silinmez, arşivlenir.`
+                        }
+                        confirmLabel="Evet, sil"
+                        disabled={remove.isPending}
+                        onConfirm={() => remove.mutate({ id, isSet: length !== null })}
+                      >
+                        Sil<span className="sr-only"> {text}</span>
+                      </ConfirmButton>
+                    )}
+                  </RowActions>
                 </ListRow>
               ))}
             </List>

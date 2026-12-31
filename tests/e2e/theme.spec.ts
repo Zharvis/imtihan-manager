@@ -19,7 +19,7 @@ test("starts light, and remembers the theme picked", async ({ page }) => {
       .click();
 
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
+  await page.goto("/settings");
   await expect(page.getByRole("radio", { name: "Açık" })).toBeChecked();
   await scheme(false);
 

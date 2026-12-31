@@ -13,6 +13,9 @@ import type { PlaceLevel } from "../../shared/schemas/place.ts";
 import { SCALE_STEPS, type CriterionKind } from "../../shared/scoring.ts";
 import { joinNames } from "./format.ts";
 
+/** Beside a picked question or set that is archived. */
+export const ARCHIVED_NOTE = "arşivde, çekilmez";
+
 export const ATTEMPT_STATUS_LABELS: Record<AttemptStatus, string> = {
   in_progress: "Devam ediyor",
   finished: "Bitti",

@@ -1,6 +1,6 @@
 # Imtihan Manager
 
-An oral exam app: teachers prepare oral exams from a question bank, draw random questions for each student, score the answers and see the history. [SPEC.md](./SPEC.md) describes how it works. Built with React, TanStack Router and Query, Hono, Drizzle, Better Auth and Postgres, and deployed as one container. Conventions are in [AGENTS.md](./AGENTS.md).
+An oral exam app: teachers prepare oral exams from a question bank, draw random questions for each student, score the answers and see the history. Built with React, TanStack Router and Query, Hono, Drizzle, Better Auth and Postgres, and deployed as one container. Conventions are in [AGENTS.md](./AGENTS.md).
 
 ## Local development
 
@@ -38,7 +38,7 @@ Under Branding, enter `<BETTER_AUTH_URL>/privacy` and `<BETTER_AUTH_URL>/terms` 
 
 Also publish the app under Audience there, because in testing only the test users you list can sign in. It asks for name and email only.
 
-New people still need an invitation, sent to the address of their Google account. Someone who already has a password signs in with it once and connects Google on the Members page; the addresses must match.
+New people still need an invitation, sent to the address of their Google account. Someone who already has a password signs in with it once and connects Google on the Settings page; the addresses must match.
 
 ## Tests
 

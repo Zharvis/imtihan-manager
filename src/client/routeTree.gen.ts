@@ -16,6 +16,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAdminRouteImport } from './routes/_authed/_admin'
 import { Route as AuthedMembersRouteImport } from './routes/_authed/members'
+import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as InviteInvitationIdRouteImport } from './routes/invite.$invitationId'
 import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
 import { Route as AuthedAttemptsAttemptIdRouteImport } from './routes/_authed/attempts.$attemptId'
@@ -66,6 +67,11 @@ const AuthedAdminRoute = AuthedAdminRouteImport.update({
 const AuthedMembersRoute = AuthedMembersRouteImport.update({
   id: '/members',
   path: '/members',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AuthedRoute,
 } as any)
 const InviteInvitationIdRoute = InviteInvitationIdRouteImport.update({
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/members': typeof AuthedMembersRoute
+  '/settings': typeof AuthedSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
@@ -198,6 +205,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/': typeof AuthedIndexRoute
   '/members': typeof AuthedMembersRoute
+  '/settings': typeof AuthedSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/attempts/$attemptId': typeof AuthedAttemptsAttemptIdRoute
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/_authed/_admin': typeof AuthedAdminRouteWithChildren
   '/_authed/members': typeof AuthedMembersRoute
+  '/_authed/settings': typeof AuthedSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/_authed/': typeof AuthedIndexRoute
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/terms'
     | '/members'
+    | '/settings'
     | '/invite/$invitationId'
     | '/reset-password/$token'
     | '/attempts/$attemptId'
@@ -278,6 +288,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/'
     | '/members'
+    | '/settings'
     | '/invite/$invitationId'
     | '/reset-password/$token'
     | '/attempts/$attemptId'
@@ -304,6 +315,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/_authed/_admin'
     | '/_authed/members'
+    | '/_authed/settings'
     | '/invite/$invitationId'
     | '/reset-password/$token'
     | '/_authed/'
@@ -383,6 +395,13 @@ declare module '@tanstack/react-router' {
       path: '/members'
       fullPath: '/members'
       preLoaderRoute: typeof AuthedMembersRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings': {
+      id: '/_authed/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthedSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/invite/$invitationId': {
@@ -551,6 +570,7 @@ const AuthedAdminRouteWithChildren = AuthedAdminRoute._addFileChildren(
 interface AuthedRouteChildren {
   AuthedAdminRoute: typeof AuthedAdminRouteWithChildren
   AuthedMembersRoute: typeof AuthedMembersRoute
+  AuthedSettingsRoute: typeof AuthedSettingsRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedAttemptsAttemptIdRoute: typeof AuthedAttemptsAttemptIdRoute
   AuthedResultsAttemptIdRoute: typeof AuthedResultsAttemptIdRoute
@@ -561,6 +581,7 @@ interface AuthedRouteChildren {
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAdminRoute: AuthedAdminRouteWithChildren,
   AuthedMembersRoute: AuthedMembersRoute,
+  AuthedSettingsRoute: AuthedSettingsRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedAttemptsAttemptIdRoute: AuthedAttemptsAttemptIdRoute,
   AuthedResultsAttemptIdRoute: AuthedResultsAttemptIdRoute,

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { choose } from "./helpers.js";
+import { choose, openPasteList } from "./helpers.js";
 
 test("students are added by pasting a list", async ({ page }) => {
   await page.goto("/classes");
@@ -63,7 +63,7 @@ test("questions are added by pasting a list and choosing its columns", async ({
   page,
 }) => {
   await page.goto("/questions");
-  await page.getByRole("link", { name: "Soru listesi yapıştır" }).click();
+  await openPasteList(page, "Soru listesi yapıştır");
   const list = page.getByLabel("Soru listesi");
   const add = page.getByRole("button", { name: "2 soruyu ekle" });
   const preview = page.getByRole("table", { name: "Önizleme" });
@@ -108,7 +108,7 @@ test("questions are added by pasting a list and choosing its columns", async ({
     .first()
     .click();
   await expect(page.getByRole("link", { name: "Gök neden mavi?" })).toBeVisible();
-  await page.getByRole("link", { name: "Soru listesi yapıştır" }).click();
+  await openPasteList(page, "Soru listesi yapıştır");
   await list.fill("Optik\tRenk\tGök neden mavi?");
   const field = page.getByRole("combobox", { name: "Alan" });
   await expect(field).toHaveText("Fizik");

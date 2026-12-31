@@ -31,7 +31,9 @@ export function ColumnsCard({
         />
         İlk satır başlık
       </label>
-      {children}
+      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {children}
+      </div>
     </FieldSet>
   );
 }

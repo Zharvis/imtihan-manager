@@ -60,7 +60,7 @@ const AUTH_ERRORS: Record<string, string> = {
     "Bağlantı geçersiz ya da süresi dolmuş. Yöneticinizden yeni bir bağlantı isteyin.",
   // Google sends people back to the page with one of these in the URL.
   account_not_linked:
-    "Bu e-posta adresiyle bir hesap zaten var. Parolanızla giriş yapın, sonra Üyeler sayfasından Google hesabınızı bağlayın.",
+    "Bu e-posta adresiyle bir hesap zaten var. Parolanızla giriş yapın, sonra Ayarlar sayfasından Google hesabınızı bağlayın.",
   access_denied: "Google ile giriş iptal edildi.",
   state_mismatch: "Google ile giriş yarım kaldı. Tekrar deneyin.",
   email_does_not_match:

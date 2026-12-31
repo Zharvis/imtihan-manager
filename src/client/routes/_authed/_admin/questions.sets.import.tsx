@@ -12,6 +12,7 @@ import { Muted, PageHeader } from "../../../components/page.tsx";
 import { ColumnsCard, SourceFields } from "../../../components/source-fields.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { Card } from "../../../components/ui/card.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { Switch } from "../../../components/ui/switch.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
@@ -65,7 +66,7 @@ function ImportQuestionSets() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-wide className="flex flex-col gap-6">
       <AppLink to="/questions" search={{ place: placeId }}>
         Sorular
       </AppLink>
@@ -84,26 +85,28 @@ function ImportQuestionSets() {
           );
         }}
       >
-        <label className="flex items-center gap-2 self-start">
-          <Switch
-            checked={withAnswers}
-            disabled={save.isPending}
-            onCheckedChange={(checked) =>
-              change(() => setWithAnswers(checked))
+        <Card className="flex flex-col gap-4">
+          <label className="flex items-center gap-2 self-start">
+            <Switch
+              checked={withAnswers}
+              disabled={save.isPending}
+              onCheckedChange={(checked) =>
+                change(() => setWithAnswers(checked))
+              }
+            />
+            Cevaplar da var
+          </label>
+          <TextareaField
+            label="Soru seti listesi"
+            description={
+              withAnswers
+                ? "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir. Başlık satırı yoksa sütunlar 1. soru, 1. cevap, 2. soru, 2. cevap sırasıyla okunur; sıra farklıysa aşağıda değiştirebilirsiniz."
+                : "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir ve her sütunda bir soru vardır. Soru olmayan sütunları aşağıda değiştirebilirsiniz."
             }
+            rows={8}
+            {...textProps}
           />
-          Cevaplar da var
-        </label>
-        <TextareaField
-          label="Soru seti listesi"
-          description={
-            withAnswers
-              ? "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir. Başlık satırı yoksa sütunlar 1. soru, 1. cevap, 2. soru, 2. cevap sırasıyla okunur; sıra farklıysa aşağıda değiştirebilirsiniz."
-              : "Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Her satır bir settir ve her sütunda bir soru vardır. Soru olmayan sütunları aşağıda değiştirebilirsiniz."
-          }
-          rows={8}
-          {...textProps}
-        />
+        </Card>
         {list.columns.length > 0 && (
           <ColumnsCard {...headerProps}>
             {PLACE_LEVELS.map((level) => (
@@ -115,7 +118,7 @@ function ImportQuestionSets() {
                 {...sourceProps(level)}
               />
             ))}
-            <Muted>
+            <Muted className="col-span-full">
               {withAnswers
                 ? "Kalan sütunların ne olduğunu seçin. Sorular soldan sağa sıralanır; ilk cevap ilk sorunun, ikinci cevap ikinci sorunundur."
                 : "Kalan sütunların ne olduğunu seçin. Sorular soldan sağa sıralanır."}

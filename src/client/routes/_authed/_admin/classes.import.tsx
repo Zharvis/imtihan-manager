@@ -13,6 +13,7 @@ import { Muted, PageHeader } from "../../../components/page.tsx";
 import { ColumnsCard, SourceFields } from "../../../components/source-fields.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button } from "../../../components/ui/button.tsx";
+import { Card } from "../../../components/ui/card.tsx";
 import { Message } from "../../../components/ui/status.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
@@ -60,7 +61,7 @@ function ImportStudents() {
   const selected = classes.data?.find(({ id }) => id === classId);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-wide className="flex flex-col gap-6">
       {selected ? (
         <AppLink to="/classes/$classId" params={{ classId: selected.id }}>
           {selected.name}
@@ -84,32 +85,34 @@ function ImportStudents() {
           );
         }}
       >
-        <SelectField
-          label="Eklenecek sınıf"
-          items={[
-            { value: FROM_LIST, label: "Listedeki sınıf sütununu kullan" },
-            ...(classes.data ?? []).map(({ id, name }) => ({
-              value: id,
-              label: name,
-            })),
-          ]}
-          value={classId ?? FROM_LIST}
-          disabled={save.isPending}
-          onValueChange={(value) =>
-            navigate({
-              search: {
-                class: !value || value === FROM_LIST ? undefined : value,
-              },
-              replace: true,
-            })
-          }
-        />
-        <TextareaField
-          label="Öğrenci listesi"
-          description="Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Başlık satırı yoksa sütunlar ad, soyad, sınıf, numara (isteğe bağlı) sırasıyla okunur; sıra farklıysa aşağıda değiştirebilirsiniz. Numarası olmayan öğrencilere 4 karakterlik bir numara verilir. Elle yazarken sütunları virgülle ayırın."
-          rows={8}
-          {...textProps}
-        />
+        <Card className="flex flex-col gap-4">
+          <SelectField
+            label="Eklenecek sınıf"
+            items={[
+              { value: FROM_LIST, label: "Listedeki sınıf sütununu kullan" },
+              ...(classes.data ?? []).map(({ id, name }) => ({
+                value: id,
+                label: name,
+              })),
+            ]}
+            value={classId ?? FROM_LIST}
+            disabled={save.isPending}
+            onValueChange={(value) =>
+              navigate({
+                search: {
+                  class: !value || value === FROM_LIST ? undefined : value,
+                },
+                replace: true,
+              })
+            }
+          />
+          <TextareaField
+            label="Öğrenci listesi"
+            description="Excel ya da Google E-Tablolar’dan satırları kopyalayıp yapıştırın. Başlık satırı yoksa sütunlar ad, soyad, sınıf, numara (isteğe bağlı) sırasıyla okunur; sıra farklıysa aşağıda değiştirebilirsiniz. Numarası olmayan öğrencilere 4 karakterlik bir numara verilir. Elle yazarken sütunları virgülle ayırın."
+            rows={8}
+            {...textProps}
+          />
+        </Card>
         {list.columns.length > 0 && (
           <ColumnsCard {...headerProps}>
             {STUDENT_PARTS.map((part) => (

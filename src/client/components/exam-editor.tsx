@@ -1,35 +1,36 @@
 import { parseResponse } from "hono/client";
 import { useState } from "react";
-import { findOwner } from "../../shared/fixed-slots.ts";
-import {
-  countSlots,
-  HEADING_LENGTH,
-  MAX_SLOTS,
-} from "../../shared/schemas/exam.ts";
-import { SET_LENGTH } from "../../shared/schemas/question-set.ts";
+import { countSlots, MAX_SLOTS } from "../../shared/schemas/exam.ts";
 import { isFixed, isLinked } from "../../shared/slot-kinds.ts";
 import { api, request } from "../lib/api.ts";
 import { formatPoints } from "../lib/format.ts";
 import {
+  itemName,
+  type ItemDraft,
+  type LinkDraft,
+  type SectionDraft,
+  type SlotDraft,
+} from "../lib/exam-draft.ts";
+import {
+  ARCHIVED_NOTE,
   examProblemText,
   linkList,
   slotList,
-  slotRange,
 } from "../lib/labels.ts";
 import { moveItem } from "../lib/list.ts";
 import { useOrgMutation } from "../lib/organization.ts";
 import type { ArchivableQuestion, BankSet, Place } from "../lib/places.ts";
 import {
   NEW_SLOT_POINTS,
-  slotMaximum,
+  slotsMaximum,
   withNumbers,
   type SlotPoints,
 } from "../lib/slots.ts";
 import { notBlank } from "../lib/validation.ts";
 import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
-import { SelectField, TextField } from "./fields.tsx";
-import { MoveButtons } from "./move-buttons.tsx";
+import { ItemRow } from "./exam-slots.tsx";
+import { TextField } from "./fields.tsx";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -38,39 +39,17 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "./ui/alert-dialog.tsx";
-import { Checkbox, CheckboxGroup } from "./ui/checkbox.tsx";
+import { Card, CardBand, CardTitle } from "./ui/card.tsx";
+import { CheckboxChip, CheckboxGroup } from "./ui/checkbox.tsx";
 import { FieldLegend, FieldSet } from "./ui/field.tsx";
-import { Badge, Message } from "./ui/status.tsx";
+import { cn } from "./ui/cn.ts";
+import { PlusIcon } from "./ui/icons.tsx";
+import { Message } from "./ui/status.tsx";
 import { Muted, PageHeader } from "./page.tsx";
-import { SlotPointsFields } from "./slot-points.tsx";
+import { RowMenu } from "./row-menu.tsx";
+import { SlotColumns } from "./slot-row.tsx";
 import { QuestionPicker, type PickerRow } from "./question-picker.tsx";
 import { Button } from "./ui/button.tsx";
-
-interface SlotDraft extends SlotPoints {
-  id: string;
-  questionIds: string[];
-}
-
-/** Linked slots, which one question set fills. */
-interface LinkDraft {
-  id: string;
-  linkedPoints: SlotPoints[];
-  setIds: string[];
-}
-
-/** A fixed slot, which asks every student its heading. */
-interface FixedDraft extends SlotPoints {
-  id: string;
-  heading: string;
-}
-
-type ItemDraft = SlotDraft | LinkDraft | FixedDraft;
-
-interface SectionDraft {
-  id: string;
-  title: string;
-  slots: ItemDraft[];
-}
 
 interface ExamEditorProps {
   exam: {
@@ -91,13 +70,6 @@ const newId = () => `new-${newRows++}`;
 
 const NEW_LINK_LENGTH = 3;
 
-const slotNames = (section: number, slot: number) =>
-  `${section + 1}. bölüm, ${slot}. soru`;
-const itemName = (section: number, first: number, item: ItemDraft) =>
-  isLinked(item)
-    ? `${section + 1}. bölüm, ${slotRange(first, item.linkedPoints.length)} soru`
-    : slotNames(section, first);
-
 const savedPoints = ({ minPoints, maxPoints }: SlotPoints) => ({
   minPoints: minPoints ?? 0,
   maxPoints,
@@ -112,17 +84,6 @@ const savedSlot = (item: ItemDraft) =>
           ? { heading: item.heading }
           : { questionIds: item.questionIds }),
       };
-
-/** What a fixed slot belongs to, which follows from the order. */
-function ownerText(numbered: { slot: ItemDraft; first: number }[], index: number) {
-  const owner = findOwner(numbered, index, ({ slot }) => isFixed(slot));
-  if (!owner) return "Başka soruya bağlı değil.";
-  return isLinked(owner.slot)
-    ? `${slotRange(owner.first, owner.slot.linkedPoints.length)} sorulardaki sete bağlı.`
-    : `${owner.first}. soruya bağlı.`;
-}
-
-const ARCHIVED_NOTE = "arşivde, çekilmez";
 
 /** The active questions, and picked ones that are archived, to take out. */
 const questionRows = (
@@ -238,9 +199,7 @@ export function ExamEditor({
     )
     .find(({ slot }) => slot.id === pickingId);
 
-  const total = sections
-    .flatMap(({ slots }) => slots)
-    .reduce((sum, slot) => sum + slotMaximum(slot), 0);
+  const total = slotsMaximum(sections.flatMap(({ slots }) => slots));
   const isBusy = save.isPending || check.isPending || create.isPending;
   const warnings = check.data?.warnings ?? [];
   const slotWarnings = warnings.filter(
@@ -257,6 +216,7 @@ export function ExamEditor({
   return (
     <>
       <form
+        data-wide
         className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault();
@@ -271,191 +231,53 @@ export function ExamEditor({
         }}
       >
         <PageHeader title="Sınav taslağı">
-          <Muted>Toplam {formatPoints(total)} puan</Muted>
-        </PageHeader>
-        <TextField
-          label="Sınav adı"
-          value={title}
-          onValueChange={(value: string) => {
-            edited();
-            setTitle(value);
-          }}
-          {...notBlank}
-        />
-
-        <FieldSet>
-          <FieldLegend>Sınıflar</FieldLegend>
-          {classes.length === 0 && <Muted>Henüz sınıf yok.</Muted>}
-          <CheckboxGroup
-            className="flex flex-row flex-wrap gap-4"
-            value={classIds}
-            onValueChange={(value) => {
-              edited();
-              setClassIds(value);
-            }}
-          >
-            {classes.map(({ id, name }) => (
-              <label key={id} className="flex items-center gap-2">
-                <Checkbox value={id} />
-                <bdi>{name}</bdi>
-              </label>
-            ))}
-          </CheckboxGroup>
-        </FieldSet>
-
-        {sections.length > 0 && (
-          <Muted className="block max-w-prose">
-            En düşük puanı boş bırakırsanız 0 sayılır.
+          {/* The summary is far below there. */}
+          <Muted className="tabular-nums lg:hidden">
+            {formatPoints(total)} puan
           </Muted>
-        )}
-        {sections.map((section, sectionIndex) => {
-          const sectionName = `${sectionIndex + 1}. bölüm`;
-          const slotCount = countSlots(section.slots);
-          const numbered = withNumbers(section.slots);
-          const setSlots = (slots: ItemDraft[]) =>
-            updateSection(section.id, { slots });
-          const addSlot = (slot: ItemDraft) =>
-            setSlots([...section.slots, slot]);
-          return (
-            <FieldSet
-              key={section.id}
-              card
-            >
-              <FieldLegend>{sectionName}</FieldLegend>
+        </PageHeader>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <Card className="flex flex-col gap-4">
               <TextField
-                label={`${sectionName} adı`}
-                value={section.title}
-                onValueChange={(value: string) =>
-                  updateSection(section.id, { title: value })
-                }
+                label="Sınav adı"
+                value={title}
+                onValueChange={(value: string) => {
+                  edited();
+                  setTitle(value);
+                }}
                 {...notBlank}
               />
-              <ol
-                aria-label={`${sectionName} soruları`}
-                className="flex flex-col gap-4"
-              >
-                {numbered.map(({ slot, first }, slotIndex) => {
-                  const slotName = itemName(sectionIndex, first, slot);
-                  return (
-                    <li
-                      key={slot.id}
-                      className="flex flex-wrap items-end gap-x-4 gap-y-2"
-                    >
-                      {isLinked(slot) ? (
-                        <LinkFields
-                          name={slotName}
-                          section={sectionIndex}
-                          first={first}
-                          link={slot}
-                          sets={sets}
-                          maxLength={
-                            MAX_SLOTS - slotCount + slot.linkedPoints.length
-                          }
-                          onChange={(change) =>
-                            updateSlot(slot.id, () => ({ ...slot, ...change }))
-                          }
-                          onPick={() => openPicker(slot.id)}
-                        />
-                      ) : isFixed(slot) ? (
-                        <FixedFields
-                          name={slotName}
-                          slot={slot}
-                          owner={ownerText(numbered, slotIndex)}
-                          onChange={(change) =>
-                            updateSlot(slot.id, () => ({ ...slot, ...change }))
-                          }
-                        />
-                      ) : (
-                        <>
-                          <SlotPointsFields
-                            name={slotName}
-                            value={slot}
-                            onChange={(points) =>
-                              updateSlot(slot.id, () => ({ ...slot, ...points }))
-                            }
-                          />
-                          <div className="flex grow flex-wrap items-center gap-2">
-                            <Button onClick={() => openPicker(slot.id)}>
-                              Soru seç
-                              <span className="sr-only"> {slotName}</span>
-                            </Button>
-                            <PickedQuestions
-                              ids={slot.questionIds}
-                              questions={questions}
-                            />
-                          </div>
-                        </>
-                      )}
-                      <Button
-                        disabled={slotCount + countSlots([slot]) > MAX_SLOTS}
-                        onClick={() =>
-                          setSlots(
-                            section.slots.toSpliced(slotIndex + 1, 0, {
-                              ...slot,
-                              id: newId(),
-                            }),
-                          )
-                        }
-                      >
-                        Çoğalt<span className="sr-only"> {slotName}</span>
-                      </Button>
-                      <MoveButtons
-                        name={slotName}
-                        index={slotIndex}
-                        count={section.slots.length}
-                        onMove={(to) =>
-                          setSlots(moveItem(section.slots, slotIndex, to))
-                        }
-                        onRemove={() =>
-                          setSlots(
-                            section.slots.filter(({ id }) => id !== slot.id),
-                          )
-                        }
-                      />
-                    </li>
-                  );
-                })}
-              </ol>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  disabled={slotCount >= MAX_SLOTS}
-                  onClick={() =>
-                    addSlot({ id: newId(), ...NEW_SLOT_POINTS, questionIds: [] })
-                  }
+              <FieldSet>
+                <FieldLegend className="font-medium">Sınıflar</FieldLegend>
+                {classes.length === 0 && <Muted>Henüz sınıf yok.</Muted>}
+                <CheckboxGroup
+                  className="flex flex-row flex-wrap gap-2"
+                  value={classIds}
+                  onValueChange={(value) => {
+                    edited();
+                    setClassIds(value);
+                  }}
                 >
-                  Soru sırası ekle
-                  <span className="sr-only"> {sectionName}</span>
-                </Button>
-                <Button
-                  disabled={slotCount + NEW_LINK_LENGTH > MAX_SLOTS}
-                  onClick={() =>
-                    addSlot({
-                      id: newId(),
-                      linkedPoints: Array<SlotPoints>(NEW_LINK_LENGTH).fill(
-                        NEW_SLOT_POINTS,
-                      ),
-                      setIds: [],
-                    })
-                  }
-                >
-                  Soru seti için sıra ekle
-                  <span className="sr-only"> {sectionName}</span>
-                </Button>
-                <Button
-                  disabled={slotCount >= MAX_SLOTS}
-                  onClick={() =>
-                    addSlot({ id: newId(), ...NEW_SLOT_POINTS, heading: "" })
-                  }
-                >
-                  Sabit soru ekle
-                  <span className="sr-only"> {sectionName}</span>
-                </Button>
-              </div>
-              <MoveButtons
-                name={sectionName}
-                caption="Bölümün tamamı:"
+                  {classes.map(({ id, name }) => (
+                    <CheckboxChip key={id} value={id}>
+                      <bdi>{name}</bdi>
+                    </CheckboxChip>
+                  ))}
+                </CheckboxGroup>
+              </FieldSet>
+            </Card>
+
+            {sections.map((section, sectionIndex) => (
+              <SectionCard
+                key={section.id}
                 index={sectionIndex}
                 count={sections.length}
+                section={section}
+                questions={questions}
+                sets={sets}
+                onChange={(change) => updateSection(section.id, change)}
+                onPick={openPicker}
                 onMove={(to) =>
                   changeSections(moveItem(sections, sectionIndex, to))
                 }
@@ -463,45 +285,84 @@ export function ExamEditor({
                   changeSections(sections.filter(({ id }) => id !== section.id))
                 }
               />
-            </FieldSet>
-          );
-        })}
-        <Button
-          className="self-start"
-          onClick={() =>
-            changeSections([
-              ...sections,
-              { id: newId(), title: `Bölüm ${sections.length + 1}`, slots: [] },
-            ])
-          }
-        >
-          Bölüm ekle
-        </Button>
+            ))}
+            <Button
+              variant="quiet"
+              className="self-start"
+              onClick={() =>
+                changeSections([
+                  ...sections,
+                  {
+                    id: newId(),
+                    title: `Bölüm ${sections.length + 1}`,
+                    slots: [],
+                  },
+                ])
+              }
+            >
+              <PlusIcon />
+              Bölüm ekle
+            </Button>
+          </div>
 
-        {check.data && check.data.problems.length > 0 && (
-          <Message status="danger" role="alert">
-            <p>Sınavı oluşturmak için şunları giderin:</p>
-            <ul className="list-inside list-disc">
-              {check.data.problems.map((problem) => (
-                <li key={JSON.stringify(problem)}>{examProblemText(problem)}</li>
-              ))}
-            </ul>
-          </Message>
-        )}
-        <ErrorMessage error={save.error ?? check.error ?? create.error} />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={isBusy}>
-            Taslağı kaydet
-          </Button>
-          <Button
-            type="submit"
-            variant="solid"
-            data-action="create"
-            disabled={isBusy}
+          <Card
+            aria-label="Özet"
+            className="flex flex-col gap-4 lg:sticky lg:top-6 lg:max-h-[calc(100svh-3rem)] lg:overflow-y-auto"
           >
-            Sınavı oluştur
-          </Button>
-          {save.isSuccess && <span role="status" className="text-(--ui-muted-foreground)">Taslak kaydedildi.</span>}
+            <p className="flex items-baseline justify-between gap-2">
+              Toplam{" "}
+              <strong className="text-lg font-semibold tabular-nums">
+                {formatPoints(total)} puan
+              </strong>
+            </p>
+            {sections.length > 0 && (
+              <ol
+                aria-label="Bölümler"
+                className="flex flex-col gap-2 border-t border-(--ui-border) pt-4"
+              >
+                {sections.map(({ id, title, slots }) => (
+                  <li key={id} className="flex justify-between gap-3">
+                    <bdi className="min-w-0 wrap-anywhere">{title}</bdi>
+                    <Muted className="shrink-0 tabular-nums">
+                      {sectionSummary(slots)}
+                    </Muted>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {check.data && check.data.problems.length > 0 && (
+              <Message status="danger" role="alert">
+                <p>Sınavı oluşturmak için şunları giderin:</p>
+                <ul className="mt-1 list-outside list-disc ps-4">
+                  {check.data.problems.map((problem) => (
+                    <li key={JSON.stringify(problem)}>
+                      {examProblemText(problem)}
+                    </li>
+                  ))}
+                </ul>
+              </Message>
+            )}
+            <ErrorMessage error={save.error ?? check.error ?? create.error} />
+            <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
+              {/* First, so that Enter in a field saves and doesn't create. */}
+              <Button type="submit" disabled={isBusy}>
+                Taslağı kaydet
+              </Button>
+              <Button
+                type="submit"
+                variant="solid"
+                data-action="create"
+                disabled={isBusy}
+              >
+                Sınavı oluştur
+              </Button>
+              {save.isSuccess && (
+                <Muted role="status" className="lg:text-center">
+                  Taslak kaydedildi.
+                </Muted>
+              )}
+            </div>
+          </Card>
         </div>
 
         <AlertDialog open={confirming} onOpenChange={setConfirming}>
@@ -571,139 +432,145 @@ export function ExamEditor({
   );
 }
 
-function FixedFields({
-  name,
-  slot,
-  owner,
-  onChange,
-}: {
-  name: string;
-  slot: FixedDraft;
-  /** What it belongs to, as a sentence. */
-  owner: string;
-  onChange: (change: Partial<FixedDraft>) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={`${name}: sabit soru`}
-      className="flex w-full flex-col gap-2"
-    >
-      <TextField
-        label={`${name} başlığı`}
-        description={`Sabit soru: her öğrenciye aynısı sorulur. ${owner}`}
-        maxLength={HEADING_LENGTH}
-        value={slot.heading}
-        onValueChange={(heading: string) => onChange({ heading })}
-      />
-      <SlotPointsFields name={name} value={slot} onChange={onChange} />
-    </div>
-  );
+const sectionSummary = (slots: ItemDraft[]) =>
+  `${countSlots(slots)} soru · ${formatPoints(slotsMaximum(slots))} puan`;
+
+interface SectionCardProps {
+  index: number;
+  count: number;
+  section: SectionDraft;
+  questions: ArchivableQuestion[];
+  sets: BankSet[];
+  onChange: (change: Partial<SectionDraft>) => void;
+  /** Opens the bank for the slot with this ID. */
+  onPick: (id: string) => void;
+  onMove: (to: number) => void;
+  onRemove: () => void;
 }
 
-function LinkFields({
-  name,
+function SectionCard({
+  index,
+  count,
   section,
-  first,
-  link,
+  questions,
   sets,
-  maxLength,
   onChange,
   onPick,
-}: {
-  name: string;
-  section: number;
-  /** The number of the first of its questions in the section. */
-  first: number;
-  link: LinkDraft;
-  sets: BankSet[];
-  /** As many as the section still has room for. */
-  maxLength: number;
-  onChange: (change: Partial<LinkDraft>) => void;
-  onPick: () => void;
-}) {
-  const { linkedPoints } = link;
-  const picks = new Set(link.setIds);
-  const picked = sets.filter(({ id }) => picks.has(id));
-  const active = picked.filter(({ archived }) => !archived);
-  const archived = picked.length - active.length;
-  const misfits = picked.filter(({ length }) => length !== linkedPoints.length);
-  const lengths = Math.min(SET_LENGTH.max, maxLength) - SET_LENGTH.min + 1;
+  onMove,
+  onRemove,
+}: SectionCardProps) {
+  const { slots } = section;
+  const name = `${index + 1}. bölüm`;
+  const slotCount = countSlots(slots);
+  const numbered = withNumbers(slots);
+  const setSlots = (next: ItemDraft[]) => onChange({ slots: next });
+  const addSlot = (slot: ItemDraft) => setSlots([...slots, slot]);
+  const forSection = <span className="sr-only"> {name}</span>;
   return (
-    <div
-      role="group"
-      aria-label={`${name}: soru seti`}
-      className="flex w-full flex-col gap-2"
-    >
-      <div className="flex">
-        <SelectField
-          label={`${name}: setteki soru sayısı`}
-          items={Array.from({ length: lengths }, (_, index) => {
-            const value = String(index + SET_LENGTH.min);
-            return { value, label: value };
-          })}
-          value={String(linkedPoints.length)}
-          onValueChange={(value) =>
-            value &&
-            onChange({
-              linkedPoints: Array.from(
-                { length: Number(value) },
-                (_, index) => linkedPoints[index] ?? NEW_SLOT_POINTS,
+    <Card size="flush" aria-label={name}>
+      <CardBand>
+        <CardTitle className="shrink-0">{name}</CardTitle>
+        <div className="min-w-0 grow">
+          <TextField
+            label={`${name} adı`}
+            visibleLabel={null}
+            value={section.title}
+            onValueChange={(title: string) => onChange({ title })}
+            {...notBlank}
+          />
+        </div>
+        <span className="shrink-0 tabular-nums text-(--ui-muted-foreground) max-sm:hidden">
+          {sectionSummary(slots)}
+        </span>
+        <RowMenu
+          name={name}
+          index={index}
+          count={count}
+          onMove={onMove}
+          onRemove={onRemove}
+        />
+      </CardBand>
+      {slots.length === 0 ? (
+        <p className="px-4 pt-4 text-(--ui-muted-foreground)">
+          Bu bölümde henüz soru yok.
+        </p>
+      ) : (
+        <>
+          <SlotColumns />
+          <ol
+            aria-label={`${name} soruları`}
+            className="divide-y divide-(--ui-border) *:py-3"
+          >
+            {numbered.map(({ slot }, slotIndex) => (
+              <li key={slot.id}>
+                <ItemRow
+                  section={index}
+                  numbered={numbered}
+                  index={slotIndex}
+                  questions={questions}
+                  sets={sets}
+                  room={MAX_SLOTS - slotCount}
+                  onChange={(next) => setSlots(slots.with(slotIndex, next))}
+                  onPick={() => onPick(slot.id)}
+                  onMove={(to) => setSlots(moveItem(slots, slotIndex, to))}
+                  onDuplicate={() =>
+                    setSlots(
+                      slots.toSpliced(slotIndex + 1, 0, { ...slot, id: newId() }),
+                    )
+                  }
+                  onRemove={() => setSlots(slots.toSpliced(slotIndex, 1))}
+                />
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      <div
+        className={cn(
+          "flex flex-wrap gap-1 px-1 py-2",
+          slots.length > 0 && "border-t border-(--ui-border)",
+        )}
+      >
+        <Button
+          variant="quiet"
+          disabled={slotCount >= MAX_SLOTS}
+          onClick={() =>
+            addSlot({ id: newId(), ...NEW_SLOT_POINTS, questionIds: [] })
+          }
+        >
+          <PlusIcon />
+          Soru sırası ekle
+          {forSection}
+        </Button>
+        <Button
+          variant="quiet"
+          disabled={slotCount + NEW_LINK_LENGTH > MAX_SLOTS}
+          onClick={() =>
+            addSlot({
+              id: newId(),
+              linkedPoints: Array<SlotPoints>(NEW_LINK_LENGTH).fill(
+                NEW_SLOT_POINTS,
               ),
+              setIds: [],
             })
           }
-        />
-      </div>
-      {linkedPoints.map((points, index) => (
-        <SlotPointsFields
-          // The points belong to the position, not to a question.
-          key={index}
-          name={slotNames(section, first + index)}
-          value={points}
-          onChange={(value) =>
-            onChange({ linkedPoints: linkedPoints.with(index, value) })
-          }
-        />
-      ))}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={onPick}>
-          Soru seti seç<span className="sr-only"> {name}</span>
+        >
+          <PlusIcon />
+          Soru seti için sıra ekle
+          {forSection}
         </Button>
-        <Muted className="min-w-0 wrap-anywhere">
-          {active.length === 1 ? (
-            <bdi>{active[0]!.text}</bdi>
-          ) : (
-            `${active.length} soru seti seçili`
-          )}
-          {archived > 0 && ` · ${archived} arşivlenmiş set çekilmez`}
-        </Muted>
-        {misfits.length > 0 && (
-          <Badge status="warning">{misfits.length} set uymuyor</Badge>
-        )}
+        <Button
+          variant="quiet"
+          disabled={slotCount >= MAX_SLOTS}
+          onClick={() =>
+            addSlot({ id: newId(), ...NEW_SLOT_POINTS, heading: "" })
+          }
+        >
+          <PlusIcon />
+          Sabit soru ekle
+          {forSection}
+        </Button>
       </div>
-    </div>
-  );
-}
-
-function PickedQuestions({
-  ids,
-  questions,
-}: {
-  ids: string[];
-  questions: ArchivableQuestion[];
-}) {
-  const picks = new Set(ids);
-  const picked = questions.filter(({ id }) => picks.has(id));
-  const active = picked.filter(({ archived }) => !archived);
-  const archived = picked.length - active.length;
-  return (
-    <Muted className="min-w-0 wrap-anywhere">
-      {active.length === 1 ? (
-        <bdi>{active[0]!.text}</bdi>
-      ) : (
-        `${active.length} soru seçili`
-      )}
-      {archived > 0 && ` · ${archived} arşivlenmiş soru çekilmez`}
-    </Muted>
+    </Card>
   );
 }

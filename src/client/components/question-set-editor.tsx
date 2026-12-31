@@ -22,11 +22,16 @@ import {
 import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
 import { TextField } from "./fields.tsx";
-import { MoveButtons } from "./move-buttons.tsx";
-import { SectionTitle } from "./page.tsx";
 import { PlaceSelect } from "./question-browser.tsx";
-import { CriteriaHint, QuestionContentFields } from "./question-content.tsx";
+import {
+  CriteriaFields,
+  CriteriaHint,
+  QuestionContentFields,
+} from "./question-content.tsx";
+import { RowMenu } from "./row-menu.tsx";
 import { Button } from "./ui/button.tsx";
+import { Card, CardBand, CardTitle } from "./ui/card.tsx";
+import { PlusIcon } from "./ui/icons.tsx";
 
 interface QuestionSetEditorProps {
   set: {
@@ -116,71 +121,78 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
       }}
     >
       <ErrorMessage error={places.error} />
-      <PlaceSelect
-        places={places.data ?? []}
-        value={placeId}
-        onValueChange={(value) => {
-          unsavedRef.current = true;
-          setPlaceId(value);
-        }}
-      />
-      <TextField
-        label="Setin adı (isteğe bağlı)"
-        description="Boş bırakırsanız set ilk sorusuyla gösterilir."
-        autoComplete="off"
-        maxLength={200}
-        value={title}
-        onValueChange={(value: string) => {
-          unsavedRef.current = true;
-          setTitle(value);
-        }}
-      />
+      <Card className="flex flex-col gap-4">
+        <PlaceSelect
+          places={places.data ?? []}
+          value={placeId}
+          onValueChange={(value) => {
+            unsavedRef.current = true;
+            setPlaceId(value);
+          }}
+        />
+        <TextField
+          label="Setin adı (isteğe bağlı)"
+          description="Boş bırakırsanız set ilk sorusuyla gösterilir."
+          autoComplete="off"
+          maxLength={200}
+          value={title}
+          onValueChange={(value: string) => {
+            unsavedRef.current = true;
+            setTitle(value);
+          }}
+        />
+      </Card>
       <CriteriaHint />
 
       {questions.map((question, index) => {
         const name = `${index + 1}. soru`;
+        const change = (content: QuestionContent) =>
+          changeQuestions(
+            questions.map((other) =>
+              other.key === question.key ? { ...other, ...content } : other,
+            ),
+          );
         return (
-          <section
-            key={question.key}
-            aria-label={name}
-            className="flex flex-col gap-4 border-t border-(--ui-border) pt-6"
-          >
-            <SectionTitle>{name}</SectionTitle>
-            <QuestionContentFields
-              name={name}
-              isSaved={question.id !== undefined}
-              value={question}
-              onChange={(content) =>
-                changeQuestions(
-                  questions.map((other) =>
-                    other.key === question.key
-                      ? { ...other, ...content }
-                      : other,
-                  ),
-                )
-              }
-            />
-            <MoveButtons
-              name={name}
-              caption="Sorunun tamamı:"
-              index={index}
-              count={questions.length}
-              removeDisabled={questions.length <= SET_LENGTH.min}
-              onMove={(to) => changeQuestions(moveItem(questions, index, to))}
-              onRemove={() =>
-                changeQuestions(
-                  questions.filter(({ key }) => key !== question.key),
-                )
-              }
-            />
-          </section>
+          <Card key={question.key} size="flush" aria-label={name}>
+            <CardBand className="justify-between">
+              <CardTitle>{name}</CardTitle>
+              <RowMenu
+                name={name}
+                index={index}
+                count={questions.length}
+                removeDisabled={questions.length <= SET_LENGTH.min}
+                onMove={(to) => changeQuestions(moveItem(questions, index, to))}
+                onRemove={() =>
+                  changeQuestions(
+                    questions.filter(({ key }) => key !== question.key),
+                  )
+                }
+              />
+            </CardBand>
+            <div className="flex flex-col gap-4 p-4">
+              <QuestionContentFields
+                name={name}
+                isSaved={question.id !== undefined}
+                value={question}
+                onChange={change}
+              />
+            </div>
+            <div className="border-t border-(--ui-border)">
+              <h3 className="px-4 pt-3 text-sm font-semibold">
+                Ölçütler (isteğe bağlı)
+              </h3>
+              <CriteriaFields name={name} value={question} onChange={change} />
+            </div>
+          </Card>
         );
       })}
       <Button
+        variant="quiet"
         className="self-start"
         disabled={questions.length >= SET_LENGTH.max}
         onClick={() => changeQuestions([...questions, emptyQuestion()])}
       >
+        <PlusIcon />
         Sete soru ekle
       </Button>
 

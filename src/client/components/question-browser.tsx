@@ -13,6 +13,7 @@ import {
 import { SearchSelectField, TextField } from "./fields.tsx";
 import { Muted } from "./page.tsx";
 import { Button } from "./ui/button.tsx";
+import { Card } from "./ui/card.tsx";
 import { cn } from "./ui/cn.ts";
 import {
   Tree,
@@ -33,8 +34,12 @@ interface QuestionBrowserProps {
   onSearchChange: (search: string) => void;
   /** What the list holds. A question unless told otherwise. */
   noun?: string;
+  /** Puts the tree on a white panel, straight on the page. A dialog is one already. */
+  surface?: boolean;
   /** Shown under the tree. */
   treeActions?: ReactNode;
+  /** Shown beside the search box. */
+  filters?: ReactNode;
   children: ReactNode;
 }
 
@@ -47,7 +52,9 @@ export function QuestionBrowser({
   search,
   onSearchChange,
   noun = "soru",
+  surface,
   treeActions,
+  filters,
   children,
 }: QuestionBrowserProps) {
   // Only matters on narrow screens, where the tree is folded away.
@@ -60,6 +67,8 @@ export function QuestionBrowser({
       ? "Tüm sorular"
       : placePath(places, filter === UNCATEGORIZED ? null : filter);
 
+  const Frame = surface ? Card : "div";
+
   return (
     <div className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-3">
@@ -70,7 +79,7 @@ export function QuestionBrowser({
         >
           Konular: {current}
         </Button>
-        <div className={cn("flex-col gap-3 md:flex", open ? "flex" : "hidden")}>
+        <Frame className={cn("flex-col md:flex", open ? "flex" : "hidden", surface && "p-2")}>
           <Tree
             aria-label="Alanlar, dersler ve konular"
             value={filter}
@@ -90,17 +99,26 @@ export function QuestionBrowser({
             />
             <PlaceRows places={places} parentId={null} count={count} noun={noun} />
           </Tree>
-          {treeActions}
-        </div>
+          {treeActions && (
+            <div className="mt-2 border-t border-(--ui-border) pt-2">
+              {treeActions}
+            </div>
+          )}
+        </Frame>
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        <TextField
-          label="Soru ara"
-          type="search"
-          autoComplete="off"
-          value={search}
-          onValueChange={(value: string) => onSearchChange(value)}
-        />
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+          <div className="grow basis-60">
+            <TextField
+              label="Soru ara"
+              type="search"
+              autoComplete="off"
+              value={search}
+              onValueChange={(value: string) => onSearchChange(value)}
+            />
+          </div>
+          {filters && <div>{filters}</div>}
+        </div>
         {children}
       </div>
     </div>

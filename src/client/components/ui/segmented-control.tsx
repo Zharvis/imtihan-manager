@@ -17,6 +17,7 @@ export function SegmentedControl({
   );
 }
 
+// Neutral, because it also shows scores, which must never look good or bad.
 // The item is filled itself, not by the sliding indicator, so a score shows at once.
 export function SegmentedControlItem({
   className,
@@ -26,7 +27,7 @@ export function SegmentedControlItem({
     <ItemPrimitive
       className={cn(
         fieldClass,
-        "tabular-nums outline-offset-1 focus-visible:z-2 hover:not-data-checked:not-data-disabled:bg-(--ui-background) data-checked:bg-(--ui-primary) data-checked:text-(--ui-primary-foreground)",
+        "tabular-nums outline-offset-1 focus-visible:z-2 hover:not-data-checked:not-data-disabled:bg-(--ui-background) data-checked:bg-(--ui-foreground) data-checked:text-(--ui-background)",
         className,
       )}
       {...props}

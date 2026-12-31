@@ -4,12 +4,15 @@ import { fillNumber, type NumberRange } from "../../../../shared/number-question
 import { isFixed, isLinked } from "../../../../shared/slot-kinds.ts";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
-import { Muted, PageHeader, SectionTitle } from "../../../components/page.tsx";
+import { Muted, PageHeader } from "../../../components/page.tsx";
+import { CreatedSlot, SlotNumber } from "../../../components/slot-row.tsx";
+import { Card, CardBand, CardTitle } from "../../../components/ui/card.tsx";
+import { Badge } from "../../../components/ui/status.tsx";
 import { formatPointRange, formatPoints, joinNames } from "../../../lib/format.ts";
-import { slotRange } from "../../../lib/labels.ts";
+import { ARCHIVED_NOTE, slotRange } from "../../../lib/labels.ts";
 import { useOrganization } from "../../../lib/organization.ts";
 import { bankQuestion, bankSet } from "../../../lib/places.ts";
-import { slotMaximum, withNumbers } from "../../../lib/slots.ts";
+import { slotsMaximum, withNumbers } from "../../../lib/slots.ts";
 import {
   classesQuery,
   examQuery,
@@ -92,64 +95,71 @@ function ExamPage() {
   }
 
   const { title, classIds, sections } = exam.data;
-  const total = sections
-    .flatMap(({ slots }) => slots)
-    .reduce((sum, slot) => sum + slotMaximum(slot), 0);
+  const total = slotsMaximum(sections.flatMap(({ slots }) => slots));
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={title}>
-        <Muted>Oluşturuldu · {formatPoints(total)} puan</Muted>
+        <Badge status="success">Oluşturuldu</Badge>
+        <Muted className="tabular-nums">{formatPoints(total)} puan</Muted>
       </PageHeader>
-      <p>
-        {exam.data.archivedAt
-          ? "Bu sınav arşivde: yeniden yapılamaz ve düzenlenemez."
-          : "Bu sınav görevlilere açık ve artık düzenlenemez."}
-      </p>
-      <p>
-        Sınıflar:{" "}
-        {joinNames(
-          classes.data
-            .filter(({ id }) => classIds.includes(id))
-            .map(({ name }) => name),
-          ", ",
-        )}
-      </p>
+      <Card className="flex flex-col gap-2">
+        <p>
+          {exam.data.archivedAt
+            ? "Bu sınav arşivde: yeniden yapılamaz ve düzenlenemez."
+            : "Bu sınav görevlilere açık ve artık düzenlenemez."}
+        </p>
+        <p>
+          <Muted>Sınıflar:</Muted>{" "}
+          {joinNames(
+            classes.data
+              .filter(({ id }) => classIds.includes(id))
+              .map(({ name }) => name),
+            ", ",
+          )}
+        </p>
+      </Card>
       {sections.map((section) => (
-        <section key={section.id} className="flex flex-col gap-2">
-          <SectionTitle>
-            <bdi>{section.title}</bdi>
-          </SectionTitle>
-          <ol className="flex flex-col gap-3">
+        <Card key={section.id} size="flush">
+          <CardBand className="justify-between">
+            <CardTitle>
+              <bdi>{section.title}</bdi>
+            </CardTitle>
+          </CardBand>
+          <ol className="divide-y divide-(--ui-border)">
             {withNumbers(section.slots).map(({ slot, first }) =>
               isLinked(slot) ? (
                 <LinkedSlots key={slot.id} slot={slot} first={first} />
               ) : isFixed(slot) ? (
-                <li key={slot.id} className="wrap-anywhere">
-                  {first}. soru{" "}
-                  <Muted>{createdRange(slot)} puan · sabit soru</Muted>
-                  <br />
+                <CreatedSlot
+                  key={slot.id}
+                  number={<SlotNumber first={first} />}
+                  label={`${first}. soru`}
+                  facts={`${createdRange(slot)} puan · sabit soru`}
+                >
                   <bdi>{slot.heading}</bdi>
-                </li>
+                </CreatedSlot>
               ) : (
-                <li key={slot.id}>
-                  {first}. soru{" "}
-                  <Muted>
-                    {createdRange(slot)} puan ·{" "}
-                    {slot.questions.length} sorudan biri çekilir
-                  </Muted>
-                  <ul className="list-inside list-disc wrap-anywhere">
+                <CreatedSlot
+                  key={slot.id}
+                  number={<SlotNumber first={first} />}
+                  label={`${first}. soru`}
+                  facts={`${createdRange(slot)} puan · ${slot.questions.length} sorudan biri çekilir`}
+                >
+                  <ul className="flex flex-col gap-1">
                     {slot.questions.map((question) => (
                       <li key={question.id}>
                         <bdi>{fillNumber(question.text, question)}</bdi>
-                        {question.archived && <Muted> · arşivde, çekilmez</Muted>}
+                        {question.archived && (
+                          <Muted> · {ARCHIVED_NOTE}</Muted>
+                        )}
                       </li>
                     ))}
                   </ul>
-                </li>
+                </CreatedSlot>
               ),
             )}
           </ol>
-        </section>
+        </Card>
       ))}
     </div>
   );
@@ -178,19 +188,19 @@ function LinkedSlots({
   };
   first: number;
 }) {
+  const { length } = slot.linkedPoints;
   return (
-    <li>
-      {slotRange(first, slot.linkedPoints.length)} soru{" "}
-      <Muted>
-        {slot.linkedPoints.map(createdRange).join(" + ")}{" "}
-        puan · {slot.sets.length} soru setinden biri çekilir
-      </Muted>
-      <ul className="list-inside list-disc wrap-anywhere">
+    <CreatedSlot
+      number={<SlotNumber first={first} length={length} />}
+      label={`${slotRange(first, length)} soru`}
+      facts={`${slot.linkedPoints.map(createdRange).join(" + ")} puan · ${slot.sets.length} soru setinden biri çekilir`}
+    >
+      <ul className="flex flex-col gap-3">
         {slot.sets.map(({ id, title, archived, questions }) => (
           <li key={id}>
             {title ? <bdi>{title}</bdi> : "Adsız set"}
-            {archived && <Muted> · arşivde, çekilmez</Muted>}
-            <ol className="ml-6 list-inside list-decimal">
+            {archived && <Muted> · {ARCHIVED_NOTE}</Muted>}
+            <ol className="mt-1 flex list-outside list-decimal flex-col gap-1 ps-6 marker:text-(--ui-muted-foreground)">
               {questions.map((question) => (
                 <li key={question.id}>
                   <bdi>{fillNumber(question.text, question)}</bdi>
@@ -200,6 +210,6 @@ function LinkedSlots({
           </li>
         ))}
       </ul>
-    </li>
+    </CreatedSlot>
   );
 }

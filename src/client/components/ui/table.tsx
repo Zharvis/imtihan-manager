@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "./cn.ts";
+import { surfaceClass } from "./styles.ts";
 
 const numericClass = "text-end whitespace-nowrap tabular-nums";
 
@@ -13,7 +14,7 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className={cn(surfaceClass, "overflow-x-auto")}>
       <table aria-label={label} className="w-full border-collapse text-start">
         <thead>
           <tr>
@@ -22,7 +23,7 @@ export function Table({
                 key={column.label}
                 scope="col"
                 className={cn(
-                  "py-2 pr-4 font-medium text-(--ui-muted-foreground) last:pr-0",
+                  "bg-(--app-band) px-4 py-2.5 text-start font-medium text-(--ui-muted-foreground)",
                   column.numeric && numericClass,
                 )}
               >
@@ -45,7 +46,7 @@ export function TableCell({ numeric, className, ...props }: TableCellProps) {
   return (
     <td
       className={cn(
-        "border-t border-(--ui-border) py-2 pr-4 align-top last:pr-0",
+        "border-t border-(--ui-border) px-4 py-2.5 align-top",
         numeric && numericClass,
         className,
       )}

@@ -121,7 +121,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await heading("Sınav yap");
 
   expect(await readLabels(page)).toEqual(
-    expect.arrayContaining(["Kurum", "Sınıflar", "Sınav", "Öğrenci"]),
+    expect.arrayContaining(["Kurum", "Sınıflar", "Hesap"]),
   );
   await run(page, [["Sınıflar", "press"]]);
   await heading("Sınıflar");
@@ -221,6 +221,7 @@ test("an agent can use every page, and asks before it matters", async ({
 
   await run(page, [["Sorular", "press"]]);
   await heading("Sorular");
+  await run(page, [["Liste yapıştır", "press"]]);
   await run(page, [["Soru listesi yapıştır", "press"]]);
   await heading("Toplu soru ekle");
   await run(page, [["Soru listesi", "setValue", "Osmanlı\tKuruluş ne zaman?"]]);
@@ -260,6 +261,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await readLabels(page);
   await run(page, [["Sorular", "press"]]);
   await heading("Sorular");
+  await run(page, [["Liste yapıştır", "press"]]);
   await run(page, [["Soru seti listesi yapıştır", "press"]]);
   await heading("Toplu soru seti ekle");
   await run(page, [
@@ -308,7 +310,12 @@ test("an agent can use every page, and asks before it matters", async ({
     ["1. bölüm, 2–4. soru: setteki soru sayısı", "setValue", "2"],
   ]);
   await run(page, [
-    ["1. bölüm, 2. soru en yüksek puanı: 5", "press"],
+    ["1. bölüm, 2. soru en yüksek puanı: hazır değerler", "press", "5 puan"],
+  ]);
+  await expect(
+    page.getByLabel("1. bölüm, 2. soru en yüksek puanı", { exact: true }),
+  ).toHaveValue("5");
+  await run(page, [
     ["1. bölüm, 3. soru en yüksek puanı", "setValue", 1],
     ["Soru seti seç 1. bölüm, 2–3. soru", "press"],
   ]);
@@ -324,7 +331,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByText("Toplam 8 puan")).toBeVisible();
   await readLabels(page);
   // The rest of this test runs the exam without them.
-  await run(page, [["Kaldır 1. bölüm, 2–3. soru", "press"]]);
+  await run(page, [["Seçenekler 1. bölüm, 2–3. soru", "press", "Kaldır"]]);
   await run(page, [["Soru sırası ekle", "press"]]);
   await run(page, [
     ["1. bölüm, 2. soru en yüksek puanı", "setValue", 2],
@@ -362,10 +369,14 @@ test("an agent can use every page, and asks before it matters", async ({
 
   await run(page, [["Sınav yap", "press"]]);
   await heading("Sınav yap");
-  await run(page, [["Sınav", "setValue", "Tarih sözlüsü"]]);
-  await expect(page.getByRole("combobox", { name: "Öğrenci" })).toBeEnabled();
-  await run(page, [["Öğrenci", "setValue", "Deniz Arslan · 7-C · 12"]]);
-  await run(page, [["Sınavı başlat", "press"]]);
+  // The only exam is picked by itself, and the class is sorted by name.
+  await expect(page.getByRole("heading", { name: "Tarih sözlüsü" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Başlat Ece Kurt" }),
+  ).toBeVisible();
+  await readLabels(page);
+  await run(page, [["Sonrakine geç", "press"]]);
+  await run(page, [["Başlat Deniz Arslan", "press"]]);
   await heading("Deniz Arslan");
   await expect(page.getByLabel("Not")).toBeVisible();
   const asked = prompts.length;
@@ -429,12 +440,17 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["Sınavı bitir", "press"]]);
   await run(page, [["Evet, bitir", "press"]]);
   expect(prompts).toHaveLength(asked + 3);
-  await expect(page.getByText("Bitti")).toBeVisible();
+  // Finishing leads back to the main page.
+  await heading("Sınav yap");
   await readLabels(page);
 
   await run(page, [["Sonuçlar", "press"]]);
   await heading("Sonuçlar");
   await expect(page.getByRole("table")).toBeVisible();
+  await readLabels(page);
+
+  await run(page, [["Tarih sözlüsü , Deniz Arslan", "press"]]);
+  await expect(page.getByText("Bitti")).toBeVisible();
   await readLabels(page);
 
   await run(page, [["Deniz Arslan", "press"]]);
@@ -449,6 +465,19 @@ test("an agent can use every page, and asks before it matters", async ({
   await heading("Soruyu düzenle");
   await expect(page.getByLabel("Soru metni")).toBeVisible();
   await readLabels(page);
+
+  await run(page, [["Hesap", "press"]]);
+  await run(page, [["Ayarlar", "press"]]);
+  await heading("Ayarlar");
+  await readLabels(page);
+  await run(page, [
+    ["Ad soyad", "setValue", "Umut Ak"],
+    ["Kaydet", "press"],
+  ]);
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await run(page, [["Tema", "setValue", "Koyu"]]);
+  await expect(page.getByRole("radio", { name: "Koyu" })).toBeChecked();
+  await run(page, [["Tema", "setValue", "Açık"]]);
 
   // Inviting needs a person too, and the link lets anyone in, so it's redacted.
   await run(page, [["Üyeler", "press"]]);

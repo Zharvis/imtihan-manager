@@ -145,7 +145,8 @@ export function QuestionPicker({
                       }
                     />
                     <span className="min-w-0 wrap-anywhere">
-                      <bdi>{text}</bdi> <Muted>
+                      <bdi>{text}</bdi>{" "}
+                      <Muted className="block text-xs">
                         {placePath(places, placeId)}
                         {note && ` · ${note}`}
                       </Muted>
