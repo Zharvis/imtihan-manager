@@ -59,6 +59,10 @@ const act = (page: Page, steps: [string, string, ...unknown[]][]) =>
 // close. Nothing has run yet when the first step finds its control out of reach.
 const outOfReach = /^No component | is behind /;
 
+/**
+ * Takes `[ref, action, ...args]`. Choose from a menu in one step, by pressing its
+ * button with the item's text: `["Seçenekler Ali", "press", "Kaldır"]`.
+ */
 async function run(page: Page, steps: [string, string, ...unknown[]][]) {
   const deadline = Date.now() + 5_000;
   let result = await act(page, steps);

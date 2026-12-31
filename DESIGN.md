@@ -208,7 +208,7 @@ Don't use weights below 400 or above 700.
 
 ## Space, shape and depth
 
-- **Spacing** is in 4px steps. Use 8px (`gap-2`) within a group, 16px (`gap-4`) between fields and inside cards, and 24px (`gap-6`) between sections. Between the header and the page there are 16px, 24px from `sm` and 32px from `lg`. The next student's card takes `size="large"`, which has 20, 24 and 32px inside.
+- **Spacing** is in 4px steps. Use 8px (`gap-2`) within a group, 16px (`gap-4`) between fields and inside cards, and 24px (`gap-6`) between sections. Between the header and the page there are 16px, 24px from `sm` and 32px from `lg`. The card on the sign-in pages takes `size="medium"`, which has 24px inside. The next student's card takes `size="large"`, which has 20, 24 and 32px inside.
 - **Page width** is `max-w-4xl`, centered, with 16px side padding, or 24px from `sm`. A page with a wide table (results, pasting a list) and the exam draft ask for `max-w-5xl` with `data-wide`, the main page for `max-w-6xl` with `data-widest`. The header spans the window. Sign-in pages use `max-w-sm`.
 - **Corners**: `--ui-radius` is 6px, for controls. Cards and dialogs use 1.5 times that, 9px. Only badges, avatars and switches are fully round.
 - **Depth**: page, then card (background and border), then popup (background, border and `--ui-shadow`). Shadows are neutral. Never put a card inside a card.
@@ -230,7 +230,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 
 - **Missing a component?** Wrap it in `ui/` first, with only the parts and variants the app needs, then use the wrapper.
 - **How a wrapper is styled.** ui-sdk's `web.css` gives the base look from the tokens. The wrapper adds only what differs, in Tailwind, with `cva` for variants. Classes that several wrappers share are in `src/client/components/ui/styles.ts`.
-- **`className` on a wrapper is for layout**, like width or alignment. A new look is a new variant.
+- **`className` on a wrapper is for layout**, like width or alignment. A new look is a new variant. `pnpm lint` checks this.
 - **Forms** use the labelled fields in `src/client/components/fields.tsx`, which put the wrappers together with labels and Turkish errors.
 
 - **Buttons.** At most one solid button (`variant="solid"`) per view: the main action. Others keep the default outline. `destructive` is for the button that confirms a destructive action; the button that opens the confirmation stays outlined, or quiet in a list row. Labels are verbs: "Sınavı bitir".
@@ -286,7 +286,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 The interface is Turkish and stays left to right. What people type can be Arabic, so it follows its own direction:
 
 - **Text on its own**, like a question or a model answer: `WrittenText` in `src/client/components/page.tsx`. Arabic starts at the right edge. For a table cell, put `dir="auto"` on it.
-- **Text inside a line**, like a name, a title or a question before its place: wrap it in `<bdi>`, so it can't reorder what's around it.
+- **Text inside a line**, like a name, a title or a question before its place: wrap it in `<bdi>`, so it can't reorder what's around it. `pnpm lint` finds the plain cases, not text built in code.
 - **Names joined into a string**, as in a select's options: `joinNames` in `src/client/lib/format.ts`. A place's path always reads from the field on the left.
 - **Fields** do this by themselves: `Input` and `Textarea` have `dir="auto"`.
 - Align with `text-start` and `text-end`, never `text-left` or `text-right`.

@@ -249,7 +249,7 @@ export function ExamEditor({
                 {...notBlank}
               />
               <FieldSet>
-                <FieldLegend className="font-medium">Sınıflar</FieldLegend>
+                <FieldLegend label>Sınıflar</FieldLegend>
                 {classes.length === 0 && <Muted>Henüz sınıf yok.</Muted>}
                 <CheckboxGroup
                   className="flex flex-row flex-wrap gap-2"

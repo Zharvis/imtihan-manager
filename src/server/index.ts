@@ -7,7 +7,7 @@ import { env } from "./env.js";
 const app = createApp({
   auth,
   db,
-  clientDir: env.NODE_ENV === "production" ? "./dist/client" : undefined,
+  clientDir: env.NODE_ENV === "production" ? `${env.DIST_DIR}/client` : undefined,
 });
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {

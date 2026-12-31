@@ -28,7 +28,8 @@
     "org:create:prod": "NODE_ENV=production node dist/server/create-org.js",
     "password:reset": "tsx src/server/reset-password.ts",
     "password:reset:prod": "NODE_ENV=production node dist/server/reset-password.js",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
+    "check": "concurrently --group \"pnpm:typecheck\" \"pnpm:lint\" \"pnpm:test\" && concurrently --group \"pnpm:test:e2e\" \"pnpm:test:e2e:agent\"",
     "preview": "vite preview"
   },
   "dependencies": {

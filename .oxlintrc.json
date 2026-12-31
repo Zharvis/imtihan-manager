@@ -1,9 +1,17 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [
+    ".agents",
+    ".claude",
+    ".github"
+  ],
   "plugins": [
     "react",
     "typescript",
     "oxc"
+  ],
+  "jsPlugins": [
+    "./scripts/lint-ui.js"
   ],
   "rules": {
     "react/rules-of-hooks": "error",
@@ -93,7 +101,9 @@
               }
             ]
           }
-        ]
+        ],
+        "ui/wrapper-layout": "error",
+        "ui/name-in-bdi": "error"
       }
     }
   ]

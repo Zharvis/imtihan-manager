@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test as setup } from "@playwright/test";
 import {
   agentOwner,
+  distDir,
   outsider,
   runOwner,
   owner,
@@ -9,10 +10,11 @@ import {
   screenOwner,
   serverEnv,
   setsOwner,
+  storageState,
 } from "./config.js";
 
 function createOrg(name: string, email: string) {
-  execFileSync("node", ["dist/server/create-org.js"], {
+  execFileSync("node", [`${distDir}/server/create-org.js`], {
     env: {
       ...process.env,
       ...serverEnv,
@@ -39,5 +41,5 @@ setup("create organizations and sign in", async ({ page }) => {
   await page.getByRole("textbox", { name: "Parola" }).fill(password);
   await page.getByRole("button", { name: "Giriş yap" }).click();
   await expect(page.getByRole("heading", { name: "Sınav yap" })).toBeVisible();
-  await page.context().storageState({ path: "playwright/.auth/user.json" });
+  await page.context().storageState({ path: storageState });
 });
