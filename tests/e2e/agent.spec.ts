@@ -463,6 +463,11 @@ test("an agent can use every page, and asks before it matters", async ({
   await run(page, [["Ayarlar", "press"]]);
   await heading("Ayarlar");
   await readLabels(page);
+  await run(page, [
+    ["Ad soyad", "setValue", "Umut Ak"],
+    ["Kaydet", "press"],
+  ]);
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
   await run(page, [["Tema", "setValue", "Koyu"]]);
   await expect(page.getByRole("radio", { name: "Koyu" })).toBeChecked();
   await run(page, [["Tema", "setValue", "Açık"]]);

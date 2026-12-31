@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { outsider } from "./config.js";
+import { signIn } from "./helpers.js";
 
 test("the header and the tab show the app's name", async ({ page }) => {
   await page.goto("/");
@@ -25,6 +27,31 @@ test("the settings open from the initials, and lead back", async ({ page }) => {
   await expect(settings).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Acme üyeleri" })).toBeVisible();
+});
+
+test("someone changes their own name", async ({ browser }) => {
+  const page = await signIn(browser, outsider.email);
+  const account = page.getByRole("button", { name: "Hesap" });
+  await page.goto("/members");
+  const members = page.getByRole("list", { name: "Üyeler" });
+  await expect(members).toContainText(outsider.email);
+  await account.click();
+  await page.getByRole("menuitem", { name: "Ayarlar" }).click();
+  // Their name is still the email that the server command gave them.
+  const name = page.getByLabel("Ad soyad");
+  await expect(name).toHaveValue("");
+  await name.fill("  ");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.getByText("Bu alan boş bırakılamaz.")).toBeVisible();
+  await name.fill(" ibrahim Yılmaz ");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await expect(account).toHaveText("İ\u200CY");
+  await page.getByRole("link", { name: "Üyeler" }).click();
+  await expect(members).toContainText("ibrahim Yılmaz");
+  await page.goto("/settings");
+  await expect(name).toHaveValue("ibrahim Yılmaz");
+  await page.context().close();
 });
 
 test.describe("signed out", () => {

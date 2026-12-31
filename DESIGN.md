@@ -257,7 +257,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 ### Settings
 
 - Only the user's own settings, never the organization's. One row each: name and explanation on the left, the control on the right.
-- A setting takes effect at once, without a save button.
+- A choice takes effect at once. Only text that is typed has a "Kaydet" button.
 
 ### Exam screen
 

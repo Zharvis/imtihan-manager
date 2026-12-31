@@ -8,7 +8,7 @@ Built on this template: your facility is one organization. The interface is Turk
 - Admins invite people on the Members page as an examiner or an admin, change that role later and remove people. A removed person loses access at once, and the exams they ran stay. Owners can't be changed or removed there.
 - An admin can create a one-time link with which a member sets a new password. Not for owners, themselves or people who also belong to another organization; those links come from a server command.
 - People sign in with a password or, where the server has it set up, with Google. Joining with Google needs an invitation to that Google address. Someone who has a password connects Google themselves on the Settings page, with the same address.
-- Everyone has a Settings page, opened from their initials in the top bar. It holds the theme (light, dark or the system's, remembered in the browser) and connecting Google.
+- Everyone has a Settings page, opened from their initials in the top bar. It holds their name, which members and results show, also for exams already run; the theme (light, dark or the system's, remembered in the browser); and connecting Google.
 - The privacy policy and terms of use are public pages, linked from the sign-in pages and the footer.
 - Nobody can delete an organization from the app.
 
