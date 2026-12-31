@@ -1,0 +1,5 @@
+interface:
+  display_name: "Deploy to Prod"
+  short_description: "Raise the version, tag main and deploy it"
+policy:
+  allow_implicit_invocation: false

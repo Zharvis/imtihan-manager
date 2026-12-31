@@ -51,7 +51,7 @@ CI (`.github/workflows/ci.yml`) runs all three, lint, typecheck and the Docker b
 
 ## Deploying to Dokploy
 
-1. Create a Postgres database and an application that builds from the `Dockerfile`, with port 3000.
+1. Create a Postgres database and an application that builds from the `Dockerfile`, with port 3000. Set it to deploy when a tag is pushed, not on every push to `main`.
 2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (the public URL). The image sets `NODE_ENV` and `PORT`. Set `OPERATOR_NAME` and `OPERATOR_EMAIL`, the contact on the public privacy and terms pages. Optionally set `ERROR_WEBHOOK_URL`, described under [Monitoring](#monitoring), and the two variables for [Google sign-in](#google-sign-in).
 3. Deploy. The container applies pending migrations before it starts.
 4. Create the first organization from the container's terminal:
@@ -60,6 +60,8 @@ CI (`.github/workflows/ci.yml`) runs all three, lint, typecheck and the Docker b
    ORG_NAME="Acme" ORG_SLUG=acme OWNER_EMAIL=you@example.com OWNER_PASSWORD=... node dist/server/create-org.js
    ```
 5. Set up [backups](#backups) and [monitoring](#monitoring) before entering real data.
+
+To release what is on `main`, run the `/deploy-to-prod` skill in your coding agent. It raises the version from what changed since the last tag, then pushes a tag like `v1.10.1`, which Dokploy deploys. The app's footer shows the version.
 
 ## Backups
 
