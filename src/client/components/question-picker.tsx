@@ -20,7 +20,7 @@ import {
 } from "./ui/dialog.tsx";
 import { List, ListRow } from "./ui/list.tsx";
 
-export interface PickerRow extends BankQuestion {
+interface PickerRow extends BankQuestion {
   /** Shown after its place, like how long a set is. */
   note?: string;
 }

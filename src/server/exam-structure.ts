@@ -15,6 +15,7 @@ import {
   isNumberSlot,
   isWrittenInExam,
 } from "../shared/slot-kinds.js";
+import { toSlotInput } from "../shared/exam-structure.js";
 import type { Database } from "./db/index.js";
 import {
   examClasses,
@@ -404,19 +405,7 @@ export async function copyStructure(
     ...rest,
     sections: sections.map(({ title, slots }) => ({
       title,
-      slots: slots.map((slot) => {
-        if (isLinked(slot)) {
-          const { linkedPoints, sets } = slot;
-          return { linkedPoints, setIds: sets.map(({ id }) => id) };
-        }
-        if (isWrittenInExam(slot)) return slot;
-        const { minPoints, maxPoints, questions: picked } = slot;
-        return {
-          minPoints,
-          maxPoints,
-          questionIds: picked.map(({ id }) => id),
-        };
-      }),
+      slots: slots.map(toSlotInput),
     })),
   });
 }

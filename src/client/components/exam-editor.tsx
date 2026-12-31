@@ -1,41 +1,28 @@
 import { parseResponse } from "hono/client";
 import { useState } from "react";
-import {
-  countSlots,
-  MAX_SLOTS,
-  MINIMUM_PERCENT,
-} from "../../shared/schemas/exam.ts";
+import { countSlots, MINIMUM_PERCENT } from "../../shared/schemas/exam.ts";
 import type { MinimumRule } from "../../shared/scoring.ts";
-import {
-  isFixed,
-  isLinked,
-  isNumberSlot,
-  isWrittenInExam,
-} from "../../shared/slot-kinds.ts";
+import { isLinked, isWrittenInExam } from "../../shared/slot-kinds.ts";
 import { api, request } from "../lib/api.ts";
 import { formatPercent, formatPoints } from "../lib/format.ts";
 import {
+  copyItem,
+  hasRoomFor,
   itemName,
+  newItem,
+  newSection,
+  pickableQuestions,
+  pickableSets,
+  savedSections,
   type ItemDraft,
-  type LinkDraft,
+  type ItemKind,
   type SectionDraft,
-  type SlotDraft,
 } from "../lib/exam-draft.ts";
-import {
-  ARCHIVED_NOTE,
-  examProblemText,
-  linkList,
-  slotList,
-} from "../lib/labels.ts";
+import { examProblemText, linkList, slotList } from "../lib/labels.ts";
 import { moveItem } from "../lib/list.ts";
 import { useOrgMutation } from "../lib/organization.ts";
 import type { ArchivableQuestion, BankSet, Place } from "../lib/places.ts";
-import {
-  NEW_SLOT_POINTS,
-  slotsMaximum,
-  withNumbers,
-  type SlotPoints,
-} from "../lib/slots.ts";
+import { slotsMaximum, withNumbers } from "../lib/slots.ts";
 import { notBlank } from "../lib/validation.ts";
 import { useEditSession } from "../lib/use-edit-session.ts";
 import { ErrorMessage } from "./error-message.tsx";
@@ -60,7 +47,7 @@ import { Message } from "./ui/status.tsx";
 import { Muted, PageHeader } from "./page.tsx";
 import { RowMenu } from "./row-menu.tsx";
 import { SlotColumns } from "./slot-row.tsx";
-import { QuestionPicker, type PickerRow } from "./question-picker.tsx";
+import { QuestionPicker } from "./question-picker.tsx";
 import { Button, ButtonGroup } from "./ui/button.tsx";
 
 interface ExamEditorProps {
@@ -76,58 +63,6 @@ interface ExamEditorProps {
   questions: ArchivableQuestion[];
   sets: BankSet[];
 }
-
-let newRows = 0;
-const newId = () => `new-${newRows++}`;
-
-const NEW_LINK_LENGTH = 3;
-
-const savedPoints = ({ minPoints, maxPoints }: SlotPoints) => ({
-  minPoints: minPoints ?? 0,
-  maxPoints,
-});
-
-function savedSlot(item: ItemDraft) {
-  if (isLinked(item)) {
-    const { linkedPoints, setIds } = item;
-    return { linkedPoints: linkedPoints.map(savedPoints), setIds };
-  }
-  const points = savedPoints(item);
-  if (isFixed(item)) return { ...points, heading: item.heading };
-  if (isNumberSlot(item)) {
-    const { numberText, minNumber, maxNumber } = item;
-    return { ...points, numberText, minNumber, maxNumber };
-  }
-  return { ...points, questionIds: item.questionIds };
-}
-
-/** The active questions, and picked ones that are archived, to take out. */
-const questionRows = (
-  questions: ArchivableQuestion[],
-  { questionIds }: SlotDraft,
-): PickerRow[] =>
-  questions
-    .filter(({ id, archived }) => !archived || questionIds.includes(id))
-    .map((question) =>
-      question.archived ? { ...question, note: ARCHIVED_NOTE } : question,
-    );
-
-/** The sets that fill these slots, and picked ones that can't, to take out. */
-const setRows = (sets: BankSet[], link: LinkDraft): PickerRow[] =>
-  sets.flatMap((set) => {
-    const fits = set.length === link.linkedPoints.length;
-    if (!link.setIds.includes(set.id) && (!fits || set.archived)) return [];
-    return {
-      ...set,
-      note: [
-        `${set.length} soru`,
-        !fits && "bu sıralara uymuyor",
-        set.archived && ARCHIVED_NOTE,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    };
-  });
 
 export function ExamEditor({
   exam,
@@ -158,10 +93,7 @@ export function ExamEditor({
             title,
             classIds,
             ...rule,
-            sections: sections.map((section) => ({
-              title: section.title,
-              slots: section.slots.map(savedSlot),
-            })),
+            sections: savedSections(sections),
           },
         }),
       ),
@@ -329,14 +261,7 @@ export function ExamEditor({
               variant="quiet"
               className="self-start"
               onClick={() =>
-                changeSections([
-                  ...sections,
-                  {
-                    id: newId(),
-                    title: `Bölüm ${sections.length + 1}`,
-                    slots: [],
-                  },
-                ])
+                changeSections([...sections, newSection(sections)])
               }
             >
               <PlusIcon />
@@ -458,8 +383,8 @@ export function ExamEditor({
           !picking
             ? []
             : isLinked(picking.slot)
-              ? setRows(sets, picking.slot)
-              : questionRows(questions, picking.slot)
+              ? pickableSets(sets, picking.slot)
+              : pickableQuestions(questions, picking.slot)
         }
         onChange={(ids) =>
           pickingId &&
@@ -506,10 +431,10 @@ function SectionCard({
 }: SectionCardProps) {
   const { slots } = section;
   const name = `${index + 1}. bölüm`;
-  const slotCount = countSlots(slots);
   const numbered = withNumbers(slots);
   const setSlots = (next: ItemDraft[]) => onChange({ slots: next });
-  const addSlot = (slot: ItemDraft) => setSlots([...slots, slot]);
+  const add = (kind: ItemKind) => setSlots([...slots, newItem(kind)]);
+  const isFull = !hasRoomFor(slots, "question");
   return (
     <Card size="flush" aria-label={name}>
       <CardBand>
@@ -554,14 +479,11 @@ function SectionCard({
                   questions={questions}
                   sets={sets}
                   rule={rule}
-                  room={MAX_SLOTS - slotCount}
                   onChange={(next) => setSlots(slots.with(slotIndex, next))}
                   onPick={() => onPick(slot.id)}
                   onMove={(to) => setSlots(moveItem(slots, slotIndex, to))}
                   onDuplicate={() =>
-                    setSlots(
-                      slots.toSpliced(slotIndex + 1, 0, { ...slot, id: newId() }),
-                    )
+                    setSlots(slots.toSpliced(slotIndex + 1, 0, copyItem(slot)))
                   }
                   onRemove={() => setSlots(slots.toSpliced(slotIndex, 1))}
                 />
@@ -577,12 +499,7 @@ function SectionCard({
         )}
       >
         <ButtonGroup aria-label={`${name}: soru ekle`}>
-          <Button
-            disabled={slotCount >= MAX_SLOTS}
-            onClick={() =>
-              addSlot({ id: newId(), ...NEW_SLOT_POINTS, questionIds: [] })
-            }
-          >
+          <Button disabled={isFull} onClick={() => add("question")}>
             <PlusIcon />
             Soru ekle
             <span className="sr-only"> {name}</span>
@@ -590,45 +507,19 @@ function SectionCard({
           <Menu>
             <MenuTrigger
               aria-label={`Diğer soru türleri ${name}`}
-              disabled={slotCount >= MAX_SLOTS}
+              disabled={isFull}
             >
               <ChevronDownIcon />
             </MenuTrigger>
             <MenuContent align="start">
               <MenuItem
-                disabled={slotCount + NEW_LINK_LENGTH > MAX_SLOTS}
-                onSelect={() =>
-                  addSlot({
-                    id: newId(),
-                    linkedPoints: Array<SlotPoints>(NEW_LINK_LENGTH).fill(
-                      NEW_SLOT_POINTS,
-                    ),
-                    setIds: [],
-                  })
-                }
+                disabled={!hasRoomFor(slots, "set")}
+                onSelect={() => add("set")}
               >
                 Soru seti
               </MenuItem>
-              <MenuItem
-                onSelect={() =>
-                  addSlot({ id: newId(), ...NEW_SLOT_POINTS, heading: "" })
-                }
-              >
-                Sabit soru
-              </MenuItem>
-              <MenuItem
-                onSelect={() =>
-                  addSlot({
-                    id: newId(),
-                    ...NEW_SLOT_POINTS,
-                    numberText: "",
-                    minNumber: null,
-                    maxNumber: null,
-                  })
-                }
-              >
-                Sayı sorusu
-              </MenuItem>
+              <MenuItem onSelect={() => add("fixed")}>Sabit soru</MenuItem>
+              <MenuItem onSelect={() => add("number")}>Sayı sorusu</MenuItem>
             </MenuContent>
           </Menu>
         </ButtonGroup>

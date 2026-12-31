@@ -5,7 +5,6 @@ import {
   isFixed,
   isLinked,
   isNumberSlot,
-  isWrittenInExam,
 } from "../../../../shared/slot-kinds.ts";
 import { CopyExamButton } from "../../../components/copy-exam-button.tsx";
 import { DeleteResultsButton } from "../../../components/delete-results-button.tsx";
@@ -15,6 +14,7 @@ import { Muted, PageHeader } from "../../../components/page.tsx";
 import { CreatedSlot, SlotNumber } from "../../../components/slot-row.tsx";
 import { Card, CardBand, CardTitle } from "../../../components/ui/card.tsx";
 import { Badge } from "../../../components/ui/status.tsx";
+import { openSections } from "../../../lib/exam-draft.ts";
 import { formatPointRange, formatPoints, joinNames } from "../../../lib/format.ts";
 import { ARCHIVED_NOTE, slotRange } from "../../../lib/labels.ts";
 import { useOrganization } from "../../../lib/organization.ts";
@@ -68,25 +68,7 @@ function ExamPage() {
         key={examId}
         exam={{
           ...exam.data,
-          sections: exam.data.sections.map((section) => ({
-            ...section,
-            slots: section.slots.map((slot) =>
-              isLinked(slot)
-                ? {
-                    id: slot.id,
-                    linkedPoints: slot.linkedPoints,
-                    setIds: slot.sets.map(({ id }) => id),
-                  }
-                : isWrittenInExam(slot)
-                  ? slot
-                  : {
-                      id: slot.id,
-                      minPoints: slot.minPoints,
-                      maxPoints: slot.maxPoints,
-                      questionIds: slot.questions.map(({ id }) => id),
-                    },
-            ),
-          })),
+          sections: openSections(exam.data.sections),
         }}
         classes={classes.data}
         places={places.data}

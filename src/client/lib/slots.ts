@@ -7,8 +7,6 @@ export interface SlotPoints {
   maxPoints: number | null;
 }
 
-export const NEW_SLOT_POINTS: SlotPoints = { minPoints: 0, maxPoints: null };
-
 type Slot =
   | SlotPoints
   /** Linked slots, which one question set fills. */
