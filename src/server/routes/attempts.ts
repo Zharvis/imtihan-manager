@@ -11,7 +11,7 @@ import {
 } from "../../shared/schemas/attempt.js";
 import { idSchema } from "../../shared/schemas/common.js";
 import { fixedSlotsOf } from "../../shared/fixed-slots.js";
-import { isFixed } from "../../shared/slot-kinds.js";
+import { isFixed, isNumberSlot } from "../../shared/slot-kinds.js";
 import { applyScore } from "../../shared/scoring.js";
 import type { NumberRange } from "../../shared/number-question.js";
 import type { Auth } from "../auth.js";
@@ -35,6 +35,7 @@ import {
   type TenantEnv,
 } from "../middleware/auth.js";
 import {
+  loadAskedNumbers,
   loadCriteria,
   selectNumber,
   selectQuestion,
@@ -147,6 +148,9 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
         maxPoints: examSlots.maxPoints,
         linkId: examSlots.linkId,
         heading: examSlots.heading,
+        numberText: examSlots.numberText,
+        minNumber: examSlots.minNumber,
+        maxNumber: examSlots.maxNumber,
       })
       .from(examSlots)
       .innerJoin(examSections, eq(examSections.id, examSlots.sectionId))
@@ -164,6 +168,25 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
       const [draw] = await tx
         .insert(draws)
         .values({ ...values, questionText: slot.heading, criteria: [] })
+        .returning({ id: draws.id });
+      return draw!;
+    }
+    if (isNumberSlot(slot)) {
+      // Only its number can be replaced, in place.
+      if (replaced) throw new ApiError(409, "number_slot");
+      const { numberText, minNumber, maxNumber } = slot;
+      const asked = await loadAskedNumbers(tx, attempt, numberText);
+      const [draw] = await tx
+        .insert(draws)
+        .values({
+          ...values,
+          questionText: numberText,
+          minNumber,
+          maxNumber,
+          // A range smaller than the slots that share it has to repeat one.
+          number: selectNumber(slot, asked) ?? selectNumber(slot),
+          criteria: [],
+        })
         .returning({ id: draws.id });
       return draw!;
     }
@@ -390,7 +413,12 @@ export function createAttemptRoutes(auth: Auth, db: Database) {
           const draw = await getOpenDraw(tx, drawId, attempt);
           if (draw.number === null) throw notFound();
           const replacedNumbers = [...draw.replacedNumbers, draw.number];
-          const number = selectNumber(draw, replacedNumbers);
+          const asked =
+            draw.questionId === null
+              ? await loadAskedNumbers(tx, attempt, draw.questionText)
+              : replacedNumbers;
+          const number =
+            selectNumber(draw, asked) ?? selectNumber(draw, replacedNumbers);
           if (number === undefined) throw new ApiError(409, "no_numbers_left");
           const [row] = await tx
             .update(draws)

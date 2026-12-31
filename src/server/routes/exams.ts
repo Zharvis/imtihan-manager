@@ -8,7 +8,7 @@ import {
   examFilterSchema,
   newExamSchema,
 } from "../../shared/schemas/exam.js";
-import { isFixed, isLinked } from "../../shared/slot-kinds.js";
+import { isLinked, isWrittenInExam } from "../../shared/slot-kinds.js";
 import type { Auth } from "../auth.js";
 import type { Database } from "../db/index.js";
 import {
@@ -22,6 +22,7 @@ import {
 } from "../db/schema.js";
 import { ApiError, deleteUnused, notFound } from "../errors.js";
 import {
+  applyMinimumRule,
   assertCanFill,
   checkExam,
   copyStructure,
@@ -246,13 +247,16 @@ export function createExamRoutes(auth: Auth, db: Database) {
       zValidator("param", idSchema),
       zValidator("json", examDraftSchema),
       async (c) => {
-        const { title, classIds, sections } = c.req.valid("json");
+        const { title, ...structure } = c.req.valid("json");
+        const { classIds, sections } = structure;
         const { id } = c.req.valid("param");
         const organizationId = c.get("organizationId");
         const questionIds = new Set(
           sections.flatMap(({ slots }) =>
             slots.flatMap((slot) =>
-              isLinked(slot) || isFixed(slot) ? [] : slot.questionIds,
+              isLinked(slot) || isWrittenInExam(slot)
+                ? []
+                : slot.questionIds,
             ),
           ),
         );
@@ -274,7 +278,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
             .update(exams)
             .set({ title })
             .where(ownedExam(id, organizationId));
-          await saveStructure(tx, organizationId, id, { classIds, sections });
+          await saveStructure(tx, organizationId, id, structure);
         });
         return c.json({ id });
       },
@@ -320,6 +324,7 @@ export function createExamRoutes(auth: Auth, db: Database) {
           await lockSetsOfExam(tx, organizationId, id);
           const { problems } = await checkExam(tx, organizationId, id);
           if (problems.length > 0) throw new ApiError(409, "exam_not_ready");
+          await applyMinimumRule(tx, organizationId, id);
           await tx
             .update(exams)
             .set({ status: "created" })

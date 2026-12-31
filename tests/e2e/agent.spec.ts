@@ -290,8 +290,10 @@ test("an agent can use every page, and asks before it matters", async ({
     ["Kaydet", "press"],
   ]);
   await heading("Sınav taslağı");
+  // The minimums are off until the exam's rule turns them on.
+  await run(page, [["En düşük puan uygula", "setChecked", true]]);
   await run(page, [["Bölüm ekle", "press"]]);
-  await run(page, [["Soru sırası ekle", "press"]]);
+  await run(page, [["Soru ekle 1. bölüm", "press"]]);
   await run(page, [
     ["7-C", "setChecked", true],
     ["1. bölüm, 1. soru en düşük puanı", "setValue", 1],
@@ -309,7 +311,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByText("2 soru seçili")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "7-C" })).toBeChecked();
 
-  await run(page, [["Soru seti için sıra ekle 1. bölüm", "press"]]);
+  await run(page, [["Diğer soru türleri 1. bölüm", "press", "Soru seti"]]);
   await run(page, [
     ["1. bölüm, 2–4. soru: setteki soru sayısı", "setValue", "2"],
   ]);
@@ -336,7 +338,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await readLabels(page);
   // The rest of this test runs the exam without them.
   await run(page, [["Seçenekler 1. bölüm, 2–3. soru", "press", "Kaldır"]]);
-  await run(page, [["Soru sırası ekle", "press"]]);
+  await run(page, [["Soru ekle 1. bölüm", "press"]]);
   await run(page, [
     ["1. bölüm, 2. soru en yüksek puanı", "setValue", 2],
     ["Soru seç 1. bölüm, 2. soru", "press"],
@@ -347,13 +349,21 @@ test("an agent can use every page, and asks before it matters", async ({
     ["Tamam", "press"],
   ]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await run(page, [["Sabit soru ekle 1. bölüm", "press"]]);
+  await run(page, [["Diğer soru türleri 1. bölüm", "press", "Sabit soru"]]);
   await run(page, [
     ["1. bölüm, 3. soru başlığı", "setValue", "Anlatım"],
     ["1. bölüm, 3. soru en yüksek puanı", "setValue", 2],
   ]);
   await expect(page.getByText("2. soruya bağlı.")).toBeVisible();
+  await run(page, [["Diğer soru türleri 1. bölüm", "press", "Sayı sorusu"]]);
+  await run(page, [
+    ["1. bölüm, 4. soru metni", "setValue", "{sayı}. sayfayı okuyun"],
+    ["1. bölüm, 4. soru, en küçük sayı", "setValue", 1],
+    ["1. bölüm, 4. soru, en büyük sayı", "setValue", 604],
+  ]);
   await readLabels(page);
+  // The rest of this test runs the exam without it.
+  await run(page, [["Seçenekler 1. bölüm, 4. soru", "press", "Kaldır"]]);
 
   // Creating the exam can't be undone, so the person decides.
   await run(page, [["Sınavı oluştur", "press"]]);

@@ -199,7 +199,7 @@ export function createStudentRoutes(auth: Auth, db: Database) {
 }
 
 interface QuestionDraw extends NumberRange {
-  /** Null for a fixed slot, which isn't a question of the bank. */
+  /** Null for a fixed or number slot, which isn't a question of the bank. */
   questionId: string | null;
   questionText: string;
   setTitle: string | null;

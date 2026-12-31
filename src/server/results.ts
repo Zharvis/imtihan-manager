@@ -170,6 +170,7 @@ export async function loadAttempt(
         id: slot.id,
         linkId: slot.linkId,
         heading: slot.heading,
+        numberText: slot.numberText,
         minPoints: slot.minPoints,
         maxPoints: slot.maxPoints ?? 0,
         draw: slotDraws.find((draw) => isCurrent(draw.status)) ?? null,

@@ -5,7 +5,7 @@ The language of a school's oral exams: how questions are organized, and how an e
 ## Question bank
 
 **Question**:
-Something a student is asked aloud, optionally with a model answer and **Criteria**. It has no points of its own. It stands alone with at most one **Place**, or belongs to one **Question Set**.
+Something a student is asked aloud, optionally with a model answer and **Criteria**. It has no points of its own. In the bank it stands alone with at most one **Place**, or belongs to one **Question Set**. A simple one can be written in an **Exam** instead, in a **Number Slot**.
 
 **Field** (_Alan_):
 A broad area of knowledge, such as mathematics or physics.
@@ -57,12 +57,15 @@ _Avoid_: Quiz, test
 A titled, ordered group of **Slots** within an **Exam**.
 
 **Slot**:
-A place in a **Section** where each student gets one **Question**, drawn from the questions picked for it, unless it is a **Fixed Slot**. It sets the most points that question can earn, and the fewest, which is 0 unless raised.
+A place in a **Section** where each student gets one **Question**, drawn from the questions picked for it, unless it is a **Fixed Slot** or a **Number Slot**. It sets the most points that question can earn, and the fewest, which is 0 unless the exam uses minimums. Those are set for each slot, or for all as one percentage of their most points.
 _Avoid_: Question category
 
 **Fixed Slot** (_Sabit soru_):
 A **Slot** that asks every student the same heading, written in the **Exam** itself instead of drawn from the question bank. It belongs to the question or **Question Set** before it in its **Section**, and stands alone when it comes first.
 _Avoid_: Simple question, heading question
+
+**Number Slot** (_Sayı sorusu_):
+A **Slot** with a **Number Question** written in the **Exam** itself, with its range, instead of drawn from the question bank. It has no model answer or **Criteria**. It shares its Turkish name with the question type, because to teachers it is the same thing.
 
 **Linked Slots**:
 Consecutive **Slots** in one **Section** that are filled together by one **Question Set**, drawn from the sets picked for them. Only sets with exactly as many questions as there are slots can be picked, and each slot still sets its own points.

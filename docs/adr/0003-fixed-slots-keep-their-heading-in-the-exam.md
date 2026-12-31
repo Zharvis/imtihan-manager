@@ -12,4 +12,5 @@ A fixed slot asks every student the same heading, such as "Tecvid", about the qu
 - A draw can be without a question. Whatever reads the questions of draws, like the student's history, has to leave those out.
 - A fixed slot always belongs to what comes before it in its section. A heading that should stand alone has to come first.
 - Replacing a question, a set or a number clears the fixed slots that belong to it.
+- **Number slots** work the same way since migration 0011: a simple number question, such as "Read page {sayı}", is written in the exam with its range and stays out of the bank and the history. It is a question of its own, so it belongs to nothing, and fixed slots can belong to it.
 - Fixed slots have no model answer or criteria, and changing a heading in one exam changes no other.

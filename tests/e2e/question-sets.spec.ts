@@ -132,7 +132,8 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByRole("button", { name: "Kaydet" }).click();
   await page.getByRole("checkbox", { name: "9-A" }).click();
   await page.getByRole("button", { name: "Bölüm ekle" }).click();
-  await page.getByRole("button", { name: "Soru seti için sıra ekle" }).click();
+  await page.getByRole("button", { name: "Diğer soru türleri" }).click();
+  await page.getByRole("menuitem", { name: "Soru seti" }).click();
   await page.getByRole("button", { name: "Soru seti seç" }).click();
   // Only sets of this length can be picked.
   await expect(page.getByRole("checkbox", { name: "Kim?" })).toBeVisible();

@@ -1,4 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Muted } from "./page.tsx";
 import { Button } from "./ui/button.tsx";
 import {
   Field,
@@ -23,6 +30,7 @@ import {
   SelectList,
   SelectTrigger,
 } from "./ui/select.tsx";
+import { Switch } from "./ui/switch.tsx";
 
 // The browser's own messages follow its language, not the page's.
 function FieldErrors({
@@ -73,8 +81,50 @@ function VisibleLabel({ label, visibleLabel = label }: LabelProps) {
 const nameOf = ({ label, visibleLabel }: LabelProps) =>
   visibleLabel === undefined ? undefined : label;
 
-interface TextFieldProps extends InputProps, LabelProps {
+interface Insert {
+  label: ReactNode;
+  text: string;
+}
+
+/** Puts a text where the cursor is in a field. */
+function InsertButton({
+  fieldRef,
+  insert: { label, text },
+  value,
+  maxLength = Infinity,
+}: {
+  fieldRef: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
+  insert: Insert;
+  value: unknown;
+  maxLength?: number;
+}) {
+  const isFull = String(value ?? "").length + text.length > maxLength;
+  function insertText() {
+    const field = fieldRef.current!;
+    const end = field.value.length;
+    field.setRangeText(
+      text,
+      field.selectionStart ?? end,
+      field.selectionEnd ?? end,
+      "end",
+    );
+    field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    field.focus();
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button disabled={isFull} onClick={insertText}>
+        {label}
+      </Button>
+      {isFull && <Muted>Metin dolu. Eklemek için kısaltın.</Muted>}
+    </div>
+  );
+}
+
+interface TextFieldProps extends Omit<InputProps, "ref">, LabelProps {
   description?: string;
+  /** A button that puts this text where the cursor is. */
+  insert?: Insert;
 }
 
 export function TextField({
@@ -82,15 +132,33 @@ export function TextField({
   visibleLabel,
   description,
   name,
+  insert,
   ...props
 }: TextFieldProps) {
-  return (
+  const ref = useRef<HTMLInputElement>(null);
+  const field = (
     <Field name={name}>
       <VisibleLabel label={label} visibleLabel={visibleLabel} />
-      <Input aria-label={nameOf({ label, visibleLabel })} {...props} />
+      <Input
+        ref={ref}
+        aria-label={nameOf({ label, visibleLabel })}
+        {...props}
+      />
       {description && <FieldDescription>{description}</FieldDescription>}
       <FieldErrors />
     </Field>
+  );
+  if (!insert) return field;
+  return (
+    <div className="flex flex-col gap-2">
+      {field}
+      <InsertButton
+        fieldRef={ref}
+        insert={insert}
+        value={props.value}
+        maxLength={props.maxLength}
+      />
+    </div>
   );
 }
 
@@ -100,7 +168,7 @@ interface TextareaFieldProps
   /** What's wrong with the text, shown once someone tries to save it. */
   problem?: string | null;
   /** A button that puts this text where the cursor is. */
-  insert?: { label: ReactNode; text: string };
+  insert?: Insert;
 }
 
 export function TextareaField({
@@ -112,17 +180,6 @@ export function TextareaField({
   ...props
 }: TextareaFieldProps) {
   const ref = useProblem<HTMLTextAreaElement>(problem);
-  function insertText(text: string) {
-    const textarea = ref.current!;
-    textarea.setRangeText(
-      text,
-      textarea.selectionStart,
-      textarea.selectionEnd,
-      "end",
-    );
-    textarea.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    textarea.focus();
-  }
   const field = (
     <Field>
       <VisibleLabel label={label} visibleLabel={visibleLabel} />
@@ -139,9 +196,12 @@ export function TextareaField({
   return (
     <div className="flex flex-col gap-2">
       {field}
-      <Button className="self-start" onClick={() => insertText(insert.text)}>
-        {insert.label}
-      </Button>
+      <InsertButton
+        fieldRef={ref}
+        insert={insert}
+        value={props.value}
+        maxLength={props.maxLength}
+      />
     </div>
   );
 }
@@ -174,6 +234,7 @@ interface NumberFieldProps extends LabelProps {
   problem?: string | null;
   /** True unless told otherwise. */
   required?: boolean;
+  disabled?: boolean;
   /** Only the box to type in, for a row of a table. The arrow keys still step. */
   compact?: boolean;
   placeholder?: string;
@@ -210,6 +271,22 @@ export function NumberField({
       {description && <FieldDescription>{description}</FieldDescription>}
       <FieldErrors problem={problem} />
     </Field>
+  );
+}
+
+interface SwitchFieldProps {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}
+
+export function SwitchField({ label, ...props }: SwitchFieldProps) {
+  return (
+    <label className="flex items-center gap-2 self-start">
+      <Switch {...props} />
+      {label}
+    </label>
   );
 }
 

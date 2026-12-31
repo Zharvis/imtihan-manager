@@ -27,19 +27,18 @@ const criterionSchema = z.discriminatedUnion("kind", [
 export const questionText = z.string().trim().min(1).max(5000);
 export const modelAnswer = optionalText(10_000);
 
-const rangeEnd = z
+export const rangeEnd = z
   .number()
   .int()
   .min(NUMBER_LIMITS.min)
   .max(NUMBER_LIMITS.max)
-  .nullable()
-  .default(null);
+  .nullable();
 
 const uncheckedContent = z.object({
   type: z.enum(QUESTION_TYPES).default("basic"),
   text: questionText,
-  minNumber: rangeEnd,
-  maxNumber: rangeEnd,
+  minNumber: rangeEnd.default(null),
+  maxNumber: rangeEnd.default(null),
   modelAnswer,
   criteria: z.array(criterionSchema).max(50).default([]),
 });

@@ -23,6 +23,27 @@ export interface PointRange {
   maxPoints: number;
 }
 
+/** How an exam sets the fewest points of its slots. */
+export interface MinimumRule {
+  /** Without them, every slot starts at 0. */
+  hasMinimums: boolean;
+  /** Of each slot's maximum. Null when each slot sets its own minimum. */
+  minimumPercent: number | null;
+}
+
+/**
+ * The fewest points a slot gets under its exam's rule. A percentage is rounded
+ * down to a half point, so it always stays below the maximum.
+ */
+export function slotMinimum<T extends number | null>(
+  { hasMinimums, minimumPercent }: MinimumRule,
+  { minPoints, maxPoints }: { minPoints: T; maxPoints: number | null },
+): T | number {
+  if (!hasMinimums) return 0;
+  if (minimumPercent === null) return minPoints;
+  return Math.floor(((maxPoints ?? 0) * 2 * minimumPercent) / 100) / 2;
+}
+
 /** Nearest half point, with quarters going up. */
 export function roundToHalf(points: number) {
   // The epsilon keeps a quarter that floating point left just short, like 2.2499999999.

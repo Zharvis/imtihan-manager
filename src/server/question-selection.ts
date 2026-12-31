@@ -183,6 +183,31 @@ function choose({
 }
 
 /**
+ * What this attempt already asked with a number slot's text. Slots with the
+ * same text ask the same question, which shouldn't repeat a number.
+ */
+export async function loadAskedNumbers(
+  db: Database,
+  { organizationId, id }: { organizationId: string; id: string },
+  text: string,
+) {
+  const rows = await db
+    .select({ number: draws.number, replacedNumbers: draws.replacedNumbers })
+    .from(draws)
+    .where(
+      and(
+        eq(draws.attemptId, id),
+        eq(draws.organizationId, organizationId),
+        isNull(draws.questionId),
+        eq(draws.questionText, text),
+      ),
+    );
+  return rows.flatMap(({ number, replacedNumbers }) =>
+    number === null ? replacedNumbers : [...replacedNumbers, number],
+  );
+}
+
+/**
  * A random number from the range that wasn't used yet. Undefined when none is
  * left, and null for a question that takes no number.
  */
@@ -191,12 +216,15 @@ export function selectNumber(
   used: number[] = [],
 ) {
   if (minNumber === null || maxNumber === null) return null;
-  const left = maxNumber - minNumber + 1 - used.length;
+  const skipped = [...new Set(used)]
+    .filter((number) => number >= minNumber && number <= maxNumber)
+    .toSorted((a, b) => a - b);
+  const left = maxNumber - minNumber + 1 - skipped.length;
   if (left <= 0) return undefined;
   // Counts through the unused ones, by stepping over each used one below it.
   let number = minNumber + randomInt(left);
-  for (const skipped of used.toSorted((a, b) => a - b)) {
-    if (skipped <= number) number++;
+  for (const other of skipped) {
+    if (other <= number) number++;
   }
   return number;
 }

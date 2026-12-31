@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  boolean,
   check,
   doublePrecision,
   index,
@@ -173,6 +174,9 @@ export const exams = pgTable(
     organizationId: organizationId(),
     title: text("title").notNull(),
     status: text("status", { enum: EXAM_STATUSES }).notNull().default("draft"),
+    // How the slots get their minimums when the exam is created.
+    hasMinimums: boolean("has_minimums").notNull().default(false),
+    minimumPercent: integer("minimum_percent"),
     archivedAt: timestamp("archived_at"),
     createdAt: createdAt(),
   },
@@ -245,8 +249,14 @@ export const examSlots = pgTable(
     position: integer("position").notNull(),
     // Only for a fixed slot, which asks this instead of drawing a question.
     heading: text("heading"),
+    // Only for a number slot, which asks this with a number from its range. A
+    // draft's range can be unfinished.
+    numberText: text("number_text"),
+    minNumber: integer("min_number"),
+    maxNumber: integer("max_number"),
     // Null in a draft until someone sets it.
     maxPoints: doublePrecision("max_points"),
+    // In a draft its own, which the exam's rule can overrule. Then the result.
     minPoints: doublePrecision("min_points").notNull().default(0),
   },
   (table) => [
@@ -256,6 +266,10 @@ export const examSlots = pgTable(
     check(
       "exam_slots_heading_check",
       sql`${table.heading} is null or ${table.linkId} is null`,
+    ),
+    check(
+      "exam_slots_number_check",
+      sql`case when ${table.numberText} is null then ${table.minNumber} is null and ${table.maxNumber} is null else ${table.heading} is null and ${table.linkId} is null end`,
     ),
   ],
 );
@@ -390,7 +404,7 @@ export const draws = pgTable(
     studentId: uuid("student_id")
       .notNull()
       .references(() => students.id),
-    // Null for a fixed slot, whose heading is copied as the text.
+    // Null for a fixed or number slot, whose own text is copied.
     questionId: uuid("question_id").references(() => questions.id),
     // The set that was drawn, when the question came from one.
     setId: uuid("set_id").references(() => questionSets.id),

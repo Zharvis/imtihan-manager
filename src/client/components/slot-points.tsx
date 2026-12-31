@@ -1,4 +1,5 @@
 import { SLOT_MINIMUM, SLOT_POINTS } from "../../shared/schemas/exam.ts";
+import { slotMinimum, type MinimumRule } from "../../shared/scoring.ts";
 import type { SlotPoints } from "../lib/slots.ts";
 import { NumberField } from "./fields.tsx";
 import { ChevronDownIcon } from "./ui/icons.tsx";
@@ -9,6 +10,8 @@ const QUICK_MAXIMUMS = [5, 10, 15, 20, 25];
 interface SlotPointsFieldsProps {
   /** The slot, like "1. bölüm, 2. soru". */
   name: string;
+  /** Unless it leaves the minimum to the slot, the slot only shows it. */
+  rule: MinimumRule;
   value: SlotPoints;
   onChange: (value: SlotPoints) => void;
 }
@@ -16,6 +19,7 @@ interface SlotPointsFieldsProps {
 /** The fewest and most points a slot's question can earn, as two columns of its row. */
 export function SlotPointsFields({
   name,
+  rule,
   value: { minPoints, maxPoints },
   onChange,
 }: SlotPointsFieldsProps) {
@@ -32,7 +36,8 @@ export function SlotPointsFields({
           // An empty minimum is saved as 0.
           placeholder="0"
           {...SLOT_MINIMUM}
-          value={minPoints}
+          disabled={!rule.hasMinimums || rule.minimumPercent !== null}
+          value={slotMinimum(rule, { minPoints, maxPoints })}
           onValueChange={(next) => onChange({ minPoints: next, maxPoints })}
         />
       </div>

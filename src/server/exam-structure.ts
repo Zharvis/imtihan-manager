@@ -7,19 +7,27 @@ import type {
   SlotPosition,
 } from "../shared/schemas/exam.js";
 import { setName } from "../shared/schemas/question-set.js";
-import { isFixed, isLinked } from "../shared/slot-kinds.js";
+import { hasNumber, hasRange } from "../shared/schemas/question.js";
+import { slotMinimum, type MinimumRule } from "../shared/scoring.js";
+import {
+  isFixed,
+  isLinked,
+  isNumberSlot,
+  isWrittenInExam,
+} from "../shared/slot-kinds.js";
 import type { Database } from "./db/index.js";
 import {
   examClasses,
   examSections,
   examSlots,
+  exams,
   linkSets,
   questions,
   questionSets,
   slotLinks,
   slotQuestions,
 } from "./db/schema.js";
-import { ApiError } from "./errors.js";
+import { ApiError, notFound } from "./errors.js";
 import { canFillSlots, matchSlots } from "./slot-matching.js";
 
 /** An exam's sections in order, each with its slots in order. */
@@ -45,6 +53,9 @@ export async function loadSections(
       sectionId: examSlots.sectionId,
       linkId: examSlots.linkId,
       heading: examSlots.heading,
+      numberText: examSlots.numberText,
+      minNumber: examSlots.minNumber,
+      maxNumber: examSlots.maxNumber,
       minPoints: examSlots.minPoints,
       maxPoints: examSlots.maxPoints,
     })
@@ -174,17 +185,61 @@ export function groupSlots<T extends { linkId: string | null }>(slots: T[]) {
   return groups;
 }
 
-/** An exam's classes, and its sections with what is picked for each slot. */
+async function loadMinimumRule(
+  db: Database,
+  organizationId: string,
+  examId: string,
+): Promise<MinimumRule> {
+  const [rule] = await db
+    .select({
+      hasMinimums: exams.hasMinimums,
+      minimumPercent: exams.minimumPercent,
+    })
+    .from(exams)
+    .where(and(eq(exams.id, examId), eq(exams.organizationId, organizationId)));
+  if (!rule) throw notFound();
+  return rule;
+}
+
+/** Gives a draft's slots the minimums of its rule, for when it's created. */
+export async function applyMinimumRule(
+  tx: Database,
+  organizationId: string,
+  examId: string,
+) {
+  const rule = await loadMinimumRule(tx, organizationId, examId);
+  const sections = await loadSections(tx, organizationId, examId);
+  for (const slot of sections.flatMap(({ slots }) => slots)) {
+    const minPoints = slotMinimum(rule, slot);
+    if (minPoints === slot.minPoints) continue;
+    await tx
+      .update(examSlots)
+      .set({ minPoints })
+      .where(
+        and(
+          eq(examSlots.id, slot.id),
+          eq(examSlots.organizationId, organizationId),
+        ),
+      );
+  }
+}
+
+/**
+ * An exam's classes, the rule for its minimums, and its sections with what is
+ * picked for each slot.
+ */
 export async function loadStructure(
   db: Database,
   organizationId: string,
   examId: string,
 ) {
+  const rule = await loadMinimumRule(db, organizationId, examId);
   const classIds = await loadClassIds(db, organizationId, examId);
   const sections = await loadSections(db, organizationId, examId);
   const picked = await loadSlotQuestions(db, organizationId, examId);
   const pickedSets = await loadLinkSets(db, organizationId, examId);
   return {
+    ...rule,
     classIds,
     sections: sections.map((section) => ({
       ...section,
@@ -201,24 +256,41 @@ export async function loadStructure(
         }
         const slot = slots[0]!;
         const { id, minPoints, maxPoints } = slot;
-        return isFixed(slot)
-          ? { id, minPoints, maxPoints, heading: slot.heading }
-          : { id, minPoints, maxPoints, questions: picked(id) };
+        if (isFixed(slot)) {
+          return { id, minPoints, maxPoints, heading: slot.heading };
+        }
+        if (isNumberSlot(slot)) {
+          const { numberText, minNumber, maxNumber } = slot;
+          return {
+            id,
+            minPoints,
+            maxPoints,
+            numberText,
+            minNumber,
+            maxNumber,
+          };
+        }
+        return { id, minPoints, maxPoints, questions: picked(id) };
       }),
     })),
   };
 }
 
 /**
- * Replaces an exam's classes, sections and slots. The caller locks the exam and
- * checks that the classes, questions and sets are the organization's.
+ * Replaces an exam's classes, sections and slots, and the rule for their
+ * minimums. The caller locks the exam and checks that the classes, questions
+ * and sets are the organization's.
  */
 export async function saveStructure(
   tx: Database,
   organizationId: string,
   examId: string,
-  { classIds, sections }: ExamStructure,
+  { classIds, sections, ...rule }: ExamStructure,
 ) {
+  await tx
+    .update(exams)
+    .set(rule)
+    .where(and(eq(exams.id, examId), eq(exams.organizationId, organizationId)));
   await tx
     .delete(examClasses)
     .where(
@@ -264,14 +336,14 @@ export async function saveStructure(
           .values({ organizationId, sectionId: row!.id })
           .returning({ id: slotLinks.id });
         const linkId = link!.id;
-        for (const { minPoints, maxPoints } of slot.linkedPoints) {
+        for (const points of slot.linkedPoints) {
           await tx.insert(examSlots).values({
             organizationId,
             sectionId: row!.id,
             linkId,
             position: slotPosition++,
-            minPoints,
-            maxPoints,
+            minPoints: points.minPoints,
+            maxPoints: points.maxPoints,
           });
         }
         if (slot.setIds.length > 0) {
@@ -293,12 +365,17 @@ export async function saveStructure(
           organizationId,
           sectionId: row!.id,
           position: slotPosition++,
-          heading: isFixed(slot) ? slot.heading : null,
+          ...(isFixed(slot) && { heading: slot.heading }),
+          ...(isNumberSlot(slot) && {
+            numberText: slot.numberText,
+            minNumber: slot.minNumber,
+            maxNumber: slot.maxNumber,
+          }),
           minPoints: slot.minPoints,
           maxPoints: slot.maxPoints,
         })
         .returning({ id: examSlots.id });
-      if (!isFixed(slot) && slot.questionIds.length > 0) {
+      if (!isWrittenInExam(slot) && slot.questionIds.length > 0) {
         await tx.insert(slotQuestions).values(
           slot.questionIds.map((questionId) => ({
             organizationId,
@@ -318,13 +395,13 @@ export async function copyStructure(
   fromExamId: string,
   toExamId: string,
 ) {
-  const { classIds, sections } = await loadStructure(
+  const { sections, ...rest } = await loadStructure(
     tx,
     organizationId,
     fromExamId,
   );
   await saveStructure(tx, organizationId, toExamId, {
-    classIds,
+    ...rest,
     sections: sections.map(({ title, slots }) => ({
       title,
       slots: slots.map((slot) => {
@@ -332,14 +409,13 @@ export async function copyStructure(
           const { linkedPoints, sets } = slot;
           return { linkedPoints, setIds: sets.map(({ id }) => id) };
         }
-        const { minPoints, maxPoints } = slot;
-        return isFixed(slot)
-          ? { minPoints, maxPoints, heading: slot.heading }
-          : {
-              minPoints,
-              maxPoints,
-              questionIds: slot.questions.map(({ id }) => id),
-            };
+        if (isWrittenInExam(slot)) return slot;
+        const { minPoints, maxPoints, questions: picked } = slot;
+        return {
+          minPoints,
+          maxPoints,
+          questionIds: picked.map(({ id }) => id),
+        };
       }),
     })),
   });
@@ -369,8 +445,7 @@ async function loadOptions(
       const position = { section: sectionIndex + 1, slot };
       const { length } = group.slots;
       slot += length;
-      // A fixed slot draws nothing.
-      if (isFixed(group.slots[0]!)) continue;
+      if (isWrittenInExam(group.slots[0]!)) continue;
       if (group.linkId === null) {
         slots.push({ position, options: active(picked(group.slots[0]!.id)) });
         continue;
@@ -395,6 +470,7 @@ export async function checkExam(
   organizationId: string,
   examId: string,
 ) {
+  const rule = await loadMinimumRule(db, organizationId, examId);
   const classIds = await loadClassIds(db, organizationId, examId);
   const { sections, slots, links } = await loadOptions(
     db,
@@ -410,14 +486,24 @@ export async function checkExam(
     if (section.slots.length === 0) {
       problems.push({ code: "empty_section", section: number });
     }
-    section.slots.forEach(({ heading, minPoints, maxPoints }, slotIndex) => {
+    section.slots.forEach((slot, slotIndex) => {
+      const { heading, maxPoints } = slot;
       const position = { section: number, slot: slotIndex + 1 };
       if (heading === "") {
         problems.push({ code: "slot_without_heading", ...position });
       }
+      if (isNumberSlot(slot)) {
+        const type = "number" as const;
+        if (!hasNumber({ type, text: slot.numberText })) {
+          problems.push({ code: "slot_without_number", ...position });
+        }
+        if (!hasRange({ ...slot, type })) {
+          problems.push({ code: "slot_without_range", ...position });
+        }
+      }
       if (maxPoints === null) {
         problems.push({ code: "slot_without_points", ...position });
-      } else if (minPoints >= maxPoints) {
+      } else if (slotMinimum(rule, slot) >= maxPoints) {
         problems.push({ code: "minimum_not_below_maximum", ...position });
       }
     });

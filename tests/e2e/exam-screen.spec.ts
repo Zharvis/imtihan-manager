@@ -370,7 +370,8 @@ test("a fixed slot follows its question, and is cleared with it", async ({
 
   // What it belongs to follows from where it is.
   await page.goto(`/exams/${examId}`);
-  await page.getByRole("button", { name: "Sabit soru ekle 1. bölüm" }).click();
+  await page.getByRole("button", { name: "Diğer soru türleri" }).click();
+  await page.getByRole("menuitem", { name: "Sabit soru" }).click();
   const fixed = page.getByRole("group", { name: /sabit soru$/ });
   await expect(fixed).toContainText("2–3. sorulardaki sete bağlı.");
   await rowAction(page, "1. bölüm, 4. soru", "Yukarı taşı");

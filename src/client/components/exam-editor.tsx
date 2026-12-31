@@ -1,9 +1,19 @@
 import { parseResponse } from "hono/client";
 import { useState } from "react";
-import { countSlots, MAX_SLOTS } from "../../shared/schemas/exam.ts";
-import { isFixed, isLinked } from "../../shared/slot-kinds.ts";
+import {
+  countSlots,
+  MAX_SLOTS,
+  MINIMUM_PERCENT,
+} from "../../shared/schemas/exam.ts";
+import type { MinimumRule } from "../../shared/scoring.ts";
+import {
+  isFixed,
+  isLinked,
+  isNumberSlot,
+  isWrittenInExam,
+} from "../../shared/slot-kinds.ts";
 import { api, request } from "../lib/api.ts";
-import { formatPoints } from "../lib/format.ts";
+import { formatPercent, formatPoints } from "../lib/format.ts";
 import {
   itemName,
   type ItemDraft,
@@ -30,7 +40,7 @@ import { notBlank } from "../lib/validation.ts";
 import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
 import { ItemRow } from "./exam-slots.tsx";
-import { TextField } from "./fields.tsx";
+import { NumberField, SwitchField, TextField } from "./fields.tsx";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -43,13 +53,14 @@ import { Card, CardBand, CardTitle } from "./ui/card.tsx";
 import { CheckboxChip, CheckboxGroup } from "./ui/checkbox.tsx";
 import { FieldLegend, FieldSet } from "./ui/field.tsx";
 import { cn } from "./ui/cn.ts";
-import { PlusIcon } from "./ui/icons.tsx";
+import { ChevronDownIcon, PlusIcon } from "./ui/icons.tsx";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/menu.tsx";
 import { Message } from "./ui/status.tsx";
 import { Muted, PageHeader } from "./page.tsx";
 import { RowMenu } from "./row-menu.tsx";
 import { SlotColumns } from "./slot-row.tsx";
 import { QuestionPicker, type PickerRow } from "./question-picker.tsx";
-import { Button } from "./ui/button.tsx";
+import { Button, ButtonGroup } from "./ui/button.tsx";
 
 interface ExamEditorProps {
   exam: {
@@ -57,7 +68,7 @@ interface ExamEditorProps {
     title: string;
     classIds: string[];
     sections: SectionDraft[];
-  };
+  } & MinimumRule;
   classes: { id: string; name: string }[];
   places: Place[];
   // Archived ones too, so that a picked one can still be taken out of its slot.
@@ -75,15 +86,19 @@ const savedPoints = ({ minPoints, maxPoints }: SlotPoints) => ({
   maxPoints,
 });
 
-const savedSlot = (item: ItemDraft) =>
-  isLinked(item)
-    ? { linkedPoints: item.linkedPoints.map(savedPoints), setIds: item.setIds }
-    : {
-        ...savedPoints(item),
-        ...(isFixed(item)
-          ? { heading: item.heading }
-          : { questionIds: item.questionIds }),
-      };
+function savedSlot(item: ItemDraft) {
+  if (isLinked(item)) {
+    const { linkedPoints, setIds } = item;
+    return { linkedPoints: linkedPoints.map(savedPoints), setIds };
+  }
+  const points = savedPoints(item);
+  if (isFixed(item)) return { ...points, heading: item.heading };
+  if (isNumberSlot(item)) {
+    const { numberText, minNumber, maxNumber } = item;
+    return { ...points, numberText, minNumber, maxNumber };
+  }
+  return { ...points, questionIds: item.questionIds };
+}
 
 /** The active questions, and picked ones that are archived, to take out. */
 const questionRows = (
@@ -123,6 +138,10 @@ export function ExamEditor({
   const unsavedRef = useUnsavedChanges();
   const [title, setTitle] = useState(exam.title);
   const [classIds, setClassIds] = useState(exam.classIds);
+  const [rule, setRule] = useState<MinimumRule>({
+    hasMinimums: exam.hasMinimums,
+    minimumPercent: exam.minimumPercent,
+  });
   const [sections, setSections] = useState<SectionDraft[]>(exam.sections);
   const [confirming, setConfirming] = useState(false);
   const [pickingId, setPickingId] = useState<string | null>(null);
@@ -141,6 +160,7 @@ export function ExamEditor({
             json: {
               title,
               classIds,
+              ...rule,
               sections: sections.map((section) => ({
                 title: section.title,
                 slots: section.slots.map(savedSlot),
@@ -169,6 +189,10 @@ export function ExamEditor({
     save.reset();
     check.reset();
   }
+  function changeRule(change: Partial<MinimumRule>) {
+    edited();
+    setRule({ ...rule, ...change });
+  }
   function changeSections(next: SectionDraft[]) {
     edited();
     setSections(next);
@@ -192,7 +216,7 @@ export function ExamEditor({
   const picking = sections
     .flatMap(({ slots }, sectionIndex) =>
       withNumbers(slots).flatMap(({ slot, first }) =>
-        isFixed(slot)
+        isWrittenInExam(slot)
           ? []
           : { slot, name: itemName(sectionIndex, first, slot) },
       ),
@@ -266,6 +290,24 @@ export function ExamEditor({
                   ))}
                 </CheckboxGroup>
               </FieldSet>
+              <div className="flex flex-col gap-3 border-t border-(--ui-border) pt-4">
+                <SwitchField
+                  label="En düşük puan uygula"
+                  checked={rule.hasMinimums}
+                  onCheckedChange={(hasMinimums) => changeRule({ hasMinimums })}
+                />
+                <NumberField
+                  label="En düşük puan yüzdesi (isteğe bağlı)"
+                  description="Örneğin 50 yazarsanız 10 puanlık bir soruda en düşük puan 5 olur; yarım puana aşağı yuvarlanır. Boş bırakırsanız her sorununkini kendiniz girersiniz."
+                  required={false}
+                  disabled={!rule.hasMinimums}
+                  {...MINIMUM_PERCENT}
+                  value={rule.minimumPercent}
+                  onValueChange={(minimumPercent) =>
+                    changeRule({ minimumPercent })
+                  }
+                />
+              </div>
             </Card>
 
             {sections.map((section, sectionIndex) => (
@@ -276,6 +318,7 @@ export function ExamEditor({
                 section={section}
                 questions={questions}
                 sets={sets}
+                rule={rule}
                 onChange={(change) => updateSection(section.id, change)}
                 onPick={openPicker}
                 onMove={(to) =>
@@ -441,6 +484,7 @@ interface SectionCardProps {
   section: SectionDraft;
   questions: ArchivableQuestion[];
   sets: BankSet[];
+  rule: MinimumRule;
   onChange: (change: Partial<SectionDraft>) => void;
   /** Opens the bank for the slot with this ID. */
   onPick: (id: string) => void;
@@ -454,6 +498,7 @@ function SectionCard({
   section,
   questions,
   sets,
+  rule,
   onChange,
   onPick,
   onMove,
@@ -465,7 +510,6 @@ function SectionCard({
   const numbered = withNumbers(slots);
   const setSlots = (next: ItemDraft[]) => onChange({ slots: next });
   const addSlot = (slot: ItemDraft) => setSlots([...slots, slot]);
-  const forSection = <span className="sr-only"> {name}</span>;
   return (
     <Card size="flush" aria-label={name}>
       <CardBand>
@@ -509,6 +553,7 @@ function SectionCard({
                   index={slotIndex}
                   questions={questions}
                   sets={sets}
+                  rule={rule}
                   room={MAX_SLOTS - slotCount}
                   onChange={(next) => setSlots(slots.with(slotIndex, next))}
                   onPick={() => onPick(slot.id)}
@@ -527,49 +572,77 @@ function SectionCard({
       )}
       <div
         className={cn(
-          "flex flex-wrap gap-1 px-1 py-2",
+          "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3",
           slots.length > 0 && "border-t border-(--ui-border)",
         )}
       >
-        <Button
-          variant="quiet"
-          disabled={slotCount >= MAX_SLOTS}
-          onClick={() =>
-            addSlot({ id: newId(), ...NEW_SLOT_POINTS, questionIds: [] })
-          }
-        >
-          <PlusIcon />
-          Soru sırası ekle
-          {forSection}
-        </Button>
-        <Button
-          variant="quiet"
-          disabled={slotCount + NEW_LINK_LENGTH > MAX_SLOTS}
-          onClick={() =>
-            addSlot({
-              id: newId(),
-              linkedPoints: Array<SlotPoints>(NEW_LINK_LENGTH).fill(
-                NEW_SLOT_POINTS,
-              ),
-              setIds: [],
-            })
-          }
-        >
-          <PlusIcon />
-          Soru seti için sıra ekle
-          {forSection}
-        </Button>
-        <Button
-          variant="quiet"
-          disabled={slotCount >= MAX_SLOTS}
-          onClick={() =>
-            addSlot({ id: newId(), ...NEW_SLOT_POINTS, heading: "" })
-          }
-        >
-          <PlusIcon />
-          Sabit soru ekle
-          {forSection}
-        </Button>
+        <ButtonGroup aria-label={`${name}: soru ekle`}>
+          <Button
+            disabled={slotCount >= MAX_SLOTS}
+            onClick={() =>
+              addSlot({ id: newId(), ...NEW_SLOT_POINTS, questionIds: [] })
+            }
+          >
+            <PlusIcon />
+            Soru ekle
+            <span className="sr-only"> {name}</span>
+          </Button>
+          <Menu>
+            <MenuTrigger
+              aria-label={`Diğer soru türleri ${name}`}
+              disabled={slotCount >= MAX_SLOTS}
+            >
+              <ChevronDownIcon />
+            </MenuTrigger>
+            <MenuContent align="start">
+              <MenuItem
+                disabled={slotCount + NEW_LINK_LENGTH > MAX_SLOTS}
+                onSelect={() =>
+                  addSlot({
+                    id: newId(),
+                    linkedPoints: Array<SlotPoints>(NEW_LINK_LENGTH).fill(
+                      NEW_SLOT_POINTS,
+                    ),
+                    setIds: [],
+                  })
+                }
+              >
+                Soru seti
+              </MenuItem>
+              <MenuItem
+                onSelect={() =>
+                  addSlot({ id: newId(), ...NEW_SLOT_POINTS, heading: "" })
+                }
+              >
+                Sabit soru
+              </MenuItem>
+              <MenuItem
+                onSelect={() =>
+                  addSlot({
+                    id: newId(),
+                    ...NEW_SLOT_POINTS,
+                    numberText: "",
+                    minNumber: null,
+                    maxNumber: null,
+                  })
+                }
+              >
+                Sayı sorusu
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        </ButtonGroup>
+        {/* Why the lowest points above can't be typed in. */}
+        {slots.length > 0 &&
+          (!rule.hasMinimums ? (
+            <Muted>En düşük puan kapalı</Muted>
+          ) : (
+            rule.minimumPercent !== null && (
+              <Muted>
+                En düşük puan: {formatPercent(rule.minimumPercent)}
+              </Muted>
+            )
+          ))}
       </div>
     </Card>
   );
