@@ -3,6 +3,7 @@ import { expect, test as setup } from "@playwright/test";
 import {
   agentOwner,
   distDir,
+  editorOwner,
   outsider,
   runOwner,
   owner,
@@ -34,6 +35,7 @@ setup("create organizations and sign in", async ({ page }) => {
   createOrg(setsOwner.org, setsOwner.email);
   createOrg(screenOwner.org, screenOwner.email);
   createOrg(runOwner.org, runOwner.email);
+  createOrg(editorOwner.org, editorOwner.email);
 
   await page.goto("/");
   await expect(page).toHaveURL(/\/login/);
