@@ -19,12 +19,12 @@ import {
   type TenantEnv,
 } from "../middleware/auth.js";
 import {
+  loadCriteria,
   assertPlace,
   insertCriteria,
   ownedQuestion,
   replaceCriteria,
 } from "../question-bank.js";
-import { loadCriteria } from "../question-selection.js";
 import { archiveFromBank, deleteFromBank } from "../withdrawal.js";
 
 export function createQuestionRoutes(auth: Auth, db: Database) {

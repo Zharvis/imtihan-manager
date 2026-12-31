@@ -16,8 +16,7 @@ import {
   requireTenant,
   type TenantEnv,
 } from "../middleware/auth.js";
-import { ownedSet } from "../question-bank.js";
-import { loadCriteria } from "../question-selection.js";
+import { loadCriteria, ownedSet } from "../question-bank.js";
 import {
   addSets,
   createSet,
