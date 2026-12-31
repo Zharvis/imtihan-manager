@@ -846,6 +846,17 @@ test("number slots with the same text repeat a number only when they must", asyn
   expect([1, 2]).toContain((await numbers())[4]);
 });
 
+test("a number slot repeats a number once its range has none left", async () => {
+  const slot = { ...range, numberText: "Read page {sayı}", minNumber: 1, maxNumber: 2 };
+  const exam = await createExamWithSets(admin, [slot, slot, slot]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  for (const slotId of slotIds) await drawInto(examiner, id, slotId);
+  const { sections } = await examiner("GET", `/attempts/${id}`);
+  const numbers = sections[0].slots.map(({ draw }: any) => draw.number);
+  expect(numbers.slice(0, 2).toSorted()).toEqual([1, 2]);
+  expect([1, 2]).toContain(numbers[2]);
+});
+
 test("refuses a score meant for what was asked before a replacement", async () => {
   const setIds: string[] = [];
   for (const text of ["First", "Second"]) {

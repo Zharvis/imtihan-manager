@@ -9,7 +9,7 @@ What the folders and file names don't show:
 - `routeTree.gen.ts` and `src/server/db/auth-schema.ts` are generated; don't edit them.
 - Client pages that need a signed-in user go under `src/client/routes/_authed/`, and admin pages under `_authed/_admin/`.
 - `src/client/components/ui/` holds our wrappers around ui-sdk, the only place that imports its components.
-- `src/server/question-selection.ts` is the one rule for which question, set or number a student gets, and `src/server/withdrawal.ts` the one way to archive or delete single questions and whole sets. Extend them instead of deciding it in a route.
+- `src/server/draws.ts` is the one way to draw, reroll or replace a number, and asks `question-selection.ts`, the one rule for which question, set or number a student gets. `src/server/withdrawal.ts` is the one way to archive or delete single questions and whole sets. Extend them instead of deciding it in a route.
 - `src/shared/` is used by both sides: Zod schemas, error codes, scoring.
 
 ## Adding a tenant-scoped resource

@@ -2,16 +2,14 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { z } from "zod";
 import { nameKey } from "../shared/names.js";
-import {
-  setName,
-  type bulkQuestionSetsSchema,
-  type questionSetSchema,
+import type {
+  bulkQuestionSetsSchema,
+  questionSetSchema,
 } from "../shared/schemas/question-set.js";
 import type { Database } from "./db/index.js";
 import { lockOrganization } from "./db/lock.js";
 import {
   examSections,
-  examSlots,
   exams,
   linkSets,
   questions,
@@ -282,52 +280,4 @@ export function addSets(
       };
     });
   return withUniqueName(add);
-}
-
-/** The linked slots a set fills, and what each draw copies from it. */
-export async function loadSetForDraw(
-  tx: Database,
-  organizationId: string,
-  linkId: string,
-  setId: string,
-) {
-  const slots = await tx
-    .select({
-      id: examSlots.id,
-      minPoints: examSlots.minPoints,
-      maxPoints: examSlots.maxPoints,
-    })
-    .from(examSlots)
-    .where(
-      and(
-        eq(examSlots.linkId, linkId),
-        eq(examSlots.organizationId, organizationId),
-      ),
-    )
-    .orderBy(asc(examSlots.position));
-  const rows = await tx
-    .select({
-      title: questionSets.title,
-      id: questions.id,
-      text: questions.text,
-      minNumber: questions.minNumber,
-      maxNumber: questions.maxNumber,
-      modelAnswer: questions.modelAnswer,
-    })
-    .from(questions)
-    .innerJoin(questionSets, eq(questionSets.id, questions.setId))
-    .where(
-      and(
-        eq(questions.setId, setId),
-        eq(questions.organizationId, organizationId),
-      ),
-    )
-    .orderBy(asc(questions.setPosition));
-  if (rows.length !== slots.length) {
-    throw new Error(`Question set ${setId} doesn't fit linked slots ${linkId}`);
-  }
-  return {
-    name: setName({ title: rows[0]!.title, questions: rows }),
-    slots: slots.map((slot, index) => ({ ...slot, question: rows[index]! })),
-  };
 }
