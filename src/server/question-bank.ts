@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import {
   missingPaths,
   pathKey,
@@ -8,6 +8,7 @@ import {
 } from "../shared/place-paths.js";
 import { PLACE_LEVELS } from "../shared/schemas/place.js";
 import type { Content } from "../shared/schemas/question.js";
+import type { Criterion } from "../shared/scoring.js";
 import type { Database } from "./db/index.js";
 import { criteria, places, questions, questionSets } from "./db/schema.js";
 import { ApiError } from "./errors.js";
@@ -34,6 +35,29 @@ export async function assertPlace(
     .from(places)
     .where(and(eq(places.id, id), eq(places.organizationId, organizationId)));
   if (!row) throw new ApiError(400, "invalid_reference");
+}
+
+export function loadCriteria(
+  db: Database,
+  organizationId: string,
+  questionId: string,
+): Promise<Criterion[]> {
+  return db
+    .select({
+      id: criteria.id,
+      label: criteria.label,
+      kind: criteria.kind,
+      weight: criteria.weight,
+      maxCount: criteria.maxCount,
+    })
+    .from(criteria)
+    .where(
+      and(
+        eq(criteria.questionId, questionId),
+        eq(criteria.organizationId, organizationId),
+      ),
+    )
+    .orderBy(asc(criteria.position));
 }
 
 export async function insertCriteria(

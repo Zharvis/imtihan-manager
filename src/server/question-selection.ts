@@ -1,11 +1,10 @@
 import { randomInt } from "node:crypto";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { DrawStatus } from "../shared/schemas/attempt.js";
 import type { NumberRange } from "../shared/number-question.js";
-import type { Criterion } from "../shared/scoring.js";
 import type { Database } from "./db/index.js";
 import {
-  criteria,
+  attempts,
   draws,
   examSections,
   examSlots,
@@ -17,14 +16,7 @@ import {
 } from "./db/schema.js";
 import { matchSlots } from "./slot-matching.js";
 
-interface SelectionContext {
-  organizationId: string;
-  attemptId: string;
-  examId: string;
-  studentId: string;
-  /** Whether the slot already has a question, which is being replaced. */
-  isReroll: boolean;
-}
+export type Attempt = typeof attempts.$inferSelect;
 
 /**
  * The rule for which question a student gets: a random active one picked for
@@ -33,7 +25,9 @@ interface SelectionContext {
  */
 export async function selectQuestion(
   db: Database,
-  { organizationId, attemptId, examId, slotId, isReroll }: SelectionContext & { slotId: string },
+  { id: attemptId, organizationId, examId }: Attempt,
+  slotId: string,
+  { isReroll }: { isReroll: boolean },
 ) {
   const attemptDraws = await db
     .select({
@@ -66,7 +60,7 @@ export async function selectQuestion(
     )
     .orderBy(sql`random()`);
 
-  const chosen = choose({
+  const chosen = chooseOption({
     picked: picked.map((row) => ({ slot: row.slotId, option: row.questionId })),
     draws: attemptDraws.flatMap(({ slotId, questionId, status }) =>
       questionId ? [{ slot: slotId, option: questionId, status }] : [],
@@ -90,13 +84,9 @@ export async function selectQuestion(
 /** The same rule for linked slots, which get a whole question set. */
 export async function selectSet(
   db: Database,
-  {
-    organizationId,
-    attemptId,
-    examId,
-    linkId,
-    isReroll,
-  }: SelectionContext & { linkId: string },
+  { id: attemptId, organizationId, examId }: Attempt,
+  linkId: string,
+  { isReroll }: { isReroll: boolean },
 ) {
   const attemptDraws = await db
     .select({
@@ -126,7 +116,7 @@ export async function selectSet(
       ),
     )
     .orderBy(sql`random()`);
-  return choose({
+  return chooseOption({
     picked,
     draws: attemptDraws.flatMap((draw) =>
       draw.linkId && draw.setId
@@ -141,9 +131,10 @@ export async function selectSet(
 /**
  * The first option for the slot that wasn't drawn before and takes nothing the
  * other empty slots need. Linked slots count as one slot, and a set as one
- * option. Pass `picked` in random order.
+ * option. Pass `picked` in random order, and `isReroll` if the slot is losing
+ * the one it had.
  */
-function choose({
+export function chooseOption({
   picked,
   draws: attemptDraws,
   slot,
@@ -186,9 +177,9 @@ function choose({
  * What this attempt already asked with a number slot's text. Slots with the
  * same text ask the same question, which shouldn't repeat a number.
  */
-export async function loadAskedNumbers(
+async function loadAskedNumbers(
   db: Database,
-  { organizationId, id }: { organizationId: string; id: string },
+  { organizationId, id }: Attempt,
   text: string,
 ) {
   const rows = await db
@@ -205,6 +196,37 @@ export async function loadAskedNumbers(
   return rows.flatMap(({ number, replacedNumbers }) =>
     number === null ? replacedNumbers : [...replacedNumbers, number],
   );
+}
+
+/** The number for a number slot's draw. */
+export async function selectSlotNumber(
+  db: Database,
+  attempt: Attempt,
+  slot: NumberRange & { numberText: string },
+) {
+  const asked = await loadAskedNumbers(db, attempt, slot.numberText);
+  // A range smaller than the slots that share it has to repeat one.
+  return selectNumber(slot, asked) ?? selectNumber(slot);
+}
+
+/**
+ * Another number for a draw, which it didn't have before. Undefined when none
+ * is left. It repeats another slot's only if there is no other.
+ */
+export async function selectNewNumber(
+  db: Database,
+  attempt: Attempt,
+  draw: NumberRange & {
+    questionId: string | null;
+    questionText: string;
+  },
+  replacedNumbers: number[],
+) {
+  const asked =
+    draw.questionId === null
+      ? await loadAskedNumbers(db, attempt, draw.questionText)
+      : replacedNumbers;
+  return selectNumber(draw, asked) ?? selectNumber(draw, replacedNumbers);
 }
 
 /**
@@ -227,27 +249,4 @@ export function selectNumber(
     if (other <= number) number++;
   }
   return number;
-}
-
-export function loadCriteria(
-  db: Database,
-  organizationId: string,
-  questionId: string,
-): Promise<Criterion[]> {
-  return db
-    .select({
-      id: criteria.id,
-      label: criteria.label,
-      kind: criteria.kind,
-      weight: criteria.weight,
-      maxCount: criteria.maxCount,
-    })
-    .from(criteria)
-    .where(
-      and(
-        eq(criteria.questionId, questionId),
-        eq(criteria.organizationId, organizationId),
-      ),
-    )
-    .orderBy(asc(criteria.position));
 }
