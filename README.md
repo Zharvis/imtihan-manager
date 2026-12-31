@@ -44,10 +44,22 @@ New people still need an invitation, sent to the address of their Google account
 
 - `pnpm test`: unit and integration tests on in-memory PGlite; needs no services.
 - `pnpm test:e2e`: Playwright against the production build. Needs `pnpm db:up`, and recreates a separate `<database>_e2e` database on every run. The first time, run `pnpm exec playwright install chromium`.
-- `pnpm test:e2e:agent`: the test of the browser agent bridge. The bridge exists only in development, so this leaves a development build in `dist`; run `pnpm build` before `pnpm start`.
-- To run both Playwright suites at once, run the second in a git worktree with its own `pnpm install`, because both write to `dist`. In its `.env`, set `DATABASE_URL`, and `E2E_PORT` to a free port, which also gives the run its own database.
+- `pnpm test:e2e:agent`: the test of the browser agent bridge, which exists only in development builds.
+- `pnpm check`: all three, lint and typecheck, with independent parts at the same time.
 
-CI (`.github/workflows/ci.yml`) runs all three, lint, typecheck and the Docker build on every pull request and push to `main`.
+Each Playwright suite has its own build, port and database, so both can run at once. They use ports 3100 and 3101; `E2E_PORT` moves them to that port and the next one. To test in two worktrees at once, set it in one worktree's `.env`, for example to 3110.
+
+CI (`.github/workflows/ci.yml`) runs the same checks and the Docker build on every pull request and push to `main`. It repeats a failed browser test to record a trace, but a test that passes only then still fails the run.
+
+## Look at a page
+
+`pnpm sample` runs the app at http://localhost:5208 on a throwaway database with the sample data of `pnpm db:seed`, and deletes that database when it stops. Your development database isn't touched. Given paths, it takes screenshots as the admin instead and says which pages scroll sideways:
+
+```bash
+pnpm sample / /exams/:draft /classes/:id --width 1280,390 --theme light,dark
+```
+
+`:id` stands for the first row of that list, and a status like `:draft` or `:created` for the first row that has it. The images go to `test-results/sample`, or to `--out`. If `pnpm sample` is already running, the screenshots come from it and show its code and what you did there, even if it runs in another worktree.
 
 ## Deploying to Dokploy
 

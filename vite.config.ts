@@ -11,6 +11,9 @@ export default defineConfig({
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',
   },
+  // Vite allows one build per cache at a time, and each browser test suite builds
+  // into a folder of its own.
+  cacheDir: process.env.DIST_DIR ? `${process.env.DIST_DIR}/.vite` : undefined,
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(packageJson.version),
   },
@@ -61,12 +64,12 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: 'dist/client',
+    outDir: `${process.env.DIST_DIR || 'dist'}/client`,
     emptyOutDir: true,
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:3000',
+      '/api': `http://localhost:${process.env.API_PORT ?? 3000}`,
     },
   },
 })

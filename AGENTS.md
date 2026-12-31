@@ -52,7 +52,7 @@ In development, an agent built into the browser can use the app through the brid
 - Use controls from `components/ui/` with a name.
 - Put `data-agent-confirm` with a Turkish sentence on anything that can't be undone or gives someone access. The person is then asked first.
 - Put `data-agent-secret` on values that must not be read, like invitation links.
-- Extend `tests/e2e/agent.spec.ts` with each new page, and run it with `pnpm test:e2e:agent`.
+- Extend `tests/e2e/agent.spec.ts` with each new page. `pnpm test:e2e:agent` runs it alone.
 
 ## Commits
 
@@ -66,19 +66,15 @@ Write commit messages and pull request titles as [Conventional Commits](https://
 
 Leave `version` in `package.json` as it is. Only the `deploy-to-prod` skill raises it, when the user releases `main` to production; merging to `main` doesn't deploy.
 
-These must pass:
+`pnpm check` must pass. It runs typecheck, lint, the tests, the production build and both browser suites, and needs `pnpm db:up`.
 
-```bash
-pnpm typecheck
-pnpm test
-pnpm build
-```
+After changing UI, look at the pages on a wide and a narrow screen: `pnpm sample <paths>` takes screenshots with sample data (see "Look at a page" in `README.md`).
 
-Also run `pnpm lint`, and `pnpm test:e2e` after changing auth, routing or UI (it needs `pnpm db:up`). To run it alongside `pnpm test:e2e:agent`, follow "Tests" in `README.md`.
-
-When `src/` changed, run the `code-review` skill against `main` before opening the pull request. Fix every bug and broken rule it finds, and name in the pull request any other finding you leave.
+When `src/` changed, run the `code-review` skill against `main` before opening the pull request. Its spec is the issue; without one, use what the user asked for and decided, checked against `PRODUCT.md` and `docs/agents/exam-rules.md`. Fix every bug and broken rule it finds, and name in the pull request any other finding you leave.
 
 ## Agent skills
+
+Skills live in `.agents/skills`. `.claude/skills` and `.github/skills` only link there, so edit and add them in `.agents/skills`. `impeccable` is its Claude Code version; after updating it, check that the links and that version are still in place.
 
 ### Issue tracker
 

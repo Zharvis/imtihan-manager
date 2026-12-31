@@ -42,12 +42,20 @@ export function FieldSet({ card, className, ...props }: FieldSetProps) {
 
 // Floating takes a legend off its fieldset's top border and into the layout.
 export function FieldLegend({
+  label,
   className,
   ...props
-}: PartProps<typeof LegendPrimitive>) {
+}: PartProps<typeof LegendPrimitive> & {
+  /** Looks like the labels of the fields beside its group, not like a title. */
+  label?: boolean;
+}) {
   return (
     <LegendPrimitive
-      className={cn("float-left mb-0 text-sm font-semibold", className)}
+      className={cn(
+        "float-left mb-0 text-sm",
+        label ? "font-medium" : "font-semibold",
+        className,
+      )}
       {...props}
     />
   );

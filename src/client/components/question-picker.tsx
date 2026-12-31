@@ -28,14 +28,14 @@ export interface PickerRow extends BankQuestion {
 const TEXTS = {
   question: {
     noun: "soru",
-    title: "sorular",
+    heading: "sorular",
     list: "Seçilebilecek sorular",
     none: "Henüz soru yok. Önce Sorular sayfasından soru ekleyin.",
     noMatch: "Eşleşen soru yok.",
   },
   set: {
     noun: "soru seti",
-    title: "soru setleri",
+    heading: "soru setleri",
     list: "Seçilebilecek soru setleri",
     none: "Bu uzunlukta soru seti yok. Sorular sayfasından ekleyin ya da setteki soru sayısını değiştirin.",
     noMatch: "Eşleşen soru seti yok.",
@@ -86,7 +86,9 @@ export function QuestionPicker({
       }}
     >
       <DialogContent className="w-[min(60rem,calc(100%-2rem))]">
-        <DialogTitle>{slot?.name} için {texts.title}</DialogTitle>
+        <DialogTitle>
+          <bdi>{slot?.name}</bdi> için {texts.heading}
+        </DialogTitle>
         <QuestionBrowser
           places={places}
           questions={questions}

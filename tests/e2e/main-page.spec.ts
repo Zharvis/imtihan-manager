@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { runOwner } from "./config.js";
 import { choose, send, signIn } from "./helpers.js";
 
+// These tests build on each other: they share one organization, and each uses the
+// classes, exams and results of those before it. Run the whole file, not one test.
+
 async function addExam(page: Page, title: string, classIds: string[]) {
   const { id } = await send(page, "POST", "/exams", { title });
   await send(page, "PUT", `/exams/${id}`, {

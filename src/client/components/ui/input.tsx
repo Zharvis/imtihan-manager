@@ -14,6 +14,7 @@ import {
 import { Textarea as TextareaPrimitive } from "@ui-sdk/react/textarea";
 import type { ComponentProps, Ref } from "react";
 import { cn } from "./cn.ts";
+import { SearchIcon } from "./icons.tsx";
 import { fieldClass, type PartProps } from "./styles.ts";
 
 export type InputProps = PartProps<typeof InputPrimitive>;
@@ -21,6 +22,18 @@ export type InputProps = PartProps<typeof InputPrimitive>;
 /** Follows the direction of what's typed, like the text area below. */
 export function Input({ className, ...props }: InputProps) {
   return <InputPrimitive dir="auto" className={cn(fieldClass, className)} {...props} />;
+}
+
+/** Give it a name with `aria-label`; the icon alone says nothing to a screen reader. */
+export function SearchInput({ className, ...props }: InputProps) {
+  return (
+    <div className={cn("relative", className)}>
+      <span className="pointer-events-none absolute inset-y-0 start-2.5 flex items-center text-(--ui-muted-foreground)">
+        <SearchIcon />
+      </span>
+      <Input type="search" className="ps-8" {...props} />
+    </div>
+  );
 }
 
 export type TextareaProps = PartProps<typeof TextareaPrimitive>;

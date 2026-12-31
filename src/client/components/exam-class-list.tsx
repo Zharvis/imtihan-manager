@@ -6,8 +6,7 @@ import { Muted } from "./page.tsx";
 import { StudentRow } from "./student-row.tsx";
 import { Button, ButtonLink } from "./ui/button.tsx";
 import { cn } from "./ui/cn.ts";
-import { SearchIcon } from "./ui/icons.tsx";
-import { Input } from "./ui/input.tsx";
+import { SearchInput } from "./ui/input.tsx";
 import { List } from "./ui/list.tsx";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "./ui/tabs.tsx";
 
@@ -75,19 +74,13 @@ export function ExamClassList({
           <TabsTab value="finished">Tamamlananlar {finished.length}</TabsTab>
         </TabsList>
         <div className="border-b border-(--ui-border) py-3 xl:flex xl:w-52 xl:items-center xl:py-0">
-          <div className="relative grow">
-            <span className="pointer-events-none absolute inset-y-0 start-2.5 flex items-center text-(--ui-muted-foreground)">
-              <SearchIcon />
-            </span>
-            <Input
-              type="search"
-              aria-label="Öğrenci ara"
-              placeholder="Öğrenci ara"
-              className="ps-8"
-              value={search}
-              onChange={(event) => setSearch(event.currentTarget.value)}
-            />
-          </div>
+          <SearchInput
+            aria-label="Öğrenci ara"
+            placeholder="Öğrenci ara"
+            className="grow"
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
         </div>
       </div>
       <Panel
@@ -206,7 +199,7 @@ function Panel({
   children: ReactNode[];
 }) {
   return (
-    <TabsPanel value={value} className="pt-0">
+    <TabsPanel value={value}>
       {children.length > 0 ? (
         <List label={label} flush>{children}</List>
       ) : (

@@ -4,10 +4,11 @@ import { cardClass, surfaceClass } from "./styles.ts";
 
 interface CardProps extends ComponentProps<"section"> {
   /**
-   * Large is only for the main page's next student. Flush has no padding, for
-   * a band and rows that reach the edges.
+   * Medium is only for the one card of a page without a menu, like signing in.
+   * Large is only for the main page's next student. Flush has no padding, for a
+   * band and rows that reach the edges.
    */
-  size?: "default" | "large" | "flush";
+  size?: "default" | "medium" | "large" | "flush";
 }
 
 export function Card({ size = "default", className, ...props }: CardProps) {
@@ -15,6 +16,7 @@ export function Card({ size = "default", className, ...props }: CardProps) {
     <section
       className={cn(
         size === "flush" ? surfaceClass : cardClass,
+        size === "medium" && "p-6",
         size === "large" && "p-5 sm:p-6 lg:p-8",
         className,
       )}

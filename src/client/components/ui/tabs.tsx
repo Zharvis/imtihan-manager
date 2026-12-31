@@ -1,13 +1,21 @@
 import {
   Tabs as Primitive,
   TabsList as ListPrimitive,
-  TabsPanel,
+  TabsPanel as PanelPrimitive,
   TabsTab as TabPrimitive,
 } from "@ui-sdk/react/tabs";
 import { cn } from "./cn.ts";
 import type { PartProps } from "./styles.ts";
 
-export { Primitive as Tabs, TabsPanel };
+export { Primitive as Tabs };
+
+/** Without space on top: what's inside starts right under the tabs' line. */
+export function TabsPanel({
+  className,
+  ...props
+}: PartProps<typeof PanelPrimitive>) {
+  return <PanelPrimitive className={cn("pt-0", className)} {...props} />;
+}
 
 export function TabsList({
   className,
