@@ -1,7 +1,7 @@
 // Lint rules for the parts of DESIGN.md that can be checked in the code.
 
 const LOOK =
-  /^-?(bg|border|rounded|shadow|ring|outline|opacity|font|leading|tracking|decoration|p[xytrbse]?|h|min-h)-|^(border|rounded|shadow|underline|uppercase|italic)$|^text-(?!(left|right|center|start|end|wrap|nowrap|balance|pretty)$)/;
+  /^!?-?((bg|border|divide|rounded|(inset-)?(shadow|ring)|outline|fill|stroke|opacity|font|leading|tracking|decoration|p[xytrbse]?|h|min-h)-|(border|rounded|shadow|ring|underline|line-through|uppercase|italic)!?$|text-(?!(left|right|center|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)!?$))/;
 
 const NAME = /^(name|title)$|(Name|Title)$/;
 
@@ -11,7 +11,10 @@ function strings(node) {
     case "Literal":
       return typeof node.value === "string" ? [node.value] : [];
     case "TemplateLiteral":
-      return node.quasis.map(({ value }) => value.cooked ?? "");
+      return [
+        ...node.quasis.map(({ value }) => value.cooked ?? ""),
+        ...node.expressions.flatMap(strings),
+      ];
     case "JSXExpressionContainer":
       return strings(node.expression);
     case "ConditionalExpression":
@@ -30,6 +33,13 @@ const attribute = (element, name) =>
     (attr) => attr.type === "JSXAttribute" && attr.name.name === name,
   );
 
+const classNames = (attr) =>
+  attr ? strings(attr.value).flatMap((value) => value.split(/\s+/)) : [];
+
+/** "sm:hover:bg-red" sets the same thing as "bg-red". */
+const withoutVariants = (name) =>
+  name.replace(/^((\[[^\]]*\]|[^:[(]+(\[[^\]]*\])?(\/[\w-]+)?):)+/, "");
+
 const wrapperLayout = {
   create(context) {
     const wrappers = new Set();
@@ -41,11 +51,9 @@ const wrapperLayout = {
       JSXElement(node) {
         if (!wrappers.has(node.openingElement.name.name)) return;
         const attr = attribute(node, "className");
-        if (!attr) return;
-        const look = strings(attr.value)
-          .flatMap((value) => value.split(/\s+/))
-          // "sm:hover:bg-red" sets the same thing as "bg-red".
-          .filter((name) => LOOK.test(name.replace(/^(\[[^\]]*\]:|[^:[(]+(\[[^\]]*\])?:)+/, "")));
+        const look = classNames(attr).filter((name) =>
+          LOOK.test(withoutVariants(name)),
+        );
         if (look.length === 0) return;
         context.report({
           node: attr,
@@ -61,37 +69,52 @@ const isBlank = (child) =>
   (child.type === "JSXExpressionContainer" &&
     strings(child).some((value) => value.trim() === ""));
 
-const nameIn = (child) => {
-  if (child.type !== "JSXExpressionContainer") return false;
-  let { expression } = child;
-  if (expression.type === "ChainExpression") ({ expression } = expression);
-  return (
-    expression.type === "MemberExpression" &&
-    !expression.computed &&
-    NAME.test(expression.property.name)
-  );
-};
+/** Whether an expression can put a name on the page as it is. */
+function isName(node) {
+  switch (node.type) {
+    case "Identifier":
+      return NAME.test(node.name);
+    case "MemberExpression":
+      return !node.computed && NAME.test(node.property.name);
+    case "ChainExpression":
+    case "TSNonNullExpression":
+      return isName(node.expression);
+    case "LogicalExpression":
+      return isName(node.right) || (node.operator !== "&&" && isName(node.left));
+    case "ConditionalExpression":
+      return isName(node.consequent) || isName(node.alternate);
+    default:
+      return false;
+  }
+}
+
+const nameIn = (child) =>
+  child.type === "JSXExpressionContainer" && isName(child.expression);
+
+/** They share their line with what is around them. */
+const INLINE = new Set(["span", "b", "strong", "em", "i", "small"]);
 
 const nameInBdi = {
   create(context) {
+    function check(node, inline) {
+      // On a line of its own, only its own order matters.
+      const alone = node.children.every((child) => nameIn(child) || isBlank(child));
+      if (alone && !inline) return;
+      for (const child of node.children.filter(nameIn)) {
+        context.report({
+          node: child,
+          message: "Wrap a name inside a line in <bdi>, so Arabic can't reorder what's around it.",
+        });
+      }
+    }
     return {
+      JSXFragment: (node) => check(node, false),
       JSXElement(node) {
         const tag = node.openingElement.name.name;
         if (tag === "bdi" || attribute(node, "dir")) return;
         // Only read aloud, so there is no order to mix up.
-        const className = attribute(node, "className");
-        if (className && strings(className.value).includes("sr-only")) return;
-
-        const names = node.children.filter(nameIn);
-        // On a line of its own, only its own order matters. A span shares its line.
-        const alone = node.children.every((child) => nameIn(child) || isBlank(child));
-        if (alone && tag !== "span") return;
-        for (const child of names) {
-          context.report({
-            node: child,
-            message: "Wrap a name inside a line in <bdi>, so Arabic can't reorder what's around it.",
-          });
-        }
+        if (classNames(attribute(node, "className")).includes("sr-only")) return;
+        check(node, INLINE.has(tag));
       },
     };
   },

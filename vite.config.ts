@@ -13,7 +13,7 @@ export default defineConfig({
   },
   // Vite allows one build per cache at a time, and each browser test suite builds
   // into a folder of its own.
-  cacheDir: process.env.DIST_DIR && `${process.env.DIST_DIR}/.vite`,
+  cacheDir: process.env.DIST_DIR ? `${process.env.DIST_DIR}/.vite` : undefined,
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(packageJson.version),
   },
@@ -64,7 +64,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: `${process.env.DIST_DIR ?? 'dist'}/client`,
+    outDir: `${process.env.DIST_DIR || 'dist'}/client`,
     emptyOutDir: true,
   },
   server: {

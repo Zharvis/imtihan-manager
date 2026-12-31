@@ -47,7 +47,7 @@ New people still need an invitation, sent to the address of their Google account
 - `pnpm test:e2e:agent`: the test of the browser agent bridge, which exists only in development builds.
 - `pnpm check`: all three, lint and typecheck, with independent parts at the same time.
 
-Each Playwright suite has its own build, port and database, so both can run at once. They use ports 3100 and 3101; to run them in two worktrees at once, set `E2E_PORT` in one worktree's `.env` to move both.
+Each Playwright suite has its own build, port and database, so both can run at once. They use ports 3100 and 3101; `E2E_PORT` moves them to that port and the next one. To test in two worktrees at once, set it in one worktree's `.env`, for example to 3110.
 
 CI (`.github/workflows/ci.yml`) runs the same checks and the Docker build on every pull request and push to `main`. It repeats a failed browser test to record a trace, but a test that passes only then still fails the run.
 
@@ -59,7 +59,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks and the Docker build on eve
 pnpm sample / /exams/:draft /classes/:id --width 1280,390 --theme light,dark
 ```
 
-`:id` stands for the first row of that list, and a status like `:draft` or `:created` for the first row that has it. The images go to `test-results/sample`, or to `--out`. If `pnpm sample` is already running, the screenshots use it and show what you did there.
+`:id` stands for the first row of that list, and a status like `:draft` or `:created` for the first row that has it. The images go to `test-results/sample`, or to `--out`. If `pnpm sample` is already running, the screenshots come from it and show its code and what you did there, even if it runs in another worktree.
 
 ## Deploying to Dokploy
 

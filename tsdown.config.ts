@@ -10,7 +10,7 @@ export default defineConfig({
   format: "esm",
   platform: "node",
   // Each browser test suite builds into a folder of its own.
-  outDir: `${process.env.DIST_DIR ?? "dist"}/server`,
+  outDir: `${process.env.DIST_DIR || "dist"}/server`,
   fixedExtension: false,
   dts: false,
 });

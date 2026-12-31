@@ -1,11 +1,12 @@
 // Runs the app on a throwaway database filled by `pnpm db:seed`, to look at pages
 // without touching the development database. See "Look at a page" in README.md.
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import { connect } from "node:net";
 import { parseArgs } from "node:util";
 import { chromium, type Page } from "@playwright/test";
 import pg from "pg";
-import { createServer } from "vite";
+import { createServer, type ViteDevServer } from "vite";
 
 const CLIENT = "http://localhost:5208";
 const API_PORT = "3108";
@@ -55,8 +56,41 @@ const isUp = (url: string) =>
     () => false,
   );
 
-/** Starts everything and returns what stops it and deletes the database. */
+const isTaken = (port: number) =>
+  new Promise<boolean>((resolve) => {
+    const socket = connect(port, "localhost");
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => resolve(false));
+  });
+
+let client: ViteDevServer | undefined;
+let server: ChildProcess | undefined;
+let hasDatabase = false;
+
 async function start() {
+  // First, because its port also keeps a second run away from the database.
+  process.env.API_PORT = API_PORT;
+  const listeners = process.listeners("SIGTERM");
+  client = await createServer({
+    // Beside the cache of `pnpm dev`, which may be running.
+    cacheDir: "node_modules/.vite-sample",
+    // Its button would cover part of the page.
+    devtools: false,
+    server: { port: 5208, strictPort: true },
+  });
+  await client.listen();
+  // Vite's own handler would end this script before it has cleaned up.
+  for (const listener of process.listeners("SIGTERM")) {
+    if (!listeners.includes(listener)) process.off("SIGTERM", listener);
+  }
+  if (await isTaken(Number(API_PORT))) {
+    throw new Error(`Port ${API_PORT} is taken, perhaps by an earlier run`);
+  }
+
+  hasDatabase = true;
   await query(
     `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`,
     `CREATE DATABASE ${databaseName}`,
@@ -65,52 +99,45 @@ async function start() {
     execFileSync(process.execPath, tsx(file), { env, stdio: "inherit" });
   }
 
-  const server = spawn(process.execPath, tsx("src/server/index.ts"), {
+  server = spawn(process.execPath, tsx("src/server/index.ts"), {
     env,
     stdio: "inherit",
     // Ctrl+C reaches only this script, which then stops the server itself.
     detached: true,
   });
-  process.env.API_PORT = API_PORT;
-  const client = await createServer({
-    // Beside the cache of `pnpm dev`, which may be running.
-    cacheDir: "node_modules/.vite-sample",
-    // Its button would cover part of the page.
-    devtools: false,
-    server: { port: 5208, strictPort: true },
-  });
-
-  const stop = async () => {
-    await client.close();
-    if (server.exitCode === null) {
-      const exited = new Promise((resolve) => server.once("exit", resolve));
-      server.kill();
-      await exited;
+  for (let tries = 0; !(await isUp(`${CLIENT}/api/health`)); tries++) {
+    if (tries === 60 || server.exitCode !== null) {
+      throw new Error("The server didn't start");
     }
-    await query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
-  };
-  try {
-    await client.listen();
-    for (let tries = 0; !(await isUp(`${CLIENT}/api/health`)); tries++) {
-      if (tries === 60 || server.exitCode !== null) {
-        throw new Error("The server didn't start");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  } catch (error) {
-    await stop();
-    throw error;
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  return stop;
 }
+
+/** Stops what has started, and deletes the database. */
+async function stop() {
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((resolve) => server!.once("exit", resolve));
+    server.kill();
+    await exited;
+  }
+  if (hasDatabase) {
+    await query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+  }
+  await client?.close();
+}
+
+/** The lists that the API names differently from the page. */
+const LISTS: Record<string, string> = {
+  "/questions/sets": "/question-sets",
+  "/results": "/attempts?status=finished",
+};
 
 /** Fills in `:id` with the first row of its list, `:draft` with the first draft. */
 async function resolvePath(page: Page, path: string) {
   const match = /^(.*)\/:(\w+)/.exec(path);
   if (!match) return path;
   const [placeholder, list, wanted] = match as unknown as [string, string, string];
-  const api = list === "/questions/sets" ? "/question-sets" : list;
-  const res = await page.request.get(`/api${api}`);
+  const res = await page.request.get(`/api${LISTS[list] ?? list}`);
   if (!res.ok()) throw new Error(`Can't fill in ${path}: ${await res.text()}`);
   const rows: { id: string; status?: string }[] = await res.json();
   const row =
@@ -121,7 +148,12 @@ async function resolvePath(page: Page, path: string) {
 
 async function shoot() {
   mkdirSync(options.out, { recursive: true });
-  const browser = await chromium.launch();
+  // Its own handlers would end this script before it has cleaned up.
+  const browser = await chromium.launch({
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false,
+  });
   try {
     const context = await browser.newContext({ baseURL: CLIENT });
     const page = await context.newPage();
@@ -158,22 +190,26 @@ async function shoot() {
 }
 
 if (paths.length > 0 && (await isUp(`${CLIENT}/api/health`))) {
-  // Already running from another terminal, which also stops it.
+  console.log(`Using the app that already runs at ${CLIENT}`);
   await shoot();
 } else {
-  // Also ends the screenshots early, so the server never outlives this script.
   const interrupted = new Promise<void>((resolve) => {
-    process.once("SIGINT", resolve);
-    process.once("SIGTERM", resolve);
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+      process.on(signal, () => resolve());
+    }
   });
-  const stop = await start();
   try {
+    // Never cut short, so that everything it started is known to `stop`.
+    await start();
     if (paths.length > 0) {
       await Promise.race([shoot(), interrupted]);
     } else {
       console.log(`Open ${CLIENT}. Ctrl+C stops it and deletes its database.`);
       await interrupted;
     }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
   } finally {
     await stop();
   }

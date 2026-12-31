@@ -3,7 +3,7 @@
   "ignorePatterns": [
     ".agents",
     ".claude",
-    ".github"
+    ".github/skills"
   ],
   "plugins": [
     "react",
