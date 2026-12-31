@@ -4,6 +4,8 @@ import {
   choose,
   finishAndOpenResult,
   guestPage,
+  openPasteList,
+  rowAction,
 } from "./helpers.js";
 
 test("a question set goes from the bank or a list to a result", async ({
@@ -63,19 +65,19 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByLabel("Setin adı").fill("İhlas");
   await page.getByLabel("1. soru metni").fill("İhlas'ı okuyun");
   await page.getByLabel("2. soru metni").fill("İhlas'ı açıklayın");
-  await expect(
-    page.getByRole("button", { name: "Kaldır 1. soru" }),
-  ).toBeDisabled();
+  await page.getByRole("button", { name: "Seçenekler 1. soru" }).click();
+  await expect(page.getByRole("menuitem", { name: "Kaldır" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Sete soru ekle" }).click();
   await page.getByLabel("3. soru metni").fill("Fazla");
-  await page.getByRole("button", { name: "Kaldır 3. soru" }).click();
+  await rowAction(page, "3. soru", "Kaldır");
   await page.getByRole("button", { name: "Ölçüt ekle 2. soru" }).click();
   await page.getByLabel("2. soru, 1. ölçütün adı").fill("Anlamı söyler");
   await page.getByRole("button", { name: "Seti kaydet" }).click();
   await expect(page.getByText("Soru seti · 2 soru · Kategorisiz")).toBeVisible();
 
   // From a list, whose columns depend on the switch.
-  await page.getByRole("link", { name: "Soru seti listesi yapıştır" }).click();
+  await openPasteList(page, "Soru seti listesi yapıştır");
   const list = page.getByLabel("Soru seti listesi");
   const answers = page.getByRole("switch", { name: "Cevaplar da var" });
   await expect(answers).toBeChecked();
@@ -173,7 +175,7 @@ test("a question set goes from the bank or a list to a result", async ({
   await page.getByLabel("3. soru metni").fill("Fazla");
   await page.getByRole("button", { name: "Seti kaydet" }).click();
   await expect(page.getByRole("alert")).toContainText("“Din sözlüsü” sınavında");
-  await page.getByRole("button", { name: "Kaldır 3. soru" }).click();
+  await rowAction(page, "3. soru", "Kaldır");
   await page.getByRole("button", { name: "Seti kaydet" }).click();
   await expect(page.getByRole("heading", { name: "Sorular" })).toBeVisible();
 

@@ -16,8 +16,8 @@ interface ConfirmButtonProps {
   confirmLabel: string;
   onConfirm: () => void;
   disabled?: boolean;
-  /** Fills the trigger, for a page's main action. */
-  solid?: boolean;
+  /** How the trigger looks. Solid is for a page's main action. */
+  variant?: "outline" | "solid" | "quiet";
   destructive?: boolean;
 }
 
@@ -28,14 +28,14 @@ export function ConfirmButton({
   confirmLabel,
   onConfirm,
   disabled,
-  solid,
+  variant,
   destructive = true,
 }: ConfirmButtonProps) {
   return (
     <AlertDialog>
       <AlertDialogTrigger
         disabled={disabled}
-        variant={solid ? "solid" : "outline"}
+        variant={variant}
       >
         {children}
       </AlertDialogTrigger>

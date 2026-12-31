@@ -11,7 +11,7 @@ import {
 } from "../../../components/fields.tsx";
 import { FormDialog } from "../../../components/form-dialog.tsx";
 import { ListStatus, Muted, PageHeader } from "../../../components/page.tsx";
-import { List, ListRow } from "../../../components/ui/list.tsx";
+import { List, ListRow, RowActions } from "../../../components/ui/list.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import {
@@ -74,7 +74,7 @@ function ClassPage() {
           Öğrenci listesi yapıştır
         </ButtonLink>
         <FormDialog
-          solid
+          variant="solid"
           trigger="Öğrenci ekle"
           title="Yeni öğrenci"
           onSubmit={(data) =>
@@ -100,13 +100,14 @@ function ClassPage() {
         }
       />
       {students.data && students.data.length > 0 && (
-        <List label="Öğrenciler">
+        <List surface label="Öğrenciler">
           {students.data.map((student) => {
             const name = `${student.firstName} ${student.lastName}`;
             return (
               <ListRow key={student.id}>
                 <span className="grow wrap-anywhere">
                   <AppLink
+                    variant="row"
                     to="/students/$studentId"
                     params={{ studentId: student.id }}
                   >
@@ -115,44 +116,49 @@ function ClassPage() {
                   </AppLink>{" "}
                   <Muted>{student.studentNumber}</Muted>
                 </span>
-                <FormDialog
-                  trigger={
-                    <>
-                      Düzenle<span className="sr-only"> {name}</span>
-                    </>
-                  }
-                  title="Öğrenciyi düzenle"
-                  onSubmit={(data) =>
-                    request(
-                      parseResponse(
-                        api.students[":id"].$put({
-                          param: { id: student.id },
-                          json: readStudent(data),
-                        }),
-                      ),
-                    )
-                  }
-                >
-                  <StudentFields classId={classId} student={student} />
-                </FormDialog>
-                <Button
-                  disabled={setArchived.isPending}
-                  onClick={() =>
-                    setArchived.mutate({ id: student.id, archived: !archived })
-                  }
-                >
-                  {archived ? "Arşivden çıkar" : "Arşivle"}
-                  <span className="sr-only"> {name}</span>
-                </Button>
-                <ConfirmButton
-                  title="Öğrenci silinsin mi?"
-                  description={`${name} kalıcı olarak silinir. Sınava girmiş bir öğrenci buradan silinemez, arşivlenebilir.`}
-                  confirmLabel="Evet, sil"
-                  disabled={remove.isPending}
-                  onConfirm={() => remove.mutate(student.id)}
-                >
-                  Sil<span className="sr-only"> {name}</span>
-                </ConfirmButton>
+                <RowActions>
+                  <FormDialog
+                    variant="quiet"
+                    trigger={
+                      <>
+                        Düzenle<span className="sr-only"> {name}</span>
+                      </>
+                    }
+                    title="Öğrenciyi düzenle"
+                    onSubmit={(data) =>
+                      request(
+                        parseResponse(
+                          api.students[":id"].$put({
+                            param: { id: student.id },
+                            json: readStudent(data),
+                          }),
+                        ),
+                      )
+                    }
+                  >
+                    <StudentFields classId={classId} student={student} />
+                  </FormDialog>
+                  <Button
+                    variant="quiet"
+                    disabled={setArchived.isPending}
+                    onClick={() =>
+                      setArchived.mutate({ id: student.id, archived: !archived })
+                    }
+                  >
+                    {archived ? "Arşivden çıkar" : "Arşivle"}
+                    <span className="sr-only"> {name}</span>
+                  </Button>
+                  <ConfirmButton
+                    variant="quiet"
+                    title="Öğrenci silinsin mi?"
+                    description={`${name} kalıcı olarak silinir. Sınava girmiş bir öğrenci buradan silinemez, arşivlenebilir.`}
+                    confirmLabel="Evet, sil"
+                    disabled={remove.isPending}
+                    onConfirm={() => remove.mutate(student.id)}
+                  >
+                    Sil<span className="sr-only"> {name}</span>
+                  </ConfirmButton>
+                </RowActions>
               </ListRow>
             );
           })}

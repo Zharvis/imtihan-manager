@@ -55,29 +55,47 @@ function useProblem<T extends HTMLInputElement | HTMLTextAreaElement>(
   return ref;
 }
 
-interface TextFieldProps extends InputProps {
+interface LabelProps {
+  /** Names the control, so it must tell it apart from the rest of the page. */
   label: string;
+  /**
+   * Shown instead, where the place already says which one it is, like "Adı" in
+   * a row. The label should contain it. Null shows none.
+   */
+  visibleLabel?: string | null;
+}
+
+function VisibleLabel({ label, visibleLabel = label }: LabelProps) {
+  return visibleLabel && <FieldLabel>{visibleLabel}</FieldLabel>;
+}
+
+/** The control's own name, where the visible label isn't enough. */
+const nameOf = ({ label, visibleLabel }: LabelProps) =>
+  visibleLabel === undefined ? undefined : label;
+
+interface TextFieldProps extends InputProps, LabelProps {
   description?: string;
 }
 
 export function TextField({
   label,
+  visibleLabel,
   description,
   name,
   ...props
 }: TextFieldProps) {
   return (
     <Field name={name}>
-      <FieldLabel>{label}</FieldLabel>
-      <Input {...props} />
+      <VisibleLabel label={label} visibleLabel={visibleLabel} />
+      <Input aria-label={nameOf({ label, visibleLabel })} {...props} />
       {description && <FieldDescription>{description}</FieldDescription>}
       <FieldErrors />
     </Field>
   );
 }
 
-interface TextareaFieldProps extends Omit<TextareaProps, "ref"> {
-  label: string;
+interface TextareaFieldProps
+  extends Omit<TextareaProps, "ref">, LabelProps {
   description?: string;
   /** What's wrong with the text, shown once someone tries to save it. */
   problem?: string | null;
@@ -87,6 +105,7 @@ interface TextareaFieldProps extends Omit<TextareaProps, "ref"> {
 
 export function TextareaField({
   label,
+  visibleLabel,
   description,
   problem,
   insert,
@@ -106,8 +125,12 @@ export function TextareaField({
   }
   const field = (
     <Field>
-      <FieldLabel>{label}</FieldLabel>
-      <Textarea ref={ref} {...props} />
+      <VisibleLabel label={label} visibleLabel={visibleLabel} />
+      <Textarea
+        ref={ref}
+        aria-label={nameOf({ label, visibleLabel })}
+        {...props}
+      />
       {description && <FieldDescription>{description}</FieldDescription>}
       <FieldErrors problem={problem} />
     </Field>
@@ -141,8 +164,7 @@ function acceptDecimalDot(input: HTMLInputElement | null) {
   return () => input.removeEventListener("beforeinput", replaceDot);
 }
 
-interface NumberFieldProps {
-  label: string;
+interface NumberFieldProps extends LabelProps {
   description?: string;
   name?: string;
   min: number;
@@ -152,6 +174,9 @@ interface NumberFieldProps {
   problem?: string | null;
   /** True unless told otherwise. */
   required?: boolean;
+  /** Only the box to type in, for a row of a table. The arrow keys still step. */
+  compact?: boolean;
+  placeholder?: string;
   defaultValue?: number;
   value?: number | null;
   onValueChange?: (value: number | null) => void;
@@ -159,6 +184,7 @@ interface NumberFieldProps {
 
 export function NumberField({
   label,
+  visibleLabel,
   description,
   problem,
   ...props
@@ -173,8 +199,9 @@ export function NumberField({
   );
   return (
     <Field>
-      <FieldLabel>{label}</FieldLabel>
+      <VisibleLabel label={label} visibleLabel={visibleLabel} />
       <NumberInput
+        aria-label={nameOf({ label, visibleLabel })}
         required
         format={{ useGrouping: false }}
         controlRef={controlRef}
@@ -196,8 +223,7 @@ type SelectItems = (
   | { type: "group"; label: string; items: SelectOption[] }
 )[];
 
-interface SelectFieldProps {
-  label: string;
+interface SelectFieldProps extends LabelProps {
   items: SelectItems;
   name?: string;
   placeholder?: string;
@@ -210,19 +236,20 @@ interface SelectFieldProps {
 
 export function SelectField({
   label,
+  visibleLabel,
   placeholder = "Seçin",
   onValueChange,
   ...props
 }: SelectFieldProps) {
   return (
     <Field>
-      <FieldLabel>{label}</FieldLabel>
+      <VisibleLabel label={label} visibleLabel={visibleLabel} />
       <Select
         placeholder={placeholder}
         onValueChange={(value) => onValueChange?.(value as string | null)}
         {...props}
       >
-        <SelectTrigger />
+        <SelectTrigger aria-label={nameOf({ label, visibleLabel })} />
         <SelectContent />
       </Select>
       <FieldErrors />

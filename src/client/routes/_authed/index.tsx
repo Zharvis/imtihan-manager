@@ -62,7 +62,7 @@ function RunExam() {
   );
 
   return (
-    <div data-wide className="flex flex-col gap-4">
+    <div data-widest className="flex flex-col gap-4">
       <h1 className="sr-only">Sınav yap</h1>
       <ListStatus
         query={{ ...exams, data: created }}

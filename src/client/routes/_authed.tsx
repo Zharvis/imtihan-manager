@@ -69,8 +69,8 @@ function AuthedLayout() {
         isAdmin={me.data?.isAdmin ?? false}
         onSignOut={() => signOut.mutateAsync()}
       />
-      {/* A page asks for more room with data-wide. */}
-      <main className="mx-auto w-full max-w-5xl grow p-4 has-data-wide:max-w-6xl sm:p-6 lg:py-8">
+      {/* A page asks for more room with data-wide or data-widest. */}
+      <main className="mx-auto w-full max-w-4xl grow p-4 has-data-wide:max-w-5xl has-data-widest:max-w-6xl sm:p-6 lg:py-8">
         <ErrorMessage error={signOut.error} />
         {inSettings ? (
           // The user's own, whatever the organization.

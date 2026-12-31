@@ -192,8 +192,11 @@ test("the page keeps up with slow, failed and outdated answers", async ({
   // Offline, what was loaded stays.
   await page.route("**/api/{exams,attempts}**", (route) => route.abort());
   await page.route("**/api/exams/**", (route) => route.abort());
-  await refocus(page);
-  await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 20_000 });
+  // A refresh still running from before would swallow a single refocus.
+  await expect(async () => {
+    await refocus(page);
+    await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 25_000 });
   await expect(next).toContainText("Banu Ak");
   await expect(page.getByRole("button", { name: "Sınavı başlat" })).toBeEnabled();
   await page.context().close();

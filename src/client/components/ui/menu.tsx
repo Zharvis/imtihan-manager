@@ -5,13 +5,41 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
+  MenuItemIcon,
+  MenuSeparator,
   MenuTrigger as TriggerPrimitive,
 } from "@ui-sdk/react/menu";
 import type { ComponentProps } from "react";
 import { cn } from "./cn.ts";
-import { buttonClass, popupMotion, type PartProps } from "./styles.ts";
+import {
+  buttonClass,
+  popupMotion,
+  type ButtonVariant,
+  type PartProps,
+} from "./styles.ts";
 
-export { Menu, MenuGroup, MenuGroupLabel, MenuItem };
+export {
+  Menu,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuItemIcon,
+  MenuSeparator,
+};
+
+/** A button that opens a menu. */
+export function MenuTrigger({
+  variant,
+  className,
+  ...props
+}: PartProps<typeof TriggerPrimitive> & { variant?: ButtonVariant }) {
+  return (
+    <TriggerPrimitive
+      className={cn(buttonClass({ variant }), className)}
+      {...props}
+    />
+  );
+}
 
 /** A round button with someone's initials, in place of a picture. */
 export function AvatarMenuTrigger({

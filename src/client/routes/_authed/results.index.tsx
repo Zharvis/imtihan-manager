@@ -26,7 +26,7 @@ function Results() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-wide className="flex flex-col gap-6">
       <PageHeader title="Sonuçlar">
         {rows && rows.length > 0 && (
           <Button onClick={() => downloadCsv("sonuclar.csv", attemptsCsv(rows))}>

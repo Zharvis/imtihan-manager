@@ -221,6 +221,7 @@ test("an agent can use every page, and asks before it matters", async ({
 
   await run(page, [["Sorular", "press"]]);
   await heading("Sorular");
+  await run(page, [["Liste yapıştır", "press"]]);
   await run(page, [["Soru listesi yapıştır", "press"]]);
   await heading("Toplu soru ekle");
   await run(page, [["Soru listesi", "setValue", "Osmanlı\tKuruluş ne zaman?"]]);
@@ -260,6 +261,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await readLabels(page);
   await run(page, [["Sorular", "press"]]);
   await heading("Sorular");
+  await run(page, [["Liste yapıştır", "press"]]);
   await run(page, [["Soru seti listesi yapıştır", "press"]]);
   await heading("Toplu soru seti ekle");
   await run(page, [
@@ -308,7 +310,12 @@ test("an agent can use every page, and asks before it matters", async ({
     ["1. bölüm, 2–4. soru: setteki soru sayısı", "setValue", "2"],
   ]);
   await run(page, [
-    ["1. bölüm, 2. soru en yüksek puanı: 5", "press"],
+    ["1. bölüm, 2. soru en yüksek puanı: hazır değerler", "press", "5 puan"],
+  ]);
+  await expect(
+    page.getByLabel("1. bölüm, 2. soru en yüksek puanı", { exact: true }),
+  ).toHaveValue("5");
+  await run(page, [
     ["1. bölüm, 3. soru en yüksek puanı", "setValue", 1],
     ["Soru seti seç 1. bölüm, 2–3. soru", "press"],
   ]);
@@ -324,7 +331,7 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByText("Toplam 8 puan")).toBeVisible();
   await readLabels(page);
   // The rest of this test runs the exam without them.
-  await run(page, [["Kaldır 1. bölüm, 2–3. soru", "press"]]);
+  await run(page, [["Seçenekler 1. bölüm, 2–3. soru", "press", "Kaldır"]]);
   await run(page, [["Soru sırası ekle", "press"]]);
   await run(page, [
     ["1. bölüm, 2. soru en yüksek puanı", "setValue", 2],

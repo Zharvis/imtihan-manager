@@ -8,7 +8,7 @@ The tokens live in `src/client/styles.css` and the components in `src/client/com
 
 A clean, modern SaaS tool: calm, precise and quick.
 
-- **Neutral first.** White panels on a faintly green off-white, with black and gray text. One deep green marks the main action, where you are and progress. Color is never decoration, except for the soft tint behind the user's initials.
+- **Neutral first.** White panels on a neutral off-white, with black and gray text. One deep green marks the main action, where you are and progress. Groups, selection and names in lists are neutral: gray fills, borders and weight set them apart. Color is never decoration, except behind the user's initials.
 - **The student is in the room.** An examiner listens, reads and scores at the same time, so the exam screen shows the question and the score, and little else.
 - **Dense, not cramped.** Text is 14px and controls are 32px high. Space separates groups before lines do, and lines before boxes.
 - **Flat.** Borders separate surfaces. Shadows are only for things that float.
@@ -21,7 +21,7 @@ Avoid gradients, glass effects, glows, colored shadows, illustrations, emoji and
 Rules:
 
 1. Write every color in `oklch()`. No hex, `rgb()` or `hsl()`. Where CSS can't be used, such as the `theme-color` meta tag, use the closest hex.
-2. Neutrals have zero chroma in both themes: `oklch(L 0 0)`. The one exception is `--app-canvas` in light, which is faintly green. Tailwind's `neutral` is untinted; never use `gray`, `slate`, `zinc` or `stone`, or its newer tinted grays.
+2. Neutrals have zero chroma in both themes: `oklch(L 0 0)`. That includes the page background. Tailwind's `neutral` is untinted; never use `gray`, `slate`, `zinc` or `stone`, or its newer tinted grays.
 3. Components use semantic tokens, never a palette step or a literal color. If no token fits, add one here first.
 4. Every token has a light and a dark value, written with `light-dark()`.
 
@@ -118,8 +118,9 @@ Rules:
 
 | Token                     | Light                | Dark                  | Use                                          |
 | ------------------------- | -------------------- | --------------------- | -------------------------------------------- |
-| `--app-canvas`            | `oklch(0.982 0.003 165)` | neutral-950       | The page behind everything                   |
+| `--app-canvas`            | neutral-50           | neutral-950           | The page behind everything                   |
 | `--ui-background`         | white                | neutral-900           | Cards, fields, buttons, popups               |
+| `--app-band`              | `oklch(0.978 0 0)`   | `oklch(0.235 0 0)`    | The band on top of a card, table headers     |
 | `--ui-muted`              | neutral-100          | neutral-800           | Hover and quiet fills                        |
 | `--ui-foreground`         | neutral-950          | neutral-50            | Text                                         |
 | `--ui-muted-foreground`   | neutral-600          | neutral-400           | Secondary text, hints, placeholders          |
@@ -149,7 +150,7 @@ Status messages and badges use a set of three, where `<status>` is `info`, `dang
 
 | Color   | Use for                                                                 | Don't use for                          |
 | ------- | ----------------------------------------------------------------------- | -------------------------------------- |
-| Accent  | The main action, the current page or tab, links, progress bars, the tint of the user's initials | Scores, headings, large areas, decoration |
+| Accent  | The main action, the current page or tab, links in text, checked boxes, progress bars; its tint for the user's initials | Scores, large areas, headings, filters, names and buttons that repeat in every row, decoration |
 | Info    | An exam in progress, information                                        | Actions, links                         |
 | Danger  | A failed save, an invalid field, deleting, cancelling an exam           | Low scores, cancelled or replaced rows |
 | Warning | Something to look at before going on, like questions not yet scored     | Errors                                 |
@@ -207,7 +208,7 @@ Don't use weights below 400 or above 700.
 ## Space, shape and depth
 
 - **Spacing** is in 4px steps. Use 8px (`gap-2`) within a group, 16px (`gap-4`) between fields and inside cards, and 24px (`gap-6`) between sections. Between the header and the page there are 16px, 24px from `sm` and 32px from `lg`. The next student's card takes `size="large"`, which has 20, 24 and 32px inside.
-- **Page width** is `max-w-5xl`, centered, with 16px side padding, or 24px from `sm`. The main page asks for `max-w-6xl` with `data-wide`, because it has two columns. The header spans the window. Sign-in pages use `max-w-sm`.
+- **Page width** is `max-w-4xl`, centered, with 16px side padding, or 24px from `sm`. A page with a wide table (results, pasting a list) and the exam draft ask for `max-w-5xl` with `data-wide`, the main page for `max-w-6xl` with `data-widest`. The header spans the window. Sign-in pages use `max-w-sm`.
 - **Corners**: `--ui-radius` is 6px, for controls. Cards and dialogs use 1.5 times that, 9px. Only badges, avatars and switches are fully round.
 - **Depth**: page, then card (background and border), then popup (background, border and `--ui-shadow`). Shadows are neutral. Never put a card inside a card.
 
@@ -220,7 +221,7 @@ Don't use weights below 400 or above 700.
 
 ## Icons
 
-Most buttons need only text. For the rest, use Lucide shapes as inline SVG in `currentColor`: 16px, stroke width 2, with square line ends to match the icons ui-sdk draws. An icon-only button needs an `aria-label`. They are in `src/client/components/ui/icons.tsx`. No icon package is installed.
+Most buttons need only text. A button that adds a row starts with a plus. For the rest, use Lucide shapes as inline SVG in `currentColor`: 16px, stroke width 2, with square line ends to match the icons ui-sdk draws. An icon-only button needs an `aria-label`. They are in `src/client/components/ui/icons.tsx`. No icon package is installed.
 
 ## Components
 
@@ -232,13 +233,17 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - **Forms** use the labelled fields in `src/client/components/fields.tsx`, which put the wrappers together with labels and Turkish errors.
 
 - **Buttons.** At most one solid button (`variant="solid"`) per view: the main action. Others keep the default outline. `destructive` is for the button that confirms a destructive action; the button that opens the confirmation stays outlined. Labels are verbs: "Sınavı bitir".
+- **Quiet buttons.** `quiet` has no border and muted text. Use it for actions that repeat in every row, like "Arşivle" and "Sil", inside `RowActions`, so that the rows stand out instead of their buttons. Buttons that add a row where they stand are quiet too, with a plus.
+- **Row menu.** In an editor, moving, copying and removing a row are behind one "⋯" button (`RowMenu`). Moving leaves the menu open, because a row often moves several steps.
 - **Button sizes.** `default` is 32px high. `row` is 36px, or 44px on touch screens, for the action in a list row. `large` is 48px, only for the main page's next student.
 - **Header.** White, with the menu beside the name. Below `lg` the menu is a second row that scrolls sideways. The current page has a 2px green line under it. At its right end, a round button with the user's initials opens their name, email, "Ayarlar" and signing out. It has a soft green tint, never the solid green of the main button, and no border. The tint deepens on hover and while open.
 - **Tabs.** For parts of one list, with the count in the label. The current tab has a 2px green line under it. A list below takes `flush`, so there aren't two lines.
 - **Progress.** A thin bar with both numbers above it, like "8 / 14". Only for how much is done, never for points.
 - **Button order.** In dialogs, "Vazgeç" then the action, aligned right.
-- **Forms.** One column, except for two fields that form one range, such as a lowest and highest number, which sit side by side while there is room. Label above the field, hint or error below it. Mark the optional fields, not the required ones.
-- **Tables and lists.** Horizontal lines only, no zebra stripes. Prefer them to a grid of cards. Wide tables scroll inside their own container.
+- **Forms.** On a white card. One column, except for two fields that form one range, such as a lowest and highest number, and for the fields of one row, which sit side by side while there is room. Label above the field, hint or error below it. Mark the optional fields, not the required ones.
+- **Cards with a band.** A group of rows or fields that repeats, like an exam's sections or a set's questions, gets a card (`size="flush"`) with a light gray `CardBand` on top. It holds the title and what belongs to the whole group. At most one level: inside, lines separate.
+- **Labels in rows.** Where the place already says which row it is, show a short label (`visibleLabel`), or none under a column title. The full `label`, like "1. bölüm, 2. soru en yüksek puanı", still names the field for screen readers and agents, and must contain the short one.
+- **Tables and lists.** On a white panel when they stand on the page (`surface` for a list). Horizontal lines only, no zebra stripes. Prefer them to a grid of cards. In a list, what opens the row is its name in medium weight, underlined on hover. Links in table cells are neutral too, with a thin line under them. Wide tables scroll inside their own container.
 - **Badges.** Status only, with the status tokens and `text-xs`.
 - **Selection.** Hover uses `--ui-muted`. Selected must be clearer than hover: a solid fill, a full outline or a heavier weight. Only the menu and tabs use a line under the text.
 - **Focus.** Always visible, 2px, `--ui-ring`. Never remove an outline.
@@ -253,6 +258,13 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - Next student on the left, the class beside it. On a phone: next student, class, exam progress.
 - It never shows anyone's points, because the student may see the screen.
 - Counts say whose they are: an examiner sees only their own exams. They are for the class picked, but the exam progress is for the whole exam.
+
+### Exam draft
+
+- Sections on the left, a summary on the right that stays in view: the total, each section's points, what's missing and the two save buttons. Below `lg` the summary comes last.
+- A section is a table: number, question, lowest, highest, menu. The columns line up in the whole section, also for sets and fixed questions. On a phone the points go under the question.
+- A fixed question says so under its heading.
+- An amber badge marks a row with no questions picked. Everything else that's missing is said when the exam is created.
 
 ### Settings
 

@@ -32,14 +32,38 @@ export function Textarea({ className, ...props }: TextareaProps) {
 interface NumberInputProps
   extends Omit<ComponentProps<typeof NumberPrimitive>, "children"> {
   controlRef?: Ref<HTMLInputElement>;
+  /** Leaves out the step buttons. */
+  compact?: boolean;
+  placeholder?: string;
 }
 
-export function NumberInput({ controlRef, ...props }: NumberInputProps) {
+export function NumberInput({
+  controlRef,
+  compact,
+  placeholder,
+  "aria-label": label,
+  ...props
+}: NumberInputProps) {
+  const control = (
+    <NumberInputControl
+      ref={controlRef}
+      aria-label={label}
+      placeholder={placeholder}
+      className={cn(fieldClass, compact ? "w-full px-2.5" : "w-20")}
+    />
+  );
+  if (compact) {
+    return (
+      <NumberPrimitive {...props}>
+        <NumberInputGroup className="flex">{control}</NumberInputGroup>
+      </NumberPrimitive>
+    );
+  }
   return (
     <NumberPrimitive {...props}>
       <NumberInputGroup>
         <NumberInputDecrement aria-label="Azalt" className={fieldClass} />
-        <NumberInputControl ref={controlRef} className={cn(fieldClass, "w-20")} />
+        {control}
         <NumberInputIncrement aria-label="Artır" className={fieldClass} />
       </NumberInputGroup>
     </NumberPrimitive>

@@ -1,7 +1,8 @@
 import { SLOT_MINIMUM, SLOT_POINTS } from "../../shared/schemas/exam.ts";
 import type { SlotPoints } from "../lib/slots.ts";
 import { NumberField } from "./fields.tsx";
-import { Button } from "./ui/button.tsx";
+import { ChevronDownIcon } from "./ui/icons.tsx";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "./ui/menu.tsx";
 
 const QUICK_MAXIMUMS = [5, 10, 15, 20, 25];
 
@@ -12,7 +13,7 @@ interface SlotPointsFieldsProps {
   onChange: (value: SlotPoints) => void;
 }
 
-/** The fewest and most points a slot's question can earn. */
+/** The fewest and most points a slot's question can earn, as two columns of its row. */
 export function SlotPointsFields({
   name,
   value: { minPoints, maxPoints },
@@ -20,33 +21,67 @@ export function SlotPointsFields({
 }: SlotPointsFieldsProps) {
   const maximumLabel = `${name} en yüksek puanı`;
   return (
-    <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-      <NumberField
-        label={`${name} en düşük puanı`}
-        required={false}
-        {...SLOT_MINIMUM}
-        value={minPoints}
-        onValueChange={(next) => onChange({ minPoints: next, maxPoints })}
-      />
-      <NumberField
-        label={maximumLabel}
-        required={false}
-        {...SLOT_POINTS}
-        value={maxPoints}
-        onValueChange={(next) => onChange({ minPoints, maxPoints: next })}
-      />
-      <div className="flex flex-wrap gap-2">
-        {QUICK_MAXIMUMS.map((points) => (
-          <Button
-            key={points}
-            aria-label={`${maximumLabel}: ${points}`}
-            className="tabular-nums"
-            onClick={() => onChange({ minPoints, maxPoints: points })}
-          >
-            {points}
-          </Button>
-        ))}
+    <>
+      <div className="w-20 sm:w-auto">
+        <PhoneLabel>En düşük</PhoneLabel>
+        <NumberField
+          compact
+          label={`${name} en düşük puanı`}
+          visibleLabel={null}
+          required={false}
+          // An empty minimum is saved as 0.
+          placeholder="0"
+          {...SLOT_MINIMUM}
+          value={minPoints}
+          onValueChange={(next) => onChange({ minPoints: next, maxPoints })}
+        />
       </div>
-    </div>
+      <div className="w-26 sm:w-auto">
+        <PhoneLabel>En yüksek</PhoneLabel>
+        <div className="relative">
+          <NumberField
+            compact
+            label={maximumLabel}
+            visibleLabel={null}
+            required={false}
+            {...SLOT_POINTS}
+            value={maxPoints}
+            onValueChange={(next) => onChange({ minPoints, maxPoints: next })}
+          />
+          <Menu>
+            <MenuTrigger
+              variant="quiet"
+              aria-label={`${maximumLabel}: hazır değerler`}
+              className="absolute inset-y-0.5 end-0.5 min-h-7 w-7"
+            >
+              <ChevronDownIcon />
+            </MenuTrigger>
+            <MenuContent align="end" className="min-w-26">
+              {QUICK_MAXIMUMS.map((points) => (
+                <MenuItem
+                  key={points}
+                  className="tabular-nums"
+                  onSelect={() => onChange({ minPoints, maxPoints: points })}
+                >
+                  {points} puan
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Stands in for the column's title, which a phone has no room for. */
+function PhoneLabel({ children }: { children: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="mb-1 block text-xs font-medium text-(--ui-muted-foreground) sm:hidden"
+    >
+      {children}
+    </span>
   );
 }

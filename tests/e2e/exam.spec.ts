@@ -5,6 +5,7 @@ import {
   createInvitation,
   finishAndOpenResult,
   guestPage,
+  rowAction,
   signUp,
 } from "./helpers.js";
 
@@ -98,13 +99,13 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   await expect(page.getByText("Toplam 4 puan")).toBeVisible();
 
   // A copy shares the questions, so one of them can't be filled.
-  await page.getByRole("button", { name: "Çoğalt" }).click();
+  await rowAction(page, "1. bölüm, 1. soru", "Çoğalt");
   await expect(page.getByText("Toplam 8 puan")).toBeVisible();
   await create.click();
   await expect(page.getByRole("alert")).toContainText(
     "toplam 1 farklı soru seçilmiş, en az 2 gerekiyor",
   );
-  await page.getByRole("button", { name: "Kaldır 1. bölüm, 2. soru" }).click();
+  await rowAction(page, "1. bölüm, 2. soru", "Kaldır");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByText("Taslak kaydedildi.")).toBeVisible();
   await page.reload();

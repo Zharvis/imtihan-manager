@@ -287,7 +287,7 @@ function TestingScreen({
           Sınavı iptal et
         </ConfirmButton>
         <ConfirmButton
-          solid
+          variant="solid"
           destructive={false}
           title="Sınav bitirilsin mi?"
           description="Puanlar kilitlenir. Sınavı yalnızca bir yönetici yeniden açabilir."

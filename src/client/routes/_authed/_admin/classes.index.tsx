@@ -6,7 +6,7 @@ import { ErrorMessage } from "../../../components/error-message.tsx";
 import { TextField } from "../../../components/fields.tsx";
 import { FormDialog } from "../../../components/form-dialog.tsx";
 import { ListStatus, Muted, PageHeader } from "../../../components/page.tsx";
-import { List, ListRow } from "../../../components/ui/list.tsx";
+import { List, ListRow, RowActions } from "../../../components/ui/list.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
 import { classesQuery } from "../../../lib/queries.ts";
@@ -32,7 +32,7 @@ function Classes() {
       <PageHeader title="Sınıflar">
         <ButtonLink to="/classes/import">Öğrenci listesi yapıştır</ButtonLink>
         <FormDialog
-          solid
+          variant="solid"
           trigger="Sınıf ekle"
           title="Yeni sınıf"
           onSubmit={(data) =>
@@ -47,50 +47,54 @@ function Classes() {
       <ErrorMessage error={remove.error} />
       <ListStatus query={classes} empty="Henüz sınıf yok." />
       {classes.data && classes.data.length > 0 && (
-        <List label="Sınıflar">
+        <List surface label="Sınıflar">
           {classes.data.map(({ id, name, studentCount }) => (
             <ListRow key={id}>
               <span className="grow wrap-anywhere">
-                <AppLink to="/classes/$classId" params={{ classId: id }}>
+                <AppLink variant="row" to="/classes/$classId" params={{ classId: id }}>
                   <bdi>{name}</bdi>
                   <span className="sr-only"> (aç)</span>
                 </AppLink>{" "}
                 <Muted>{studentCount} öğrenci</Muted>
               </span>
-              <FormDialog
-                trigger={
-                  <>
-                    Düzenle<span className="sr-only"> {name}</span>
-                  </>
-                }
-                title="Sınıfı düzenle"
-                onSubmit={(data) =>
-                  request(
-                    parseResponse(
-                      api.classes[":id"].$put({
-                        param: { id },
-                        json: readClass(data),
-                      }),
-                    ),
-                  )
-                }
-              >
-                <TextField
-                  label="Sınıf adı"
-                  name="name"
-                  defaultValue={name}
-                  {...notBlank}
-                />
-              </FormDialog>
-              <ConfirmButton
-                title="Sınıf silinsin mi?"
-                description={`“${name}” kalıcı olarak silinir.`}
-                confirmLabel="Evet, sil"
-                disabled={remove.isPending}
-                onConfirm={() => remove.mutate(id)}
-              >
-                Sil<span className="sr-only"> {name}</span>
-              </ConfirmButton>
+              <RowActions>
+                <FormDialog
+                  variant="quiet"
+                  trigger={
+                    <>
+                      Düzenle<span className="sr-only"> {name}</span>
+                    </>
+                  }
+                  title="Sınıfı düzenle"
+                  onSubmit={(data) =>
+                    request(
+                      parseResponse(
+                        api.classes[":id"].$put({
+                          param: { id },
+                          json: readClass(data),
+                        }),
+                      ),
+                    )
+                  }
+                >
+                  <TextField
+                    label="Sınıf adı"
+                    name="name"
+                    defaultValue={name}
+                    {...notBlank}
+                  />
+                </FormDialog>
+                <ConfirmButton
+                  variant="quiet"
+                  title="Sınıf silinsin mi?"
+                  description={`“${name}” kalıcı olarak silinir.`}
+                  confirmLabel="Evet, sil"
+                  disabled={remove.isPending}
+                  onConfirm={() => remove.mutate(id)}
+                >
+                  Sil<span className="sr-only"> {name}</span>
+                </ConfirmButton>
+              </RowActions>
             </ListRow>
           ))}
         </List>

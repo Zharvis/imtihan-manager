@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { screenOwner } from "./config.js";
-import { finishAndOpenResult, send, signIn } from "./helpers.js";
+import { finishAndOpenResult, rowAction, send, signIn } from "./helpers.js";
 
 /** An exam with single slots worth 8, 2 and 1 points, then a set of two. */
 async function startExam(page: Page) {
@@ -244,13 +244,17 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
     page.getByLabel(`1. bölüm, ${slot}. soru en ${which} puanı`, {
       exact: true,
     });
-  const quick = (slot: number, value: number) =>
-    page
+  const quick = async (slot: number, value: number) => {
+    await page
       .getByRole("button", {
-        name: `1. bölüm, ${slot}. soru en yüksek puanı: ${value}`,
-        exact: true,
+        name: `1. bölüm, ${slot}. soru en yüksek puanı: hazır değerler`,
       })
       .click();
+    await page
+      .getByRole("menuitem", { name: `${value} puan`, exact: true })
+      .click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  };
   await expect(field(1, "düşük")).toHaveValue("0");
   await quick(1, 5);
   await expect(field(1, "yüksek")).toHaveValue("5");
@@ -271,10 +275,10 @@ test("a slot's minimum is set in the draft and starts its scores", async ({
   // The quick options leave the minimum alone, and a copy keeps both.
   await quick(1, 20);
   await expect(field(1, "düşük")).toHaveValue("5");
-  await page.getByRole("button", { name: "Çoğalt 1. bölüm, 1. soru" }).click();
+  await rowAction(page, "1. bölüm, 1. soru", "Çoğalt");
   await expect(field(2, "düşük")).toHaveValue("5");
   await expect(field(2, "yüksek")).toHaveValue("20");
-  await page.getByRole("button", { name: "Kaldır 1. bölüm, 2. soru" }).click();
+  await rowAction(page, "1. bölüm, 2. soru", "Kaldır");
   // An emptied minimum is 0.
   await field(3, "düşük").fill("");
   await create.click();
@@ -369,21 +373,21 @@ test("a fixed slot follows its question, and is cleared with it", async ({
   await page.getByRole("button", { name: "Sabit soru ekle 1. bölüm" }).click();
   const fixed = page.getByRole("group", { name: /sabit soru$/ });
   await expect(fixed).toContainText("2–3. sorulardaki sete bağlı.");
-  await page.getByRole("button", { name: "Yukarı 1. bölüm, 4. soru" }).click();
+  await rowAction(page, "1. bölüm, 4. soru", "Yukarı taşı");
   await expect(fixed).toContainText("1. soruya bağlı.");
-  await page.getByRole("button", { name: "Yukarı 1. bölüm, 2. soru" }).click();
+  await rowAction(page, "1. bölüm, 2. soru", "Yukarı taşı");
   await expect(fixed).toContainText("Başka soruya bağlı değil.");
-  await page.getByRole("button", { name: "Aşağı 1. bölüm, 1. soru" }).click();
+  await rowAction(page, "1. bölüm, 1. soru", "Aşağı taşı");
   await page
-    .getByRole("button", { name: "1. bölüm, 2. soru en yüksek puanı: 5" })
-    .click();
+    .getByLabel("1. bölüm, 2. soru en yüksek puanı", { exact: true })
+    .fill("5");
   const create = page.getByRole("button", { name: "Sınavı oluştur" });
   await create.click();
   await expect(page.getByRole("alert")).toContainText(
     "1. bölümün 2. sorusu için başlık yazın.",
   );
   await page.getByLabel("1. bölüm, 2. soru başlığı").fill("Tecvid");
-  await page.getByRole("button", { name: "Çoğalt 1. bölüm, 2. soru" }).click();
+  await rowAction(page, "1. bölüm, 2. soru", "Çoğalt");
   await page.getByLabel("1. bölüm, 3. soru başlığı").fill("Mahreç");
   await expect(fixed.last()).toContainText("1. soruya bağlı.");
   await create.click();

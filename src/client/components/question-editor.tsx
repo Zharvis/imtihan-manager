@@ -16,8 +16,13 @@ import {
 import { useUnsavedChanges } from "../lib/unsaved.ts";
 import { ErrorMessage } from "./error-message.tsx";
 import { PlaceSelect } from "./question-browser.tsx";
-import { QuestionContentFields } from "./question-content.tsx";
+import {
+  CriteriaFields,
+  CriteriaHint,
+  QuestionContentFields,
+} from "./question-content.tsx";
 import { Button } from "./ui/button.tsx";
+import { Card, CardBand, CardTitle } from "./ui/card.tsx";
 
 interface QuestionEditorProps {
   question: {
@@ -41,6 +46,10 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
     ...question,
     modelAnswer: question.modelAnswer ?? "",
   });
+  function changeContent(next: QuestionContent) {
+    unsavedRef.current = true;
+    setContent(next);
+  }
   const save = useOrgMutation(async (json: QuestionInput) => {
     const { id } = question;
     await request<unknown>(
@@ -70,22 +79,30 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
       }}
     >
       <ErrorMessage error={places.error} />
-      <PlaceSelect
-        places={places.data ?? []}
-        value={placeId}
-        onValueChange={(value) => {
-          unsavedRef.current = true;
-          setPlaceId(value);
-        }}
-      />
-      <QuestionContentFields
-        isSaved={question.id !== undefined}
-        value={content}
-        onChange={(next) => {
-          unsavedRef.current = true;
-          setContent(next);
-        }}
-      />
+      <Card className="flex flex-col gap-4">
+        <PlaceSelect
+          places={places.data ?? []}
+          value={placeId}
+          onValueChange={(value) => {
+            unsavedRef.current = true;
+            setPlaceId(value);
+          }}
+        />
+        <QuestionContentFields
+          isSaved={question.id !== undefined}
+          value={content}
+          onChange={changeContent}
+        />
+      </Card>
+      <Card size="flush" aria-label="Ölçütler">
+        <CardBand>
+          <CardTitle>Ölçütler (isteğe bağlı)</CardTitle>
+        </CardBand>
+        <div className="px-4 pt-4 pb-2">
+          <CriteriaHint />
+        </div>
+        <CriteriaFields value={content} onChange={changeContent} />
+      </Card>
       <ErrorMessage error={save.error} />
       <Button
         type="submit"

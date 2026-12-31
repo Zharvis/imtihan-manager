@@ -48,6 +48,23 @@ export async function choose(page: Page, field: string, option: string) {
   await expect(page.getByRole("listbox")).toHaveCount(0);
 }
 
+/** Opens a row's menu, like "1. bölüm, 2. soru", and chooses one of its actions. */
+export async function rowAction(page: Page, name: string, action: string) {
+  await page
+    .getByRole("button", { name: `Seçenekler ${name}`, exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: action }).click();
+  // Moving leaves the menu open.
+  if (action.endsWith("taşı")) await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
+/** Opens one of the two pages for pasting a list into the question bank. */
+export async function openPasteList(page: Page, name: string) {
+  await page.getByRole("button", { name: "Liste yapıştır" }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 export async function createInvitation(page: Page, email: string, role: string) {
   await page.goto("/members");
   await page.getByLabel("Davet edilecek e-posta").fill(email);

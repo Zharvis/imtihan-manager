@@ -40,7 +40,7 @@ export function TreeItemLabel({
   return (
     <LabelPrimitive
       className={cn(
-        "h-auto min-h-8 py-1 whitespace-normal transition-colors duration-150 ease-out data-selected:font-semibold",
+        "h-auto min-h-8 py-1 whitespace-normal transition-colors duration-150 ease-out data-selected:bg-(--ui-muted) data-selected:font-semibold",
         className,
       )}
       {...props}

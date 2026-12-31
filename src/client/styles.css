@@ -115,12 +115,13 @@
   --ui-ring-border: var(--ui-ring);
   --ui-overlay: light-dark(oklch(0 0 0 / 0.4), oklch(0 0 0 / 0.6));
 
-  --app-canvas: light-dark(oklch(0.982 0.003 165), var(--color-neutral-950));
+  --app-canvas: light-dark(var(--color-neutral-50), var(--color-neutral-950));
   --app-primary-hover: light-dark(var(--color-accent-700), var(--color-accent-600));
   --app-link: light-dark(var(--color-accent-700), var(--color-accent-400));
   --app-avatar-surface: light-dark(var(--color-accent-100), var(--color-accent-900));
   --app-avatar-hover: light-dark(var(--color-accent-200), var(--color-accent-800));
   --app-avatar-text: light-dark(var(--color-accent-700), var(--color-accent-200));
+  --app-band: light-dark(oklch(0.978 0 0), oklch(0.235 0 0));
   --app-info-surface: light-dark(var(--color-info-50), var(--color-info-950));
   --app-info-border: light-dark(var(--color-info-200), var(--color-info-800));
   --app-info-text: light-dark(var(--color-info-700), var(--color-info-300));
