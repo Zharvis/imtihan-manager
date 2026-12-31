@@ -5,11 +5,14 @@ import {
   NUMBER_PLACEHOLDER,
 } from "../../shared/number-question.ts";
 import { SLOT_TEXT_LENGTH } from "../../shared/schemas/exam.ts";
-import { SET_LENGTH } from "../../shared/schemas/question-set.ts";
 import type { MinimumRule } from "../../shared/scoring.ts";
 import { isFixed, isLinked, isNumberSlot } from "../../shared/slot-kinds.ts";
 import {
+  hasRoomFor,
   itemName,
+  linkLengths,
+  misfitsOf,
+  resizeLink,
   slotName,
   type ItemDraft,
   type LinkDraft,
@@ -17,7 +20,6 @@ import {
 } from "../lib/exam-draft.ts";
 import { slotRange } from "../lib/labels.ts";
 import type { ArchivableQuestion, BankSet } from "../lib/places.ts";
-import { NEW_SLOT_POINTS } from "../lib/slots.ts";
 import { NumberField, SelectField, TextField } from "./fields.tsx";
 import { Muted } from "./page.tsx";
 import { RowMenu } from "./row-menu.tsx";
@@ -43,8 +45,6 @@ interface ItemRowProps {
   questions: ArchivableQuestion[];
   sets: BankSet[];
   rule: MinimumRule;
-  /** How many more questions the section can hold. */
-  room: number;
   onChange: (item: ItemDraft) => void;
   onPick: () => void;
   onMove: (to: number) => void;
@@ -60,7 +60,6 @@ export function ItemRow({
   questions,
   sets,
   rule,
-  room,
   onChange,
   onPick,
   onMove,
@@ -69,13 +68,13 @@ export function ItemRow({
 }: ItemRowProps) {
   const { slot, first } = numbered[index]!;
   const name = itemName(section, first, slot);
-  const length = isLinked(slot) ? slot.linkedPoints.length : 1;
+  const slots = numbered.map((item) => item.slot);
   const menu = (
     <RowMenu
       name={name}
       index={index}
       count={numbered.length}
-      duplicateDisabled={length > room}
+      duplicateDisabled={!hasRoomFor(slots, slot)}
       onMove={onMove}
       onDuplicate={onDuplicate}
       onRemove={onRemove}
@@ -91,9 +90,9 @@ export function ItemRow({
         link={slot}
         sets={sets}
         rule={rule}
-        maxLength={room + length}
+        lengths={linkLengths(slots, slot)}
         menu={menu}
-        onChange={(change) => onChange({ ...slot, ...change })}
+        onChange={onChange}
         onPick={onPick}
       />
     );
@@ -213,7 +212,7 @@ function LinkRows({
   link,
   sets,
   rule,
-  maxLength,
+  lengths,
   menu,
   onChange,
   onPick,
@@ -225,18 +224,14 @@ function LinkRows({
   link: LinkDraft;
   sets: BankSet[];
   rule: MinimumRule;
-  /** As many as the section still has room for. */
-  maxLength: number;
+  /** How many questions the set can have. */
+  lengths: number[];
   menu: ReactNode;
-  onChange: (change: Partial<LinkDraft>) => void;
+  onChange: (link: LinkDraft) => void;
   onPick: () => void;
 }) {
   const { linkedPoints } = link;
-  const picks = new Set(link.setIds);
-  const misfits = sets.filter(
-    ({ id, length }) => picks.has(id) && length !== linkedPoints.length,
-  );
-  const lengths = Math.min(SET_LENGTH.max, maxLength) - SET_LENGTH.min + 1;
+  const misfits = misfitsOf(sets, link);
   return (
     <div
       role="group"
@@ -267,19 +262,13 @@ function LinkRows({
           <SelectField
             label={`${name}: setteki soru sayısı`}
             visibleLabel={null}
-            items={Array.from({ length: lengths }, (_, index) => {
-              const value = String(index + SET_LENGTH.min);
-              return { value, label: value };
-            })}
+            items={lengths.map((length) => ({
+              value: String(length),
+              label: String(length),
+            }))}
             value={String(linkedPoints.length)}
             onValueChange={(value) =>
-              value &&
-              onChange({
-                linkedPoints: Array.from(
-                  { length: Number(value) },
-                  (_, index) => linkedPoints[index] ?? NEW_SLOT_POINTS,
-                ),
-              })
+              value && onChange(resizeLink(link, Number(value)))
             }
           />
         </div>
@@ -294,7 +283,10 @@ function LinkRows({
               rule={rule}
               value={points}
               onChange={(value) =>
-                onChange({ linkedPoints: linkedPoints.with(index, value) })
+                onChange({
+                  ...link,
+                  linkedPoints: linkedPoints.with(index, value),
+                })
               }
             />
           }
