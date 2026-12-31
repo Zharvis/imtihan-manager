@@ -5,7 +5,7 @@ import { SET_LENGTH } from "../../shared/schemas/question-set.ts";
 import { isFixed, isLinked } from "../../shared/slot-kinds.ts";
 import {
   itemName,
-  slotNames,
+  slotName,
   type ItemDraft,
   type LinkDraft,
 } from "../lib/exam-draft.ts";
@@ -119,8 +119,7 @@ export function ItemRow({
   return (
     <SlotRow number={<SlotNumber first={first} />} points={points} menu={menu}>
       <Picked
-        noun="soru"
-        button="Soru seç"
+        kind="question"
         name={name}
         ids={slot.questionIds}
         rows={questions}
@@ -170,8 +169,7 @@ function LinkRows({
         menu={menu}
       >
         <Picked
-          noun="soru seti"
-          button="Soru seti seç"
+          kind="set"
           name={name}
           ids={link.setIds}
           rows={sets}
@@ -213,7 +211,7 @@ function LinkRows({
           key={index}
           points={
             <SlotPointsFields
-              name={slotNames(section, first + index)}
+              name={slotName(section, first + index)}
               value={points}
               onChange={(value) =>
                 onChange({ linkedPoints: linkedPoints.with(index, value) })
@@ -228,24 +226,40 @@ function LinkRows({
   );
 }
 
+const PICK_TEXTS = {
+  question: {
+    button: "Soru seç",
+    none: "Soru seçilmedi",
+    noneActive: "Etkin soru yok",
+    picked: "soru seçili",
+    archived: "arşivlenmiş soru çekilmez",
+  },
+  set: {
+    button: "Soru seti seç",
+    none: "Soru seti seçilmedi",
+    noneActive: "Etkin soru seti yok",
+    picked: "soru seti seçili",
+    archived: "arşivlenmiş set çekilmez",
+  },
+};
+
 /** What was picked from the bank for a row, and the button that changes it. */
 function Picked({
-  noun,
-  button,
+  kind,
   name,
   ids,
   rows,
   onPick,
   children,
 }: {
-  noun: string;
-  button: string;
+  kind: keyof typeof PICK_TEXTS;
   name: string;
   ids: string[];
   rows: { id: string; text: string; archived: boolean }[];
   onPick: () => void;
   children?: ReactNode;
 }) {
+  const texts = PICK_TEXTS[kind];
   const picks = new Set(ids);
   const picked = rows.filter(({ id }) => picks.has(id));
   const active = picked.filter(({ archived }) => !archived);
@@ -254,19 +268,21 @@ function Picked({
     <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
       <span className="min-w-0 flex-1 basis-40 self-center wrap-anywhere">
         {active.length === 0 ? (
-          <Badge status="warning">{noun === "soru" ? "Soru" : "Soru seti"} seçilmedi</Badge>
+          <Badge status="warning">
+            {archived > 0 ? texts.noneActive : texts.none}
+          </Badge>
         ) : active.length === 1 ? (
           <bdi>{active[0]!.text}</bdi>
         ) : (
-          `${active.length} ${noun} seçili`
+          `${active.length} ${texts.picked}`
         )}
         {archived > 0 && (
-          <Muted>{` · ${archived} arşivlenmiş ${noun === "soru" ? "soru" : "set"} çekilmez`}</Muted>
+          <Muted>{` · ${archived} ${texts.archived}`}</Muted>
         )}
       </span>
       {children}
       <Button onClick={onPick}>
-        {button}
+        {texts.button}
         <span className="sr-only"> {name}</span>
       </Button>
     </div>

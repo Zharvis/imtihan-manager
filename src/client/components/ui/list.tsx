@@ -30,9 +30,16 @@ export function List({
   );
 }
 
-/** What can be done with a row, at its end. For quiet buttons, whose padding doesn't show. */
+/**
+ * What can be done with a row, at its end. For quiet buttons, whose padding
+ * doesn't show. Gives them the height of a row's action.
+ */
 export function RowActions({ children }: { children: ReactNode }) {
-  return <span className="-me-3 flex max-w-[calc(100%+1.5rem)] shrink-0 flex-wrap max-sm:-ms-3">{children}</span>;
+  return (
+    <span className="-me-3 flex max-w-[calc(100%+1.5rem)] shrink-0 flex-wrap *:min-h-9 max-sm:-ms-3 pointer-coarse:*:min-h-11">
+      {children}
+    </span>
+  );
 }
 
 export function ListRow({ children }: { children: ReactNode }) {

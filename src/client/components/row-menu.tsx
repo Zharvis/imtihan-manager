@@ -24,7 +24,6 @@ interface RowMenuProps {
   onMove: (to: number) => void;
   onDuplicate?: () => void;
   onRemove: () => void;
-  className?: string;
 }
 
 /** What can be done with a whole row, folded away so that rows stay easy to scan. */
@@ -37,15 +36,10 @@ export function RowMenu({
   onMove,
   onDuplicate,
   onRemove,
-  className,
 }: RowMenuProps) {
   return (
     <Menu>
-      <MenuTrigger
-        variant="quiet"
-        aria-label={`Seçenekler ${name}`}
-        className={className}
-      >
+      <MenuTrigger variant="quiet" aria-label={`Seçenekler ${name}`}>
         <EllipsisIcon />
       </MenuTrigger>
       <MenuContent align="end">

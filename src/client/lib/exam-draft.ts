@@ -28,9 +28,9 @@ export interface SectionDraft {
   slots: ItemDraft[];
 }
 
-export const slotNames = (section: number, slot: number) =>
+export const slotName = (section: number, slot: number) =>
   `${section + 1}. bölüm, ${slot}. soru`;
 export const itemName = (section: number, first: number, item: ItemDraft) =>
   isLinked(item)
     ? `${section + 1}. bölüm, ${slotRange(first, item.linkedPoints.length)} soru`
-    : slotNames(section, first);
+    : slotName(section, first);

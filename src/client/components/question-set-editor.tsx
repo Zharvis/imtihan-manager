@@ -187,6 +187,7 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
         );
       })}
       <Button
+        variant="quiet"
         className="self-start"
         disabled={questions.length >= SET_LENGTH.max}
         onClick={() => changeQuestions([...questions, emptyQuestion()])}

@@ -16,7 +16,7 @@ related_targets: ["src/client/routes/_authed.tsx"]
 ## Direction contract
 
 - **THESIS:** The page answers one question, "who is next?", and refuses the form with two dropdowns.
-- **OWN-WORLD:** White panels on a faintly green off-white, one deep teal green on the main button, the active menu item and tab, and progress bars. Inter throughout.
+- **OWN-WORLD:** White panels on a neutral off-white, one deep teal green on the main button, the active menu item and tab, and progress bars. Inter throughout.
 - **STORY:** The examiner sees the next name, starts, comes back, and the next name is already there.
 - **FIRST VIEWPORT:** White top bar with the menu. Left: a panel with the next student's name at 36px and a full-width "Sınavı başlat", exam progress under it. Right: the class in tabs (waiting, in progress, finished) with a search box and one action per row.
 - **FORM:** seed:022465a99e9d3728, category standard, then "Side by side, quiet" chosen by the user over three rounds.

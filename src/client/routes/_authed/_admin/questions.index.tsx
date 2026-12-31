@@ -166,6 +166,7 @@ function Questions() {
         </Message>
       )}
       <QuestionBrowser
+        surface
         places={places}
         questions={all}
         filter={filter}

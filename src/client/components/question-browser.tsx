@@ -34,6 +34,8 @@ interface QuestionBrowserProps {
   onSearchChange: (search: string) => void;
   /** What the list holds. A question unless told otherwise. */
   noun?: string;
+  /** Puts the tree on a white panel, straight on the page. A dialog is one already. */
+  surface?: boolean;
   /** Shown under the tree. */
   treeActions?: ReactNode;
   /** Shown beside the search box. */
@@ -50,6 +52,7 @@ export function QuestionBrowser({
   search,
   onSearchChange,
   noun = "soru",
+  surface,
   treeActions,
   filters,
   children,
@@ -64,8 +67,6 @@ export function QuestionBrowser({
       ? "Tüm sorular"
       : placePath(places, filter === UNCATEGORIZED ? null : filter);
 
-  // On the page the tree gets a panel. A dialog is one already.
-  const surface = treeActions !== undefined;
   const Frame = surface ? Card : "div";
 
   return (

@@ -45,7 +45,7 @@ Rules:
 
 ```css
 @theme {
-  /* Teal green: main actions, selection, links, focus, progress */
+  /* Teal green: main actions, the current page, links, focus, progress */
   --color-accent-50: oklch(0.975 0.012 178);
   --color-accent-100: oklch(0.945 0.028 178);
   --color-accent-200: oklch(0.895 0.048 178);
@@ -196,7 +196,8 @@ Don't use weights below 400 or above 700.
 | The question being asked | `text-xl`  | 20 / 28px          | 400    |
 | Section title (`h2`), dialog title | `text-lg`   | 18 / 28px          | 600    |
 | Subsection title (`h3`) | `text-sm`   | 14 / 20px          | 600    |
-| The same on the main page | `text-base` | 16 / 24px        | 600    |
+| Card title and the name of a setting (`h2`) | `text-sm` | 14 / 20px   | 600, 500 for a setting |
+| Subsection title on the main page | `text-base` | 16 / 24px        | 600    |
 | Body and controls       | inherited   | 14 / 21px          | 400    |
 | Badges, fine print      | `text-xs`   | 12 / 16px          | 500    |
 
@@ -221,7 +222,7 @@ Don't use weights below 400 or above 700.
 
 ## Icons
 
-Most buttons need only text. A button that adds a row starts with a plus. For the rest, use Lucide shapes as inline SVG in `currentColor`: 16px, stroke width 2, with square line ends to match the icons ui-sdk draws. An icon-only button needs an `aria-label`. They are in `src/client/components/ui/icons.tsx`. No icon package is installed.
+Most buttons need only text. A button that adds something where it stands starts with a plus; one in a page's header doesn't. For the rest, use Lucide shapes as inline SVG in `currentColor`: 16px, stroke width 2, with square line ends to match the icons ui-sdk draws. An icon-only button needs an `aria-label`. They are in `src/client/components/ui/icons.tsx`. No icon package is installed.
 
 ## Components
 
@@ -232,10 +233,10 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - **`className` on a wrapper is for layout**, like width or alignment. A new look is a new variant.
 - **Forms** use the labelled fields in `src/client/components/fields.tsx`, which put the wrappers together with labels and Turkish errors.
 
-- **Buttons.** At most one solid button (`variant="solid"`) per view: the main action. Others keep the default outline. `destructive` is for the button that confirms a destructive action; the button that opens the confirmation stays outlined. Labels are verbs: "Sınavı bitir".
-- **Quiet buttons.** `quiet` has no border and muted text. Use it for actions that repeat in every row, like "Arşivle" and "Sil", inside `RowActions`, so that the rows stand out instead of their buttons. Buttons that add a row where they stand are quiet too, with a plus.
+- **Buttons.** At most one solid button (`variant="solid"`) per view: the main action. Others keep the default outline. `destructive` is for the button that confirms a destructive action; the button that opens the confirmation stays outlined, or quiet in a list row. Labels are verbs: "Sınavı bitir".
+- **Quiet buttons.** `quiet` has no border and muted text. Use it for actions that repeat in every row, like "Arşivle" and "Sil", inside `RowActions`, so that the rows stand out instead of their buttons. Buttons that add a row or a card where they stand are quiet too, with a plus.
 - **Row menu.** In an editor, moving, copying and removing a row are behind one "⋯" button (`RowMenu`). Moving leaves the menu open, because a row often moves several steps.
-- **Button sizes.** `default` is 32px high. `row` is 36px, or 44px on touch screens, for the action in a list row. `large` is 48px, only for the main page's next student.
+- **Button sizes.** `default` is 32px high. `row` is 36px, or 44px on touch screens, for the action in a list row; `RowActions` gives it to its buttons. `inset` is 28px, for a button inside a field. `large` is 48px, only for the main page's next student.
 - **Header.** White, with the menu beside the name. Below `lg` the menu is a second row that scrolls sideways. The current page has a 2px green line under it. At its right end, a round button with the user's initials opens their name, email, "Ayarlar" and signing out. It has a soft green tint, never the solid green of the main button, and no border. The tint deepens on hover and while open.
 - **Tabs.** For parts of one list, with the count in the label. The current tab has a 2px green line under it. A list below takes `flush`, so there aren't two lines.
 - **Progress.** A thin bar with both numbers above it, like "8 / 14". Only for how much is done, never for points.
@@ -243,7 +244,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - **Forms.** On a white card. One column, except for two fields that form one range, such as a lowest and highest number, and for the fields of one row, which sit side by side while there is room. Label above the field, hint or error below it. Mark the optional fields, not the required ones.
 - **Cards with a band.** A group of rows or fields that repeats, like an exam's sections or a set's questions, gets a card (`size="flush"`) with a light gray `CardBand` on top. It holds the title and what belongs to the whole group. At most one level: inside, lines separate.
 - **Labels in rows.** Where the place already says which row it is, show a short label (`visibleLabel`), or none under a column title. The full `label`, like "1. bölüm, 2. soru en yüksek puanı", still names the field for screen readers and agents, and must contain the short one.
-- **Tables and lists.** On a white panel when they stand on the page (`surface` for a list). Horizontal lines only, no zebra stripes. Prefer them to a grid of cards. In a list, what opens the row is its name in medium weight, underlined on hover. Links in table cells are neutral too, with a thin line under them. Wide tables scroll inside their own container.
+- **Tables and lists.** On a white panel when they stand on the page (`surface` for a list). On the main page only the next student has one, so its lists have lines alone. Horizontal lines only, no zebra stripes. Prefer them to a grid of cards. In a list, what opens the row is its name in medium weight, underlined on hover. Links in table cells are neutral too, with a thin line under them. Wide tables scroll inside their own container.
 - **Badges.** Status only, with the status tokens and `text-xs`.
 - **Selection.** Hover uses `--ui-muted`. Selected must be clearer than hover: a solid fill, a full outline or a heavier weight. Only the menu and tabs use a line under the text.
 - **Focus.** Always visible, 2px, `--ui-ring`. Never remove an outline.
@@ -261,10 +262,10 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 
 ### Exam draft
 
-- Sections on the left, a summary on the right that stays in view: the total, each section's points, what's missing and the two save buttons. Below `lg` the summary comes last.
+- Sections on the left, a summary on the right that stays in view: the total, each section's points, what's missing and the two save buttons. Below `lg` the summary comes last, so the total is also beside the page title.
 - A section is a table: number, question, lowest, highest, menu. The columns line up in the whole section, also for sets and fixed questions. On a phone the points go under the question.
 - A fixed question says so under its heading.
-- An amber badge marks a row with no questions picked. Everything else that's missing is said when the exam is created.
+- An amber badge marks a row with nothing to draw: no questions picked, only archived ones, or sets that don't fit. Everything else that's missing is said when the exam is created.
 
 ### Settings
 

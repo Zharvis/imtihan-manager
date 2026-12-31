@@ -140,7 +140,7 @@ function Members() {
             return (
               <ListRow key={id}>
                 <span className="grow wrap-anywhere">
-                  <span className="font-medium">{user.name}</span>{" "}
+                  <bdi className="font-medium">{user.name}</bdi>{" "}
                   <Muted>{user.email}</Muted>
                 </span>
                 <Muted>{roleLabel(role)}</Muted>

@@ -11,13 +11,18 @@ import {
   type SectionDraft,
   type SlotDraft,
 } from "../lib/exam-draft.ts";
-import { examProblemText, linkList, slotList } from "../lib/labels.ts";
+import {
+  ARCHIVED_NOTE,
+  examProblemText,
+  linkList,
+  slotList,
+} from "../lib/labels.ts";
 import { moveItem } from "../lib/list.ts";
 import { useOrgMutation } from "../lib/organization.ts";
 import type { ArchivableQuestion, BankSet, Place } from "../lib/places.ts";
 import {
   NEW_SLOT_POINTS,
-  slotMaximum,
+  slotsMaximum,
   withNumbers,
   type SlotPoints,
 } from "../lib/slots.ts";
@@ -79,8 +84,6 @@ const savedSlot = (item: ItemDraft) =>
           ? { heading: item.heading }
           : { questionIds: item.questionIds }),
       };
-
-const ARCHIVED_NOTE = "arşivde, çekilmez";
 
 /** The active questions, and picked ones that are archived, to take out. */
 const questionRows = (
@@ -196,9 +199,7 @@ export function ExamEditor({
     )
     .find(({ slot }) => slot.id === pickingId);
 
-  const total = sections
-    .flatMap(({ slots }) => slots)
-    .reduce((sum, slot) => sum + slotMaximum(slot), 0);
+  const total = slotsMaximum(sections.flatMap(({ slots }) => slots));
   const isBusy = save.isPending || check.isPending || create.isPending;
   const warnings = check.data?.warnings ?? [];
   const slotWarnings = warnings.filter(
@@ -229,7 +230,12 @@ export function ExamEditor({
           }
         }}
       >
-        <PageHeader title="Sınav taslağı" />
+        <PageHeader title="Sınav taslağı">
+          {/* The summary is far below there. */}
+          <Muted className="tabular-nums lg:hidden">
+            {formatPoints(total)} puan
+          </Muted>
+        </PageHeader>
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="flex min-w-0 flex-col gap-6">
             <Card className="flex flex-col gap-4">
@@ -281,6 +287,7 @@ export function ExamEditor({
               />
             ))}
             <Button
+              variant="quiet"
               className="self-start"
               onClick={() =>
                 changeSections([
@@ -426,7 +433,7 @@ export function ExamEditor({
 }
 
 const sectionSummary = (slots: ItemDraft[]) =>
-  `${countSlots(slots)} soru · ${formatPoints(slots.reduce((sum, slot) => sum + slotMaximum(slot), 0))} puan`;
+  `${countSlots(slots)} soru · ${formatPoints(slotsMaximum(slots))} puan`;
 
 interface SectionCardProps {
   index: number;

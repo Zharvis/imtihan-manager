@@ -139,7 +139,7 @@ function Settings() {
     <div className="flex flex-col gap-6">
       <PageHeader title="Ayarlar" />
       <ErrorMessage error={authErrorFromSearch(search.error) ?? methods.error} />
-      <List label="Ayarlar">
+      <List label="Ayarlar" surface>
         <NameSetting />
         <Setting title="Tema" description="Bu tarayıcı için hatırlanır.">
           <ThemePicker />

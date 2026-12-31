@@ -51,8 +51,9 @@ export function SlotPointsFields({
           <Menu>
             <MenuTrigger
               variant="quiet"
+              size="inset"
               aria-label={`${maximumLabel}: hazır değerler`}
-              className="absolute inset-y-0.5 end-0.5 min-h-7 w-7"
+              className="absolute inset-y-0.5 end-0.5"
             >
               <ChevronDownIcon />
             </MenuTrigger>

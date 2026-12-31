@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { ExamAttempt, examQueue } from "../lib/exam-queue.ts";
-import { includesText } from "../lib/format.ts";
+import { formatDateTime, includesText } from "../lib/format.ts";
 import { useOrganization } from "../lib/organization.ts";
 import { Muted } from "./page.tsx";
 import { StudentRow } from "./student-row.tsx";
@@ -22,6 +22,7 @@ interface Student {
 interface Attempt extends ExamAttempt {
   id: string;
   examinerName: string;
+  startedAt: string;
 }
 
 const nameOf = (student: Student) => `${student.firstName} ${student.lastName}`;
@@ -127,6 +128,7 @@ export function ExamClassList({
               name={nameOf(student)}
               details={[
                 ...detailsOf(student),
+                formatDateTime(attempt.startedAt),
                 !isOwn && attempt.examinerName,
               ]}
             >

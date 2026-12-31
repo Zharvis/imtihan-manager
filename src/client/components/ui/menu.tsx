@@ -14,6 +14,7 @@ import { cn } from "./cn.ts";
 import {
   buttonClass,
   popupMotion,
+  type ButtonSize,
   type ButtonVariant,
   type PartProps,
 } from "./styles.ts";
@@ -30,12 +31,16 @@ export {
 /** A button that opens a menu. */
 export function MenuTrigger({
   variant,
+  size,
   className,
   ...props
-}: PartProps<typeof TriggerPrimitive> & { variant?: ButtonVariant }) {
+}: PartProps<typeof TriggerPrimitive> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}) {
   return (
     <TriggerPrimitive
-      className={cn(buttonClass({ variant }), className)}
+      className={cn(buttonClass({ variant, size }), className)}
       {...props}
     />
   );

@@ -18,6 +18,7 @@ export const buttonClass = cva(
         default: "",
         row: "min-h-9 pointer-coarse:min-h-11",
         large: "min-h-12 px-5 text-base",
+        inset: "min-h-7 w-7 px-0",
       },
     },
     defaultVariants: { variant: "outline", size: "default" },
@@ -30,7 +31,7 @@ export type ButtonVariant =
   | "destructive"
   /** For what repeats in every row or group, so that those stand out instead. */
   | "quiet";
-export type ButtonSize = "default" | "row" | "large";
+export type ButtonSize = "default" | "row" | "large" | "inset";
 
 export const fieldClass = "transition-colors duration-150 ease-out";
 

@@ -1,19 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 import { fillNumber, type NumberRange } from "../../../../shared/number-question.ts";
 import { isFixed, isLinked } from "../../../../shared/slot-kinds.ts";
 import { ErrorMessage } from "../../../components/error-message.tsx";
 import { ExamEditor } from "../../../components/exam-editor.tsx";
 import { Muted, PageHeader } from "../../../components/page.tsx";
-import { SlotNumber } from "../../../components/slot-row.tsx";
+import { CreatedSlot, SlotNumber } from "../../../components/slot-row.tsx";
 import { Card, CardBand, CardTitle } from "../../../components/ui/card.tsx";
 import { Badge } from "../../../components/ui/status.tsx";
 import { formatPointRange, formatPoints, joinNames } from "../../../lib/format.ts";
-import { slotRange } from "../../../lib/labels.ts";
+import { ARCHIVED_NOTE, slotRange } from "../../../lib/labels.ts";
 import { useOrganization } from "../../../lib/organization.ts";
 import { bankQuestion, bankSet } from "../../../lib/places.ts";
-import { slotMaximum, withNumbers } from "../../../lib/slots.ts";
+import { slotsMaximum, withNumbers } from "../../../lib/slots.ts";
 import {
   classesQuery,
   examQuery,
@@ -96,9 +95,7 @@ function ExamPage() {
   }
 
   const { title, classIds, sections } = exam.data;
-  const total = sections
-    .flatMap(({ slots }) => slots)
-    .reduce((sum, slot) => sum + slotMaximum(slot), 0);
+  const total = slotsMaximum(sections.flatMap(({ slots }) => slots));
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={title}>
@@ -153,7 +150,7 @@ function ExamPage() {
                       <li key={question.id}>
                         <bdi>{fillNumber(question.text, question)}</bdi>
                         {question.archived && (
-                          <Muted> · arşivde, çekilmez</Muted>
+                          <Muted> · {ARCHIVED_NOTE}</Muted>
                         )}
                       </li>
                     ))}
@@ -165,32 +162,6 @@ function ExamPage() {
         </Card>
       ))}
     </div>
-  );
-}
-
-function CreatedSlot({
-  number,
-  label,
-  facts,
-  children,
-}: {
-  number: ReactNode;
-  label: string;
-  /** Its points, and how it's drawn. */
-  facts: string;
-  children: ReactNode;
-}) {
-  return (
-    <li className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3 px-4 py-3">
-      {number}
-      <div className="flex flex-col gap-2 pt-1 wrap-anywhere">
-        <p>
-          <span className="sr-only">{label} </span>
-          <Muted>{facts}</Muted>
-        </p>
-        {children}
-      </div>
-    </li>
   );
 }
 
@@ -228,7 +199,7 @@ function LinkedSlots({
         {slot.sets.map(({ id, title, archived, questions }) => (
           <li key={id}>
             {title ? <bdi>{title}</bdi> : "Adsız set"}
-            {archived && <Muted> · arşivde, çekilmez</Muted>}
+            {archived && <Muted> · {ARCHIVED_NOTE}</Muted>}
             <ol className="mt-1 flex list-outside list-decimal flex-col gap-1 ps-6 marker:text-(--ui-muted-foreground)">
               {questions.map((question) => (
                 <li key={question.id}>

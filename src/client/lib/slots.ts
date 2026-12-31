@@ -14,12 +14,15 @@ type Slot =
   /** Linked slots, which one question set fills. */
   | { linkedPoints: SlotPoints[] };
 
-/** The most points these slots can earn. */
-export const slotMaximum = (slot: Slot) =>
+/** The most points one slot, or a set's linked slots, can earn. */
+const slotMaximum = (slot: Slot) =>
   (isLinked(slot) ? slot.linkedPoints : [slot]).reduce(
     (sum, { maxPoints }) => sum + (maxPoints ?? 0),
     0,
   );
+
+export const slotsMaximum = (slots: Slot[]) =>
+  slots.reduce((sum, slot) => sum + slotMaximum(slot), 0);
 
 /** Each with the number of its first question in the section, from 1. */
 export const withNumbers = <T extends Slot>(slots: T[]) =>

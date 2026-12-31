@@ -33,7 +33,7 @@
 }
 
 @theme {
-  /* Teal green: main actions, selection, links, focus, progress */
+  /* Teal green: main actions, the current page, links, focus, progress */
   --color-accent-50: oklch(0.975 0.012 178);
   --color-accent-100: oklch(0.945 0.028 178);
   --color-accent-200: oklch(0.895 0.048 178);

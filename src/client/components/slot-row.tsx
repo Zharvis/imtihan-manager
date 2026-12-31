@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Muted } from "./page.tsx";
 import { cn } from "./ui/cn.ts";
 
 /** A question's number in its section, or a set's, like "2–4". */
@@ -18,6 +19,33 @@ export function SlotNumber({
 
 const columns =
   "grid grid-cols-[2.75rem_minmax(0,1fr)_2rem] items-start gap-x-3 gap-y-2 px-4 sm:grid-cols-[2.75rem_minmax(0,1fr)_5rem_6.5rem_2rem]";
+
+/** A question of a created exam, with its number in the same column. */
+export function CreatedSlot({
+  number,
+  label,
+  facts,
+  children,
+}: {
+  number: ReactNode;
+  label: string;
+  /** Its points, and how it's drawn. */
+  facts: string;
+  children: ReactNode;
+}) {
+  return (
+    <li className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3 px-4 py-3">
+      {number}
+      <div className="flex flex-col gap-2 pt-1 wrap-anywhere">
+        <p>
+          <span className="sr-only">{label} </span>
+          <Muted>{facts}</Muted>
+        </p>
+        {children}
+      </div>
+    </li>
+  );
+}
 
 /** Names the columns below. On a phone each field shows its own label. */
 export function SlotColumns() {
