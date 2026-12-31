@@ -2,6 +2,7 @@
 // through the API, so scores, snapshots and locks are made by the real rules.
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import type { NumberRange } from "../shared/number-question.js";
 import type { QuestionSetInput } from "../shared/schemas/question-set.js";
 import type { QuestionInput } from "../shared/schemas/question.js";
 import { roundToHalf, type PointRange } from "../shared/scoring.js";
@@ -388,13 +389,17 @@ async function seed() {
       slots: (
         | (PointRange & { questionIds: string[] })
         | { linkedPoints: PointRange[]; setIds: string[] }
+        | (PointRange & NumberRange & { numberText: string })
       )[];
     }[],
+    minimumPercent: number | null = null,
   ) => {
     const { id } = await admin("POST", "/exams", { title });
     await admin("PUT", `/exams/${id}`, {
       title,
       classIds: examClasses,
+      hasMinimums: minimumPercent !== null,
+      minimumPercent,
       sections,
     });
     return id;
@@ -425,9 +430,18 @@ async function seed() {
   await saveExam("Fen Bilimleri 2. Sözlü", classIds.slice(0, 1), [
     {
       title: "Kuvvet ve hareket",
-      slots: [{ minPoints: 0, maxPoints: 2.5, questionIds: force }],
+      slots: [
+        { minPoints: 0, maxPoints: 2.5, questionIds: force },
+        {
+          minPoints: 0,
+          maxPoints: 10,
+          numberText: "Ders kitabının {sayı}. sayfasındaki deneyi anlatın",
+          minNumber: 40,
+          maxNumber: 72,
+        },
+      ],
     },
-  ]);
+  ], 50);
 
   async function start(call: Client, studentIndex: number) {
     const { id } = await call("POST", "/attempts", {

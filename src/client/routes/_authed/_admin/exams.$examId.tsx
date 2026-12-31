@@ -1,7 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { fillNumber, type NumberRange } from "../../../../shared/number-question.ts";
-import { isFixed, isLinked } from "../../../../shared/slot-kinds.ts";
+import {
+  isFixed,
+  isLinked,
+  isNumberSlot,
+  isWrittenInExam,
+} from "../../../../shared/slot-kinds.ts";
 import { CopyExamButton } from "../../../components/copy-exam-button.tsx";
 import { DeleteResultsButton } from "../../../components/delete-results-button.tsx";
 import { ErrorMessage } from "../../../components/error-message.tsx";
@@ -72,7 +77,7 @@ function ExamPage() {
                     linkedPoints: slot.linkedPoints,
                     setIds: slot.sets.map(({ id }) => id),
                   }
-                : isFixed(slot)
+                : isWrittenInExam(slot)
                   ? slot
                   : {
                       id: slot.id,
@@ -141,6 +146,15 @@ function ExamPage() {
                   facts={`${createdRange(slot)} puan · sabit soru`}
                 >
                   <bdi>{slot.heading}</bdi>
+                </CreatedSlot>
+              ) : isNumberSlot(slot) ? (
+                <CreatedSlot
+                  key={slot.id}
+                  number={<SlotNumber first={first} />}
+                  label={`${first}. soru`}
+                  facts={`${createdRange(slot)} puan · sayı sorusu`}
+                >
+                  <bdi>{fillNumber(slot.numberText, slot)}</bdi>
                 </CreatedSlot>
               ) : (
                 <CreatedSlot

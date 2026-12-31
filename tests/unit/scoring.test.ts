@@ -6,6 +6,7 @@ import {
   isValidManualPoints,
   isValidMark,
   roundToHalf,
+  slotMinimum,
   type Criterion,
 } from "../../src/shared/scoring.js";
 
@@ -149,4 +150,14 @@ test("refuses a score that doesn't fit the question", () => {
   expect(applyScore(counted, { marks: { other: 1 } })).toBeNull();
   expect(applyScore(draw([]), { points: 0.5 })).toBeNull();
   expect(applyScore(draw([]), { marks: {} })).toBeNull();
+});
+
+test("a percentage gives a half point below the maximum, rounded down", () => {
+  const minimum = (minimumPercent: number, maxPoints: number | null) =>
+    slotMinimum({ hasMinimums: true, minimumPercent }, { minPoints: 1, maxPoints });
+  expect(minimum(50, 10)).toBe(5);
+  expect(minimum(33, 10)).toBe(3);
+  expect(minimum(55, 10)).toBe(5.5);
+  expect(minimum(99, 0.5)).toBe(0);
+  expect(minimum(50, null)).toBe(0);
 });

@@ -772,6 +772,80 @@ test("replacing a question, set or number clears only its own fixed slots", asyn
   expect(await load()).toEqual(before);
 });
 
+test("a number slot draws a number, and only that can be replaced", async () => {
+  const exam = await createExamWithSets(admin, [
+    { ...range, numberText: "Read page {sayı}", minNumber: 1, maxNumber: 2 },
+    fixed("Tajweed"),
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const load = async () =>
+    (await examiner("GET", `/attempts/${id}`)).sections[0].slots;
+  const drawId = await drawInto(examiner, id, slotIds[0]!);
+  const fixedId = await drawInto(examiner, id, slotIds[1]!);
+  const path = `/attempts/${id}/draws`;
+  const [{ draw }] = await load();
+  expect(draw).toMatchObject({
+    questionText: "Read page {sayı}",
+    modelAnswer: null,
+    criteria: [],
+    minNumber: 1,
+    maxNumber: 2,
+  });
+  expect([1, 2]).toContain(draw.number);
+  expect(await post(examiner, `${path}/${drawId}/reroll`, 409)).toEqual({
+    error: "number_slot",
+  });
+
+  // The fixed slot belongs to it, so it loses its score with the number.
+  await examiner("PATCH", `${path}/${fixedId}`, { points: 2 });
+  await post(examiner, `${path}/${drawId}/replace-number`);
+  const [replaced, cleared] = await load();
+  expect(replaced.draw).toMatchObject({ id: drawId, number: 3 - draw.number });
+  expect(cleared.draw).toMatchObject({ points: null, revision: 1 });
+  expect(await post(examiner, `${path}/${drawId}/replace-number`, 409)).toEqual({
+    error: "no_numbers_left",
+  });
+
+  for (const { draw: open } of [replaced, cleared]) {
+    const { revision } = open;
+    await examiner("PATCH", `${path}/${open.id}`, { revision, points: 3 });
+  }
+  await post(examiner, `/attempts/${id}/finish`);
+  const student = await examiner("GET", `/students/${exam.studentId}`);
+  expect(student.attempts).toMatchObject([{ points: 6, maxPoints: 8 }]);
+  expect(student.questions).toEqual([]);
+});
+
+test("number slots with the same text repeat a number only when they must", async () => {
+  const slot = { ...range, numberText: "Read page {sayı}", minNumber: 1, maxNumber: 4 };
+  const exam = await createExamWithSets(admin, [
+    slot,
+    slot,
+    { ...slot, minNumber: 3 },
+    { ...slot, minNumber: 1, maxNumber: 2 },
+    { ...slot, minNumber: 1, maxNumber: 2, numberText: "Recite verse {sayı}" },
+  ]);
+  const { id, slotIds } = await startAttempt(examiner, exam);
+  const numbers = async () =>
+    (await examiner("GET", `/attempts/${id}`)).sections[0].slots.map(
+      ({ draw }: any) => draw?.number,
+    );
+  // The narrow ranges first, so that every slot can still get its own.
+  const drawIds: string[] = [];
+  for (const index of [3, 2, 0, 1]) {
+    drawIds[index] = await drawInto(examiner, id, slotIds[index]!);
+  }
+  expect((await numbers()).slice(0, 4).toSorted()).toEqual([1, 2, 3, 4]);
+
+  // All four are taken, so a replacement repeats another slot's, not its own.
+  const [before] = await numbers();
+  await post(examiner, `/attempts/${id}/draws/${drawIds[0]}/replace-number`);
+  expect((await numbers())[0]).not.toBe(before);
+  // Another text is another question.
+  await drawInto(examiner, id, slotIds[4]!);
+  expect([1, 2]).toContain((await numbers())[4]);
+});
+
 test("refuses a score meant for what was asked before a replacement", async () => {
   const setIds: string[] = [];
   for (const text of ["First", "Second"]) {

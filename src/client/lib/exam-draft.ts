@@ -1,3 +1,4 @@
+import type { NumberRange } from "../../shared/number-question.ts";
 import { isLinked } from "../../shared/slot-kinds.ts";
 import { slotRange } from "./labels.ts";
 import type { SlotPoints } from "./slots.ts";
@@ -20,7 +21,13 @@ export interface FixedDraft extends SlotPoints {
   heading: string;
 }
 
-export type ItemDraft = SlotDraft | LinkDraft | FixedDraft;
+/** A number question written in the exam, without the bank. */
+export interface NumberDraft extends SlotPoints, NumberRange {
+  id: string;
+  numberText: string;
+}
+
+export type ItemDraft = SlotDraft | LinkDraft | FixedDraft | NumberDraft;
 
 export interface SectionDraft {
   id: string;

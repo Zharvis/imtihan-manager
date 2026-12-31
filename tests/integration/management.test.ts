@@ -634,6 +634,117 @@ test("a fixed slot needs a heading and points, but no questions", async () => {
   await save(Array(101).fill({ ...points, heading: "Tajweed" }), 400);
 });
 
+test("a number slot needs its number and a range, but no questions", async () => {
+  const { id: classId } = await admin("POST", "/classes", { name: "11-C" });
+  const { id } = await admin("POST", "/exams", { title: "Numbers" });
+  const path = `/exams/${id}`;
+  const slot = {
+    minPoints: 0,
+    maxPoints: 4,
+    numberText: "Read page {sayı}",
+    minNumber: 1,
+    maxNumber: 604,
+  };
+  const save = (slots: object[], status = 200) =>
+    admin(
+      "PUT",
+      path,
+      { title: "Numbers", classIds: [classId], sections: [{ title: "x", slots }] },
+      status,
+    );
+  const check = () => admin("GET", `${path}/check`);
+
+  // An unfinished one can be saved.
+  const unfinished = [
+    { ...slot, numberText: "", minNumber: null, maxNumber: null },
+    { ...slot, numberText: "Read a page", minNumber: 5, maxNumber: 5 },
+  ];
+  await save(unfinished);
+  expect((await admin("GET", path)).sections[0].slots).toEqual(
+    unfinished.map((row) => ({ id: expect.any(String), ...row })),
+  );
+  expect((await check()).problems).toEqual([
+    { code: "slot_without_number", section: 1, slot: 1 },
+    { code: "slot_without_range", section: 1, slot: 1 },
+    { code: "slot_without_number", section: 1, slot: 2 },
+    { code: "slot_without_range", section: 1, slot: 2 },
+  ]);
+  await admin("POST", `${path}/create`, undefined, 409);
+  await save([{ ...slot, minNumber: -1 }], 400);
+  await save([{ ...slot, maxNumber: 1.5 }], 400);
+
+  await save([slot]);
+  expect(await check()).toEqual({ problems: [], warnings: [] });
+  await admin("POST", `${path}/create`, undefined, 200);
+});
+
+test("an exam's rule sets every minimum once it's created", async () => {
+  const { id: classId } = await admin("POST", "/classes", { name: "11-D" });
+  const { id: setId } = await admin("POST", "/question-sets", {
+    questions: [{ text: "x" }, { text: "y" }],
+  });
+  const slot = (minPoints: number, maxPoints: number) => ({
+    minPoints,
+    maxPoints,
+    heading: "x",
+  });
+  const minimums = async (id: string) =>
+    (await admin("GET", `/exams/${id}`)).sections[0].slots.flatMap((row: any) =>
+      (row.linkedPoints ?? [row]).map((points: any) => points.minPoints),
+    );
+  for (const [rule, expected] of [
+    [{ hasMinimums: true, minimumPercent: 50 }, [5, 1, 2, 2.5]],
+    [{ hasMinimums: true, minimumPercent: null }, [1, 2, 1, 0]],
+    [{ hasMinimums: false, minimumPercent: 50 }, [0, 0, 0, 0]],
+  ] as const) {
+    const { id } = await admin("POST", "/exams", { title: "Minimums" });
+    expect(await admin("GET", `/exams/${id}`)).toMatchObject({
+      hasMinimums: false,
+      minimumPercent: null,
+    });
+    await admin("PUT", `/exams/${id}`, {
+      title: "Minimums",
+      classIds: [classId],
+      ...rule,
+      sections: [
+        {
+          title: "x",
+          slots: [
+            slot(1, 10),
+            slot(2, 2.5),
+            { linkedPoints: [{ minPoints: 1, maxPoints: 4 }, ...upTo(5)], setIds: [setId] },
+          ],
+        },
+      ],
+    });
+    // The draft keeps what was typed in, for when the rule changes back.
+    expect(await admin("GET", `/exams/${id}`)).toMatchObject(rule);
+    expect(await minimums(id)).toEqual([1, 2, 1, 0]);
+    await admin("POST", `/exams/${id}/create`, undefined, 200);
+    expect(await minimums(id)).toEqual(expected);
+  }
+
+  // Only a minimum that counts can be in the way.
+  const { id } = await admin("POST", "/exams", { title: "Too high" });
+  for (const hasMinimums of [true, false]) {
+    await admin("PUT", `/exams/${id}`, {
+      title: "Too high",
+      classIds: [classId],
+      hasMinimums,
+      sections: [{ title: "x", slots: [slot(5, 4)] }],
+    });
+    expect((await admin("GET", `/exams/${id}/check`)).problems).toEqual(
+      hasMinimums
+        ? [{ code: "minimum_not_below_maximum", section: 1, slot: 1 }]
+        : [],
+    );
+  }
+  for (const minimumPercent of [0, 100, 12.5]) {
+    const body = { title: "x", classIds: [], sections: [], minimumPercent };
+    await admin("PUT", `/exams/${id}`, body, 400);
+  }
+});
+
 test("a draft is hidden from examiners, and a created exam is locked", async () => {
   const { id: draftId } = await admin("POST", "/exams", { title: "Hidden" });
   const exam = await createExam(admin, [{ maxPoints: 4, questions: [{}] }]);
@@ -750,6 +861,13 @@ test("a copied exam is a draft of its own with the same structure", async () => 
     { minPoints: 1, maxPoints: 4, questionIds },
     { linkedPoints: upTo(2, 3), setIds: [setId] },
     { minPoints: 0, maxPoints: 2, heading: "Tajweed" },
+    {
+      minPoints: 0,
+      maxPoints: 2,
+      numberText: "Page {sayı}",
+      minNumber: 1,
+      maxNumber: 9,
+    },
   ]);
   const attempt = await startAttempt(examiner, { examId, studentId });
   await admin("PUT", `/exams/${examId}/archived`, { archived: true });
@@ -759,8 +877,10 @@ test("a copied exam is a draft of its own with the same structure", async () => 
   });
 
   // IDs differ, but not those of the questions and sets.
-  const structure = ({ classIds, sections }: any) => ({
+  const structure = ({ classIds, hasMinimums, minimumPercent, sections }: any) => ({
     classIds,
+    hasMinimums,
+    minimumPercent,
     sections: sections.map(({ title, slots }: any) => ({
       title,
       slots: slots.map(({ id: _id, ...slot }: any) => slot),

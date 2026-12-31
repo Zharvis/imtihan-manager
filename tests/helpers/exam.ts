@@ -100,7 +100,8 @@ export const upTo = (...maximums: (number | null)[]): Points[] =>
 type SlotInput =
   | (Points & { questionIds: string[] })
   | { linkedPoints: Points[]; setIds: string[] }
-  | (Points & { heading: string });
+  | (Points & { heading: string })
+  | (Points & { numberText: string; minNumber: number; maxNumber: number });
 
 /** A created exam with one class, one student and one section of these slots. */
 export async function createExamWithSets(admin: Client, slots: SlotInput[]) {

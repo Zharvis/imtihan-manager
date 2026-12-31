@@ -57,3 +57,18 @@ const RouterButton = createLink(ButtonAnchor);
 export const ButtonLink: LinkComponent<typeof ButtonAnchor> = (props) => (
   <RouterButton {...props} />
 );
+
+/** Joins buttons into one, like an action and the arrow with its other kinds. */
+export function ButtonGroup({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      role="group"
+      className={cn(
+        // By type, because an open menu's popup is a child too.
+        "flex [&>button:not(:first-of-type)]:-ms-px [&>button:not(:first-of-type)]:rounded-s-none [&>button:not(:last-of-type)]:rounded-e-none [&>button:hover]:z-1 [&>button:focus-visible]:z-1",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

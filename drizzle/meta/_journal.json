@@ -78,6 +78,13 @@
       "when": 1798640757185,
       "tag": "0010_minor_chamber",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798710721305,
+      "tag": "0011_exam_number_slots",
+      "breakpoints": true
     }
   ]
 }

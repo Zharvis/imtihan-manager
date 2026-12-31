@@ -234,7 +234,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - **Forms** use the labelled fields in `src/client/components/fields.tsx`, which put the wrappers together with labels and Turkish errors.
 
 - **Buttons.** At most one solid button (`variant="solid"`) per view: the main action. Others keep the default outline. `destructive` is for the button that confirms a destructive action; the button that opens the confirmation stays outlined, or quiet in a list row. Labels are verbs: "Sınavı bitir".
-- **Quiet buttons.** `quiet` has no border and muted text. Use it for actions that repeat in every row, like "Arşivle" and "Sil", inside `RowActions`, so that the rows stand out instead of their buttons. Buttons that add a row or a card where they stand are quiet too, with a plus.
+- **Quiet buttons.** `quiet` has no border and muted text. Use it for actions that repeat in every row, like "Arşivle" and "Sil", inside `RowActions`, so that the rows stand out instead of their buttons. Buttons that add a row or a card where they stand are quiet too, with a plus. One joined to an arrow with other kinds (`ButtonGroup`) is outlined, so that both parts read as one control.
 - **Row menu.** In an editor, moving, copying and removing a row are behind one "⋯" button (`RowMenu`). Moving leaves the menu open, because a row often moves several steps.
 - **Button sizes.** `default` is 32px high. `row` is 36px, or 44px on touch screens, for the action in a list row; `RowActions` gives it to its buttons. `inset` is 28px, for a button inside a field. `large` is 48px, only for the main page's next student.
 - **Header.** White, with the menu beside the name. Below `lg` the menu is a second row that scrolls sideways. The current page has a 2px green line under it. At its right end, a round button with the user's initials opens their name, email, "Ayarlar" and signing out. It has a soft green tint, never the solid green of the main button, and no border. The tint deepens on hover and while open.
@@ -264,7 +264,9 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 
 - Sections on the left, a summary on the right that stays in view: the total, each section's points, what's missing and the two save buttons. Below `lg` the summary comes last, so the total is also beside the page title.
 - A section is a table: number, question, lowest, highest, menu. The columns line up in the whole section, also for sets and fixed questions. On a phone the points go under the question.
-- A fixed question says so under its heading.
+- One split button under each section adds a question: "Soru ekle" adds the usual one, drawn from the bank, and its arrow lists the other kinds.
+- A fixed question says so under its heading, and a number question under its text.
+- The first card turns the lowest points on for the whole exam, and can set them as one percentage. Every row keeps its lowest field, disabled where the row doesn't decide: 0 when they're off, the result with a percentage. The line beside "Soru ekle" says why.
 - An amber badge marks a row with nothing to draw: no questions picked, only archived ones, or sets that don't fit. Everything else that's missing is said when the exam is created.
 
 ### Settings

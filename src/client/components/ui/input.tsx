@@ -62,7 +62,12 @@ export function NumberInput({
       ref={controlRef}
       aria-label={label}
       placeholder={placeholder}
-      className={cn(fieldClass, compact ? "w-full px-2.5" : "w-20")}
+      className={cn(
+        fieldClass,
+        // web.css dims every other disabled control, but not this one.
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        compact ? "w-full px-2.5" : "w-20",
+      )}
     />
   );
   if (compact) {

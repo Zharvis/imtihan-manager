@@ -1,18 +1,24 @@
 import type { ReactNode } from "react";
 import { findOwner } from "../../shared/fixed-slots.ts";
-import { HEADING_LENGTH } from "../../shared/schemas/exam.ts";
+import {
+  NUMBER_LIMITS,
+  NUMBER_PLACEHOLDER,
+} from "../../shared/number-question.ts";
+import { SLOT_TEXT_LENGTH } from "../../shared/schemas/exam.ts";
 import { SET_LENGTH } from "../../shared/schemas/question-set.ts";
-import { isFixed, isLinked } from "../../shared/slot-kinds.ts";
+import type { MinimumRule } from "../../shared/scoring.ts";
+import { isFixed, isLinked, isNumberSlot } from "../../shared/slot-kinds.ts";
 import {
   itemName,
   slotName,
   type ItemDraft,
   type LinkDraft,
+  type NumberDraft,
 } from "../lib/exam-draft.ts";
 import { slotRange } from "../lib/labels.ts";
 import type { ArchivableQuestion, BankSet } from "../lib/places.ts";
 import { NEW_SLOT_POINTS } from "../lib/slots.ts";
-import { SelectField, TextField } from "./fields.tsx";
+import { NumberField, SelectField, TextField } from "./fields.tsx";
 import { Muted } from "./page.tsx";
 import { RowMenu } from "./row-menu.tsx";
 import { SlotPointsFields } from "./slot-points.tsx";
@@ -36,6 +42,7 @@ interface ItemRowProps {
   index: number;
   questions: ArchivableQuestion[];
   sets: BankSet[];
+  rule: MinimumRule;
   /** How many more questions the section can hold. */
   room: number;
   onChange: (item: ItemDraft) => void;
@@ -45,13 +52,14 @@ interface ItemRowProps {
   onRemove: () => void;
 }
 
-/** A question of the draft: drawn from a list, fixed, or several from one set. */
+/** A question of the draft: drawn from a list, written here, or several from one set. */
 export function ItemRow({
   section,
   numbered,
   index,
   questions,
   sets,
+  rule,
   room,
   onChange,
   onPick,
@@ -82,6 +90,7 @@ export function ItemRow({
         first={first}
         link={slot}
         sets={sets}
+        rule={rule}
         maxLength={room + length}
         menu={menu}
         onChange={(change) => onChange({ ...slot, ...change })}
@@ -92,6 +101,7 @@ export function ItemRow({
   const points = (
     <SlotPointsFields
       name={name}
+      rule={rule}
       value={slot}
       onChange={(change) => onChange({ ...slot, ...change })}
     />
@@ -109,10 +119,22 @@ export function ItemRow({
           visibleLabel={null}
           placeholder="Başlık yazın"
           description={`Sabit soru: her öğrenciye aynısı sorulur. ${ownerText(numbered, index)}`}
-          maxLength={HEADING_LENGTH}
+          maxLength={SLOT_TEXT_LENGTH}
           value={slot.heading}
           onValueChange={(heading: string) => onChange({ ...slot, heading })}
         />
+      </SlotRow>
+    );
+  }
+  if (isNumberSlot(slot)) {
+    return (
+      <SlotRow
+        group={`${name}: sayı sorusu`}
+        number={<SlotNumber first={first} />}
+        points={points}
+        menu={menu}
+      >
+        <NumberSlotFields name={name} slot={slot} onChange={onChange} />
       </SlotRow>
     );
   }
@@ -129,12 +151,68 @@ export function ItemRow({
   );
 }
 
+function NumberSlotFields({
+  name,
+  slot,
+  onChange,
+}: {
+  name: string;
+  slot: NumberDraft;
+  onChange: (slot: NumberDraft) => void;
+}) {
+  const range = { ...NUMBER_LIMITS, step: 1, compact: true, required: false };
+  return (
+    <div className="flex flex-col gap-2">
+      <TextField
+        label={`${name} metni`}
+        visibleLabel={null}
+        placeholder={`${NUMBER_PLACEHOLDER}. sayfayı okuyun`}
+        description={`Sayı sorusu: ${NUMBER_PLACEHOLDER} yazan yerde, her öğrenciye aşağıdaki aralıktan rastgele çekilen bir sayı çıkar.`}
+        insert={{
+          label: (
+            <>
+              Metne sayı ekle<span className="sr-only"> {name}</span>
+            </>
+          ),
+          text: NUMBER_PLACEHOLDER,
+        }}
+        maxLength={SLOT_TEXT_LENGTH}
+        value={slot.numberText}
+        onValueChange={(numberText: string) =>
+          onChange({ ...slot, numberText })
+        }
+      />
+      <div className="flex gap-3">
+        <div className="w-28">
+          <NumberField
+            {...range}
+            label={`${name}, en küçük sayı`}
+            visibleLabel="En küçük sayı"
+            value={slot.minNumber}
+            onValueChange={(minNumber) => onChange({ ...slot, minNumber })}
+          />
+        </div>
+        <div className="w-28">
+          <NumberField
+            {...range}
+            label={`${name}, en büyük sayı`}
+            visibleLabel="En büyük sayı"
+            value={slot.maxNumber}
+            onValueChange={(maxNumber) => onChange({ ...slot, maxNumber })}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LinkRows({
   name,
   section,
   first,
   link,
   sets,
+  rule,
   maxLength,
   menu,
   onChange,
@@ -146,6 +224,7 @@ function LinkRows({
   first: number;
   link: LinkDraft;
   sets: BankSet[];
+  rule: MinimumRule;
   /** As many as the section still has room for. */
   maxLength: number;
   menu: ReactNode;
@@ -212,6 +291,7 @@ function LinkRows({
           points={
             <SlotPointsFields
               name={slotName(section, first + index)}
+              rule={rule}
               value={points}
               onChange={(value) =>
                 onChange({ linkedPoints: linkedPoints.with(index, value) })

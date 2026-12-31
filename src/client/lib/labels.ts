@@ -9,6 +9,7 @@ import type {
   SlotPosition,
 } from "../../shared/schemas/exam.ts";
 import type { QuestionType } from "../../shared/schemas/question.ts";
+import { NUMBER_PLACEHOLDER } from "../../shared/number-question.ts";
 import type { PlaceLevel } from "../../shared/schemas/place.ts";
 import { SCALE_STEPS, type CriterionKind } from "../../shared/scoring.ts";
 import { joinNames } from "./format.ts";
@@ -140,6 +141,10 @@ export function examProblemText(problem: ExamProblem) {
       return `${slotList([problem])} için en düşük puan, en yüksek puandan küçük olmalı.`;
     case "slot_without_heading":
       return `${slotList([problem])} için başlık yazın.`;
+    case "slot_without_number":
+      return `${slotList([problem])} için, metinde sayının çıkacağı yere ${NUMBER_PLACEHOLDER} yazın.`;
+    case "slot_without_range":
+      return `${slotList([problem])} için sayı aralığını girin. En büyük sayı, en küçük sayıdan büyük olmalı.`;
     case "slot_without_questions":
       return `${slotList([problem])} için etkin soru seçilmemiş.`;
     case "too_few_questions":

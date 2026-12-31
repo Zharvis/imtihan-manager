@@ -76,7 +76,7 @@ test("an exam goes from draft to result", async ({ page, browser }) => {
   );
   await page.getByRole("checkbox", { name: "9-A" }).click();
   await page.getByRole("button", { name: "Bölüm ekle" }).click();
-  await page.getByRole("button", { name: "Soru sırası ekle" }).click();
+  await page.getByRole("button", { name: "Soru ekle" }).click();
   await create.click();
   await expect(page.getByRole("alert")).toContainText(
     "1. bölümün 1. sorusu için puan girin.",
@@ -359,3 +359,117 @@ async function addSecondAttempt(examiner: Page) {
   await expect(examiner.getByText("Gezegenleri sayar: 4 / 8")).toBeVisible();
   await expect(examiner.getByText("Not: Neptün'ü unuttu")).toBeVisible();
 }
+
+test("a draft sets every minimum at once and asks its own number question", async ({
+  page,
+}) => {
+  await page.goto("/exams");
+  await page.getByRole("button", { name: "Sınav hazırla" }).click();
+  await page.getByLabel("Sınav adı").fill("Sayfa okuma");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await page.getByRole("button", { name: "Bölüm ekle" }).click();
+  await page.getByRole("button", { name: "Diğer soru türleri" }).click();
+  await page.getByRole("menuitem", { name: "Sayı sorusu" }).click();
+  const slot = "1. bölüm, 1. soru";
+  const minimum = page.getByLabel(`${slot} en düşük puanı`);
+  const maximum = page.getByLabel(`${slot} en yüksek puanı`, { exact: true });
+  const rule = page.getByRole("switch", { name: "En düşük puan uygula" });
+  const percent = page.getByLabel("En düşük puan yüzdesi");
+  await maximum.fill("10");
+  await maximum.blur();
+
+  // Off, then each slot's own, then a percentage of its maximum.
+  await expect(rule).not.toBeChecked();
+  await expect(percent).toBeDisabled();
+  await expect(minimum).toBeDisabled();
+  await expect(minimum).toHaveCSS("opacity", "0.5");
+  await rule.click();
+  await minimum.fill("3");
+  await percent.fill("50");
+  await percent.blur();
+  await expect(minimum).toBeDisabled();
+  await expect(minimum).toHaveValue("5");
+  await maximum.fill("5");
+  await maximum.blur();
+  await expect(minimum).toHaveValue("2,5");
+  await percent.fill("");
+  await percent.blur();
+  await expect(minimum).toBeEnabled();
+  await expect(minimum).toHaveValue("3");
+  await percent.fill("50");
+  await percent.blur();
+
+  await page.getByRole("button", { name: "Sınavı oluştur" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "1. bölümün 1. sorusu için sayı aralığını girin.",
+  );
+  const text = page.getByLabel(`${slot} metni`);
+  await text.fill(". sayfayı okuyun");
+  await text.press("Home");
+  await page.getByRole("button", { name: "Metne sayı ekle" }).click();
+  await expect(text).toHaveValue("{sayı}. sayfayı okuyun");
+  await expect(text).toBeFocused();
+  await page.getByLabel(`${slot}, en küçük sayı`).fill("1");
+  await page.getByLabel(`${slot}, en büyük sayı`).fill("604");
+  await page.getByRole("button", { name: "Taslağı kaydet" }).click();
+  await expect(page.getByText("Taslak kaydedildi.")).toBeVisible();
+  await page.reload();
+  await expect(rule).toBeChecked();
+  await expect(percent).toHaveValue("50");
+  await expect(minimum).toHaveValue("2,5");
+  // The slot's own minimum is still there.
+  await percent.fill("");
+  await percent.blur();
+  await expect(minimum).toHaveValue("3");
+  await percent.fill("50");
+  await percent.blur();
+  await page.getByRole("button", { name: "Taslağı kaydet" }).click();
+  await expect(page.getByText("Taslak kaydedildi.")).toBeVisible();
+  await expect(page.getByLabel(`${slot} metni`)).toHaveValue(
+    "{sayı}. sayfayı okuyun",
+  );
+
+  await page.goto("/classes");
+  await page.getByRole("button", { name: "Sınıf ekle" }).click();
+  await page.getByLabel("Sınıf adı").fill("9-S");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await page.getByRole("link", { name: "9-S" }).click();
+  await page.getByRole("button", { name: "Öğrenci ekle" }).click();
+  await page.getByLabel("Ad", { exact: true }).fill("Can");
+  await page.getByLabel("Soyad").fill("Demir");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.getByRole("link", { name: "Can Demir" })).toBeVisible();
+  await page.goto("/exams");
+  await page.getByRole("link", { name: "Sayfa okuma" }).click();
+  await page.getByRole("checkbox", { name: "9-S" }).click();
+  await page.getByRole("button", { name: "Sınavı oluştur" }).click();
+  await page.getByRole("button", { name: "Evet, oluştur" }).click();
+  await expect(page.getByText("1–604. sayfayı okuyun")).toBeVisible();
+  await expect(page.getByText("2,5–5 puan · sayı sorusu")).toBeVisible();
+  const examId = page.url().split("/").at(-1)!;
+
+  const { id: studentId } = (
+    await (await page.request.get(`/api/exams/${examId}/students`)).json()
+  )[0];
+  const started = await page.request.post("/api/attempts", {
+    data: { examId, studentId },
+    headers: { origin: new URL(page.url()).origin },
+  });
+  const { id } = await started.json();
+  await page.goto(`/attempts/${id}`);
+  const asked = page.getByText(/^\d+\. sayfayı okuyun$/);
+  await expect(asked).toBeVisible();
+  const before = (await asked.textContent())!;
+  await expect(
+    page.getByRole("button", { name: "Başka soru çek" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Başka sayı çek" }).click();
+  await expect(asked).not.toHaveText(before);
+  // From the minimum up.
+  await expect(page.getByRole("radio", { name: "2", exact: true })).toHaveCount(0);
+  await page.getByRole("radio", { name: "2,5", exact: true }).click();
+  await expect(page.getByText("Toplam: 2,5 / 5")).toBeVisible();
+  await expect(page.getByText("Kaydedildi")).toBeVisible();
+  await finishAndOpenResult(page);
+  await expect(page.getByText("2,5 / 5 (%50)").first()).toBeVisible();
+});

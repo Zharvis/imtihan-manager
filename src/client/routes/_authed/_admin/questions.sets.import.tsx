@@ -7,14 +7,13 @@ import { PLACE_LEVELS, type PlaceLevel } from "../../../../shared/schemas/place.
 import type { BulkQuestionSetsInput } from "../../../../shared/schemas/question-set.ts";
 import { MAX_BULK_QUESTIONS } from "../../../../shared/schemas/question.ts";
 import { ErrorMessage } from "../../../components/error-message.tsx";
-import { SelectField, TextareaField } from "../../../components/fields.tsx";
+import { SwitchField, SelectField, TextareaField } from "../../../components/fields.tsx";
 import { Muted, PageHeader } from "../../../components/page.tsx";
 import { ColumnsCard, SourceFields } from "../../../components/source-fields.tsx";
 import { AppLink } from "../../../components/ui/app-link.tsx";
 import { Button } from "../../../components/ui/button.tsx";
 import { Card } from "../../../components/ui/card.tsx";
 import { Message } from "../../../components/ui/status.tsx";
-import { Switch } from "../../../components/ui/switch.tsx";
 import { Table, TableCell } from "../../../components/ui/table.tsx";
 import { api, request } from "../../../lib/api.ts";
 import { useOrganization, useOrgMutation } from "../../../lib/organization.ts";
@@ -86,16 +85,12 @@ function ImportQuestionSets() {
         }}
       >
         <Card className="flex flex-col gap-4">
-          <label className="flex items-center gap-2 self-start">
-            <Switch
-              checked={withAnswers}
-              disabled={save.isPending}
-              onCheckedChange={(checked) =>
-                change(() => setWithAnswers(checked))
-              }
-            />
-            Cevaplar da var
-          </label>
+          <SwitchField
+            label="Cevaplar da var"
+            checked={withAnswers}
+            disabled={save.isPending}
+            onCheckedChange={(checked) => change(() => setWithAnswers(checked))}
+          />
           <TextareaField
             label="Soru seti listesi"
             description={

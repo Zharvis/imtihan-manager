@@ -3,7 +3,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { fillNumber } from "../../../shared/number-question.ts";
 import type { ScoreInput } from "../../../shared/schemas/attempt.ts";
-import { isFixed } from "../../../shared/slot-kinds.ts";
+import { isFixed, isWrittenInExam } from "../../../shared/slot-kinds.ts";
 import { Choice } from "../../components/choice.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
@@ -218,7 +218,7 @@ function TestingScreen({
               onReplace={() => void replace("number", openDraw)}
             />
           )}
-          {openDraw && !isFixed(slot) && (
+          {openDraw && !isWrittenInExam(slot) && (
             <ReplaceButton
               kind={slot.linkId ? "set" : "question"}
               replacement={findReplacement(attempt, openDraw, "question")}
