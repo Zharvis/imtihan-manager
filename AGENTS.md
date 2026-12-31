@@ -60,18 +60,11 @@ Write commit messages and pull request titles as [Conventional Commits](https://
 
 - Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`.
 - Start the description with a lowercase imperative verb and say what changes for the user or developer: `feat: let admins create password reset links`.
-- Mark a breaking change with `!` before the colon and a `BREAKING CHANGE:` footer that says what to do about it. The version still follows the rules below.
+- Mark a breaking change with `!` before the colon and a `BREAKING CHANGE:` footer that says what to do about it. It doesn't raise the major version by itself.
 
 ## Before finishing
 
-Raise `version` in `package.json` once per pull request that changes the deployed app, without being asked. The footer shows it, so people can tell which version is deployed.
-
-- Patch (1.0.1): fixes, dependency updates and internal changes.
-- Minor (1.1.0): new or changed behavior that users notice.
-- Major (2.0.0): only when the user asks for it.
-- No change: only docs, tests or CI changed.
-
-Compare with `main` first: if it has moved on, raise the version from there.
+Leave `version` in `package.json` as it is. Only the `deploy-to-prod` skill raises it, when the user releases `main` to production; merging to `main` doesn't deploy.
 
 These must pass:
 
