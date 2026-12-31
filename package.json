@@ -30,6 +30,7 @@
     "password:reset:prod": "NODE_ENV=production node dist/server/reset-password.js",
     "lint": "oxlint --deny-warnings",
     "check": "concurrently --group \"pnpm:typecheck\" \"pnpm:lint\" \"pnpm:test\" && concurrently --group \"pnpm:test:e2e\" \"pnpm:test:e2e:agent\"",
+    "sample": "tsx scripts/sample.ts",
     "preview": "vite preview"
   },
   "dependencies": {
