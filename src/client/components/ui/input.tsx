@@ -27,8 +27,8 @@ export function Input({ className, ...props }: InputProps) {
 /** Give it a name with `aria-label`; the icon alone says nothing to a screen reader. */
 export function SearchInput({ className, ...props }: InputProps) {
   return (
-    <div className={cn("relative", className)}>
-      <span className="pointer-events-none absolute inset-y-0 start-2.5 flex items-center text-(--ui-muted-foreground)">
+    <div className={cn("group/search relative", className)}>
+      <span className="pointer-events-none absolute inset-y-0 start-2.5 flex items-center text-(--ui-muted-foreground) group-has-disabled/search:opacity-50">
         <SearchIcon />
       </span>
       <Input type="search" className="ps-8" {...props} />
@@ -64,7 +64,7 @@ export function NumberInput({
       placeholder={placeholder}
       className={cn(
         fieldClass,
-        // web.css dims every other disabled control, but not this one.
+        // web.css dims only the step buttons.
         "disabled:cursor-not-allowed disabled:opacity-50",
         compact ? "w-full px-2.5" : "w-20",
       )}
@@ -97,7 +97,11 @@ export function PasswordInput({ pattern, ...props }: PasswordInputProps) {
   return (
     <PasswordPrimitive {...props}>
       <PasswordInputControl pattern={pattern} className={fieldClass} />
-      <PasswordInputToggle aria-label="Parolayı göster" className={fieldClass} />
+      <PasswordInputToggle
+        aria-label="Parolayı göster"
+        // The disabled field around it is dimmed already.
+        className={cn(fieldClass, "data-disabled:opacity-100")}
+      />
     </PasswordPrimitive>
   );
 }

@@ -26,6 +26,14 @@
   "overrides": [
     {
       "files": [
+        "src/client/**"
+      ],
+      "rules": {
+        "ui/number-placeholder": "error"
+      }
+    },
+    {
+      "files": [
         "src/client/routes/**"
       ],
       "rules": {

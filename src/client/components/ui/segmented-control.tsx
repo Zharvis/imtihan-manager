@@ -27,6 +27,8 @@ export function SegmentedControlItem({
     <ItemPrimitive
       className={cn(
         fieldClass,
+        // A disabled control already dims its items.
+        "[[data-slot=segmented-control][data-disabled]_&]:opacity-100",
         "tabular-nums outline-offset-1 focus-visible:z-2 hover:not-data-checked:not-data-disabled:bg-(--ui-background) data-checked:bg-(--ui-foreground) data-checked:text-(--ui-background)",
         className,
       )}
