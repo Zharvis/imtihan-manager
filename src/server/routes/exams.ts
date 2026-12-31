@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { and, count, countDistinct, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, countDistinct, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { archiveSchema, idSchema } from "../../shared/schemas/common.js";
 import {
@@ -41,29 +41,38 @@ export function createExamRoutes(auth: Auth, db: Database) {
   const ownedExam = (id: string, organizationId: string) =>
     and(eq(exams.id, id), eq(exams.organizationId, organizationId));
 
-  async function assertReferences(
+  /**
+   * Refuses what isn't the organization's, and keeps the rest from being deleted
+   * until this transaction ends. Lock the exam first, as `withdrawal.ts` does.
+   * Call this before the exam's old structure is deleted: deleting a class
+   * doesn't lock the exam, so it could wait for that while the save waits for
+   * the class, a deadlock.
+   */
+  async function lockReferences(
+    tx: Database,
     organizationId: string,
     classIds: string[],
     questionIds: string[],
     setIds: string[],
   ) {
     if (classIds.length > 0) {
-      const [row] = await db
-        .select({ found: count() })
+      const rows = await tx
+        .select({ id: classes.id })
         .from(classes)
         .where(
           and(
             eq(classes.organizationId, organizationId),
             inArray(classes.id, classIds),
           ),
-        );
-      if (row!.found !== classIds.length) {
+        )
+        .for("key share");
+      if (rows.length !== classIds.length) {
         throw new ApiError(400, "invalid_reference");
       }
     }
     if (questionIds.length > 0) {
-      const [row] = await db
-        .select({ found: count() })
+      const rows = await tx
+        .select({ id: questions.id })
         .from(questions)
         .where(
           and(
@@ -71,22 +80,24 @@ export function createExamRoutes(auth: Auth, db: Database) {
             inArray(questions.id, questionIds),
             isNull(questions.setId),
           ),
-        );
-      if (row!.found !== questionIds.length) {
+        )
+        .for("key share");
+      if (rows.length !== questionIds.length) {
         throw new ApiError(400, "invalid_reference");
       }
     }
     if (setIds.length > 0) {
-      const [row] = await db
-        .select({ found: count() })
+      const rows = await tx
+        .select({ id: questionSets.id })
         .from(questionSets)
         .where(
           and(
             eq(questionSets.organizationId, organizationId),
             inArray(questionSets.id, setIds),
           ),
-        );
-      if (row!.found !== setIds.length) {
+        )
+        .for("key share");
+      if (rows.length !== setIds.length) {
         throw new ApiError(400, "invalid_reference");
       }
     }
@@ -265,15 +276,15 @@ export function createExamRoutes(auth: Auth, db: Database) {
             slots.flatMap((slot) => (isLinked(slot) ? slot.setIds : [])),
           ),
         );
-        await assertReferences(
-          organizationId,
-          classIds,
-          [...questionIds],
-          [...setIds],
-        );
-
         await db.transaction(async (tx) => {
           await lockDraft(tx, id, organizationId);
+          await lockReferences(
+            tx,
+            organizationId,
+            classIds,
+            [...questionIds],
+            [...setIds],
+          );
           await tx
             .update(exams)
             .set({ title })
