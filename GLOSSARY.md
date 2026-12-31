@@ -5,14 +5,14 @@ The language of a school's oral exams: how questions are organized, and how an e
 ## Question bank
 
 **Question**:
-Something a student is asked aloud, optionally with a model answer and **Criteria**. It has no points of its own. In the bank it stands alone with at most one **Place**, or belongs to one **Question Set**. A simple one can be written in an **Exam** instead, in a **Number Slot**.
+Something a **Student** is asked aloud, optionally with a model answer and **Criteria**. It has no points of its own. In the bank it stands alone with at most one **Place**, or belongs to one **Question Set**. A simple one can be written in an **Exam** instead, in a **Number Slot**.
 
 **Field** (_Alan_):
 A broad area of knowledge, such as mathematics or physics.
 _Avoid_: Category, subject
 
 **Course** (_Ders_):
-A branch taught within one **Field**, such as calculus. Not a group of students, which is a **Class**.
+A branch taught within one **Field**, such as calculus. Not a group of **Students**, which is a **Class**.
 _Avoid_: Category, lesson
 
 **Topic** (_Konu_):
@@ -34,7 +34,7 @@ _Avoid_: Kind, category
 The **Question Type** that is asked aloud and scored by its **Criteria**, or directly by the examiner when it has none.
 
 **Number Question** (_Sayı sorusu_):
-The **Question Type** whose text contains a random whole number from the question's own range, such as the page a student has to read aloud. It is scored like a **Basic Question**.
+The **Question Type** whose text contains a random whole number from the question's own range, such as the page a **Student** has to read aloud. It is scored like a **Basic Question**.
 _Avoid_: Number picker
 
 **Question Set** (_Soru seti_):
@@ -57,11 +57,11 @@ _Avoid_: Quiz, test
 A titled, ordered group of **Slots** within an **Exam**.
 
 **Slot**:
-A place in a **Section** where each student gets one **Question**, drawn from the questions picked for it, unless it is a **Fixed Slot** or a **Number Slot**. It sets the most points that question can earn, and the fewest, which is 0 unless the exam uses minimums. Those are set for each slot, or for all as one percentage of their most points.
+A place in a **Section** where each **Student** gets one **Question**, drawn from the questions picked for it, unless it is a **Fixed Slot** or a **Number Slot**. It sets the most points that question can earn, and the fewest, which is 0 unless the exam uses minimums. Those are set for each slot, or for all as one percentage of their most points.
 _Avoid_: Question category
 
 **Fixed Slot** (_Sabit soru_):
-A **Slot** that asks every student the same heading, written in the **Exam** itself instead of drawn from the question bank. It belongs to the question or **Question Set** before it in its **Section**, and stands alone when it comes first.
+A **Slot** that asks every **Student** the same heading, written in the **Exam** itself instead of drawn from the question bank. It belongs to the question or **Question Set** before it in its **Section**, and stands alone when it comes first.
 _Avoid_: Simple question, heading question
 
 **Number Slot** (_Sayı sorusu_):
@@ -72,4 +72,20 @@ Consecutive **Slots** in one **Section** that are filled together by one **Quest
 _Avoid_: Slot group, block
 
 **Class** (_Sınıf_):
-A group of students. Not a **Course**.
+A group of **Students**. Not a **Course**.
+
+**Student**:
+A person who belongs to one **Class** and is asked the **Questions** of an **Exam**.
+
+## Attempts
+
+**Attempt**:
+One **Student**'s sitting of an **Exam**, run by one examiner at a time.
+_Avoid_: Session, result
+
+**Draw**:
+What one **Slot** asked in one **Attempt**, with its own copy of the text, the **Criteria** and the points it can earn. A slot has several after a **Reroll**, but at most one of them counts.
+_Avoid_: Pick, which is choosing questions for a slot
+
+**Reroll**:
+To replace an open **Draw** with a new one for the same **Slot**, or for all **Linked Slots** together. A new number for a **Number Question** is not a reroll, because it changes the same draw.
