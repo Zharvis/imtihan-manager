@@ -18,6 +18,7 @@ const { values: options, positionals: paths } = parseArgs({
     width: { type: "string", default: "1280" },
     theme: { type: "string", default: "light" },
     out: { type: "string", default: "test-results/sample" },
+    click: { type: "string", multiple: true, default: [] },
   },
 });
 
@@ -146,6 +147,34 @@ async function resolvePath(page: Page, path: string) {
   return path.replace(placeholder, `${list}/${row.id}`);
 }
 
+const CLICKABLE = [
+  "button",
+  "switch",
+  "checkbox",
+  "radio",
+  "tab",
+  "menuitem",
+  "combobox",
+  "option",
+  "link",
+] as const;
+
+/** Presses the first control on the page with exactly this name. */
+async function click(page: Page, name: string) {
+  const [first, ...others] = CLICKABLE.map((role) =>
+    page.getByRole(role, { name, exact: true }),
+  );
+  const control = others.reduce((all, other) => all.or(other), first!).first();
+  await control.click({ timeout: 5000 }).catch((error: Error) => {
+    throw new Error(`Can't click "${name}" on ${page.url()}: ${error.message}`);
+  });
+  await page.waitForLoadState("networkidle");
+}
+
+/** For a file name. Keeps Turkish letters. */
+const slug = (text: string) =>
+  text.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+
 async function shoot() {
   mkdirSync(options.out, { recursive: true });
   // Its own handlers would end this script before it has cleaned up.
@@ -174,9 +203,15 @@ async function shoot() {
           await page.goto(url);
           await page.locator("main").waitFor();
           await page.waitForLoadState("networkidle");
-          const name = path.replace(/\W+/g, "-").replace(/^-|-$/g, "") || "home";
+          for (const control of options.click) await click(page, control);
+          const name = [slug(path) || "home", ...options.click.map(slug)].join("-");
           const file = `${options.out}/${name}-${width}-${theme}.png`;
-          await page.screenshot({ path: file, fullPage: true });
+          await page.screenshot({
+            path: file,
+            fullPage: true,
+            // Shows what a click opened as it is once its transition is over.
+            animations: "disabled",
+          });
           const overflow = await page.evaluate(
             () => document.documentElement.scrollWidth - innerWidth,
           );

@@ -24,7 +24,7 @@ Find the CI run for the exact commit `origin/main` points to:
 gh run list --workflow ci.yml --commit "$(git rev-parse origin/main)"
 ```
 
-Go on once it has succeeded. Wait for a run in progress. If it failed or is missing, stop and tell the user, because Dokploy deploys a tag without waiting for CI.
+Go on once it has succeeded. Wait for a run in progress, as long as its jobs are within the `timeout-minutes` in `ci.yml`. A run past that is stuck: cancel it with `gh run cancel`, rerun it with `gh run rerun`, which keeps the commit, and go on only once the rerun succeeds. If the run or its rerun failed, the rerun got stuck too, or there is no run, stop and tell the user, because Dokploy deploys a tag without waiting for CI.
 
 ## 3. Choose the version
 

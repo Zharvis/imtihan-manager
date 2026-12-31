@@ -47,6 +47,8 @@ New people still need an invitation, sent to the address of their Google account
 - `pnpm test:e2e:agent`: the test of the browser agent bridge, which exists only in development builds.
 - `pnpm check`: all three, lint and typecheck, with independent parts at the same time.
 
+`disabled-controls.spec.ts` serves a page of its own with Vite, on the first free port from 5300, because no page of the app has every control. List a new control from `components/ui/` in `tests/e2e/disabled-controls/main.tsx`.
+
 Each Playwright suite has its own build, port and database, so both can run at once. They use ports 3100 and 3101; `E2E_PORT` moves them to that port and the next one. To test in two worktrees at once, set it in one worktree's `.env`, for example to 3110.
 
 CI (`.github/workflows/ci.yml`) runs the same checks and the Docker build on every pull request and push to `main`. It repeats a failed browser test to record a trace, but a test that passes only then still fails the run.
@@ -59,7 +61,15 @@ CI (`.github/workflows/ci.yml`) runs the same checks and the Docker build on eve
 pnpm sample / /exams/:draft /classes/:id --width 1280,390 --theme light,dark
 ```
 
-`:id` stands for the first row of that list, and a status like `:draft` or `:created` for the first row that has it. The images go to `test-results/sample`, or to `--out`. If `pnpm sample` is already running, the screenshots come from it and show its code and what you did there, even if it runs in another worktree.
+`:id` stands for the first row of that list, and a status like `:draft` or `:created` for the first row that has it. To see what only a click shows, like an open menu or a flipped switch, name the control with `--click`. Repeat it to click several in order:
+
+```bash
+pnpm sample /exams/:draft --click "En düşük puan uygula" --click "Diğer soru türleri 1. bölüm"
+```
+
+The clicks run again for every path, width and theme, on the same database. What they save adds up, so take pictures of those one at a time.
+
+The images go to `test-results/sample`, or to `--out`. If `pnpm sample` is already running, the screenshots come from it and show its code and what you did there, even if it runs in another worktree.
 
 ## Deploying to Dokploy
 

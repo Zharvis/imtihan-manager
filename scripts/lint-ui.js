@@ -1,4 +1,5 @@
-// Lint rules for the parts of DESIGN.md that can be checked in the code.
+// Lint rules for the client: the parts of DESIGN.md that can be checked in the
+// code, and the number placeholder.
 
 const LOOK =
   /^!?-?((bg|border|divide|rounded|(inset-)?(shadow|ring)|outline|fill|stroke|opacity|font|leading|tracking|decoration|p[xytrbse]?|h|min-h)-|(border|rounded|shadow|ring|underline|line-through|uppercase|italic)!?$|text-(?!(left|right|center|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)!?$))/;
@@ -120,7 +121,30 @@ const nameInBdi = {
   },
 };
 
+// The same as NUMBER_PLACEHOLDER. A lint plugin is plain JavaScript and can't import it.
+const PLACEHOLDER = "{sayı}";
+
+const numberPlaceholder = {
+  create(context) {
+    const check = (node, text) => {
+      if (!text?.includes(PLACEHOLDER)) return;
+      context.report({
+        node,
+        message: `Use NUMBER_PLACEHOLDER from src/shared/number-question.ts instead of typing ${PLACEHOLDER}.`,
+      });
+    };
+    return {
+      Literal: (node) => typeof node.value === "string" && check(node, node.value),
+      TemplateElement: (node) => check(node, node.value.cooked),
+    };
+  },
+};
+
 export default {
   meta: { name: "ui" },
-  rules: { "wrapper-layout": wrapperLayout, "name-in-bdi": nameInBdi },
+  rules: {
+    "wrapper-layout": wrapperLayout,
+    "name-in-bdi": nameInBdi,
+    "number-placeholder": numberPlaceholder,
+  },
 };

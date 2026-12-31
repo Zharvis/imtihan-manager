@@ -31,8 +31,8 @@ export function CheckboxChip({
   children: ReactNode;
 }) {
   return (
-    <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-(--ui-radius) border border-(--ui-border) px-3 py-1 wrap-anywhere transition-colors duration-150 ease-out hover:bg-(--ui-muted) has-data-checked:border-(--ui-input) has-data-checked:font-medium pointer-coarse:min-h-11">
-      <Checkbox {...props} />
+    <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-(--ui-radius) border border-(--ui-border) px-3 py-1 wrap-anywhere transition-colors duration-150 ease-out hover:not-has-data-disabled:bg-(--ui-muted) has-data-checked:border-(--ui-input) has-data-checked:font-medium has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50 pointer-coarse:min-h-11">
+      <Checkbox className="data-disabled:opacity-100" {...props} />
       {children}
     </label>
   );

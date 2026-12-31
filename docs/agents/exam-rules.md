@@ -1,5 +1,6 @@
 # Exam rules
 
+- An attempt never asks the same thing twice: not a question, a set or a number, counting the ones that were replaced. Only a number may repeat, once its range has no unused one left. Whatever adds a way to ask something has to keep this, also between slots.
 - A created exam is locked. Points belong to its slots, not to questions, and each draw keeps a copy of the question, criteria and both the minimum and maximum points, so later edits don't change results.
 - Points are calculated in `src/shared/scoring.ts`. The client uses it for instant feedback, but only the server's result is saved. Points run from the slot's minimum to its maximum, but stay null until the question is scored; never fill in the minimum. Percentages divide by the maximum.
 - Every change to an attempt locks its row first (`lockAttempt`), so concurrent requests can't draw twice or score a finished attempt.
@@ -10,7 +11,7 @@
 - A fixed slot has a `heading` and no picked questions, and its draws have a null `questionId`. Leave both out of anything about the bank: selection, checks that slots can be filled, and the student's history. `docs/adr/0003-fixed-slots-keep-their-heading-in-the-exam.md` says why.
 - A number slot is a number question written in the exam: it has a `numberText` and its own range, which a draft can leave unfinished. Like a fixed slot it takes nothing from the bank, and its draws have a null `questionId`. Unlike one, fixed slots can belong to it. Only its number can be replaced, never the question (`number_slot`).
 - An exam's `hasMinimums` and `minimumPercent` say how its slots get their minimums (`slotMinimum` in `src/shared/scoring.ts`). A draft's slots keep the minimums typed in for them, so read those only through `slotMinimum`. Creating the exam writes the result to each slot's `minPoints` (`applyMinimumRule`), so for a created exam read that, not the rule.
-- Slots of one attempt with the same `numberText` don't repeat a number, unless their range is too small.
+- For number slots, the same `numberText` is the same question, so the rule at the top holds between them too (`loadAskedNumbers`).
 - What a fixed slot belongs to follows from the order and isn't stored (`src/shared/fixed-slots.ts`). Whatever replaces a question, set or number clears its fixed slots in the same transaction (`clearFixedSlots`).
 - Rerolled and cancelled draws have null points, never 0.
 - A number question's text holds the placeholder `{sayı}`. Questions and draws are stored, copied and sent unfilled, with their range, so show their text and model answer only through `fillNumber` (`src/shared/number-question.ts`). A question's type never changes once saved.
