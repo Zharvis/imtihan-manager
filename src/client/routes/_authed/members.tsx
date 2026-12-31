@@ -15,17 +15,10 @@ import {
 } from "../../../shared/roles.ts";
 import { api, request } from "../../lib/api.ts";
 import { authClient } from "../../lib/auth.ts";
-import { authErrorFromSearch, authErrorSearch } from "../../lib/auth-error.ts";
 import { useOrganization } from "../../lib/organization.ts";
-import {
-  accountsQuery,
-  membersQuery,
-  signInMethodsQuery,
-  unwrap,
-} from "../../lib/queries.ts";
+import { membersQuery, unwrap } from "../../lib/queries.ts";
 
 export const Route = createFileRoute("/_authed/members")({
-  validateSearch: authErrorSearch,
   component: Members,
 });
 
@@ -33,46 +26,9 @@ const inviteUrl = (id: string) => `${window.location.origin}/invite/${id}`;
 const resetUrl = (token: string) =>
   `${window.location.origin}/reset-password/${token}`;
 
-/** Lets the signed-in user add Google to an account that has a password. */
-function GoogleLink() {
-  const methods = useQuery(signInMethodsQuery);
-  const enabled = methods.data?.google === true;
-  const accounts = useQuery({ ...accountsQuery, enabled });
-  const link = useMutation({
-    mutationFn: () =>
-      unwrap(
-        authClient.linkSocial({
-          provider: "google",
-          callbackURL: "/members",
-          errorCallbackURL: "/members",
-        }),
-      ),
-  });
-
-  if (!enabled) return null;
-  if (accounts.data?.some(({ providerId }) => providerId === "google")) {
-    return <Muted>Google bağlı</Muted>;
-  }
-  return (
-    <>
-      <ErrorMessage error={accounts.error ?? link.error} />
-      {accounts.data && (
-        <Button
-          data-agent-confirm="Google hesabınızla bu hesaba girilmesine izin verir"
-          disabled={link.isPending}
-          onClick={() => link.mutate()}
-        >
-          Google hesabını bağla
-        </Button>
-      )}
-    </>
-  );
-}
-
 function Members() {
   const { queryClient } = Route.useRouteContext();
   const organization = useOrganization();
-  const search = Route.useSearch();
   const members = useQuery(membersQuery(organization.id));
   const refresh = () =>
     queryClient.invalidateQueries(membersQuery(organization.id));
@@ -138,7 +94,6 @@ function Members() {
       <ErrorMessage
         error={
           members.error ??
-          authErrorFromSearch(search.error) ??
           changeRole.error ??
           remove.error ??
           resetPassword.error
@@ -187,7 +142,6 @@ function Members() {
                   {user.name} <Muted>{user.email}</Muted>
                 </span>
                 <Muted>{roleLabel(role)}</Muted>
-                {userId === organization.userId && <GoogleLink />}
                 {canManage && (
                   <>
                     <ConfirmButton

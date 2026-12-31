@@ -8,7 +8,7 @@ The tokens live in `src/client/styles.css` and the components in `src/client/com
 
 A clean, modern SaaS tool: calm, precise and quick.
 
-- **Neutral first.** White panels on a faintly green off-white, with black and gray text. One deep green marks the main action, where you are and progress. Color is never decoration.
+- **Neutral first.** White panels on a faintly green off-white, with black and gray text. One deep green marks the main action, where you are and progress. Color is never decoration, except for the soft tint behind the user's initials.
 - **The student is in the room.** An examiner listens, reads and scores at the same time, so the exam screen shows the question and the score, and little else.
 - **Dense, not cramped.** Text is 14px and controls are 32px high. Space separates groups before lines do, and lines before boxes.
 - **Flat.** Borders separate surfaces. Shadows are only for things that float.
@@ -129,6 +129,9 @@ Rules:
 | `--app-primary-hover`     | accent-700           | accent-600            | Main button on hover                         |
 | `--ui-primary-foreground` | white                | white                 | Text and icons on primary                    |
 | `--app-link`              | accent-700           | accent-400            | Links in text                                |
+| `--app-avatar-surface`    | accent-100           | accent-900            | The user's initials in the header            |
+| `--app-avatar-hover`      | accent-200           | accent-800            | The same on hover and while its menu is open |
+| `--app-avatar-text`       | accent-700           | accent-200            | The initials themselves                      |
 | `--ui-ring`               | accent-600           | accent-400            | Focus outline                                |
 | `--ui-ring-border`        | accent-600           | accent-400            | Border of a focused field                    |
 | `--ui-destructive`        | danger-700           | danger-400            | Error text, invalid fields, destructive buttons |
@@ -146,7 +149,7 @@ Status messages and badges use a set of three, where `<status>` is `info`, `dang
 
 | Color   | Use for                                                                 | Don't use for                          |
 | ------- | ----------------------------------------------------------------------- | -------------------------------------- |
-| Accent  | The main action, the current page or tab, links, progress bars          | Scores, headings, large areas, decoration |
+| Accent  | The main action, the current page or tab, links, progress bars, the tint of the user's initials | Scores, headings, large areas, decoration |
 | Info    | An exam in progress, information                                        | Actions, links                         |
 | Danger  | A failed save, an invalid field, deleting, cancelling an exam           | Low scores, cancelled or replaced rows |
 | Warning | Something to look at before going on, like questions not yet scored     | Errors                                 |
@@ -230,7 +233,7 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 
 - **Buttons.** At most one solid button (`variant="solid"`) per view: the main action. Others keep the default outline. `destructive` is for the button that confirms a destructive action; the button that opens the confirmation stays outlined. Labels are verbs: "Sınavı bitir".
 - **Button sizes.** `default` is 32px high. `row` is 36px, or 44px on touch screens, for the action in a list row. `large` is 48px, only for the main page's next student.
-- **Header.** White, with the menu beside the name. Below `lg` the menu is a second row that scrolls sideways. The current page has a 2px green line under it. "Hesap" holds the email and signing out.
+- **Header.** White, with the menu beside the name. Below `lg` the menu is a second row that scrolls sideways. The current page has a 2px green line under it. At its right end, a round button with the user's initials opens their name, email, "Ayarlar" and signing out. It has a soft green tint, never the solid green of the main button, and no border. The tint deepens on hover and while open.
 - **Tabs.** For parts of one list, with the count in the label. The current tab has a 2px green line under it. A list below takes `flush`, so there aren't two lines.
 - **Progress.** A thin bar with both numbers above it, like "8 / 14". Only for how much is done, never for points.
 - **Button order.** In dialogs, "Vazgeç" then the action, aligned right.
@@ -250,6 +253,11 @@ Pages and shared components never import `@ui-sdk/react` or style its parts. The
 - Next student on the left, the class beside it. On a phone: next student, class, exam progress.
 - It never shows anyone's points, because the student may see the screen.
 - Counts say whose they are: an examiner sees only their own exams. They are for the class picked, but the exam progress is for the whole exam.
+
+### Settings
+
+- Only the user's own settings, never the organization's. One row each: name and explanation on the left, the control on the right.
+- A setting takes effect at once, without a save button.
 
 ### Exam screen
 
@@ -273,7 +281,7 @@ The interface is Turkish and stays left to right. What people type can be Arabic
 ## Quirks
 
 - **Dark isn't light inverted.** In dark, raised surfaces get lighter, because shadows barely show.
-- **Light is the default.** The picker in the footer switches to dark or to the system's theme, and the browser remembers it. `public/theme.js` applies it before the first paint. Check every UI change in both themes.
+- **Light is the default.** The picker on the settings page switches to dark or to the system's theme, and the browser remembers it. `public/theme.js` applies it before the first paint. Check every UI change in both themes.
 - **`--ui-primary-foreground` must stay set.** ui-sdk's default is `--ui-background`, which would put dark text on the green in the dark theme.
 - **The solid button's hover is overridden** with `--app-primary-hover` in `src/client/components/ui/styles.ts`. In light, ui-sdk fades it towards the background, which makes white text too hard to read.
 - **Switch themes only with `color-scheme` on `:root`**, as `styles.css` does. `light-dark()` follows it, also where the build rewrites it. Don't use Tailwind's `dark:`, which follows the system.

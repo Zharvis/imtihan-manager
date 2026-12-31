@@ -4,13 +4,13 @@ import {
   Navigate,
   Outlet,
   redirect,
+  useChildMatches,
   useRouter,
 } from "@tanstack/react-router";
 import { AppHeader } from "../components/app-header.tsx";
 import { ErrorMessage } from "../components/error-message.tsx";
 import { Muted } from "../components/page.tsx";
 import { LegalLinks } from "../components/legal-page.tsx";
-import { ThemePicker } from "../components/theme-picker.tsx";
 import { authClient } from "../lib/auth.ts";
 import {
   meQuery,
@@ -33,6 +33,11 @@ export const Route = createFileRoute("/_authed")({
 
 function AuthedLayout() {
   const router = useRouter();
+  // From the matches, as the Outlet is. The location changes later than the page.
+  const inSettings = useChildMatches({
+    select: (matches) =>
+      matches.some(({ routeId }) => routeId === "/_authed/settings"),
+  });
   const { queryClient } = Route.useRouteContext();
   const { data: session } = useSuspenseQuery(sessionQuery);
   const { data: organizations } = useSuspenseQuery(organizationsQuery);
@@ -60,14 +65,17 @@ function AuthedLayout() {
       <AppHeader
         organizations={organizations}
         activeId={active?.id ?? null}
-        email={session.user.email}
+        user={session.user}
         isAdmin={me.data?.isAdmin ?? false}
         onSignOut={() => signOut.mutateAsync()}
       />
       {/* A page asks for more room with data-wide. */}
       <main className="mx-auto w-full max-w-5xl grow p-4 has-data-wide:max-w-6xl sm:p-6 lg:py-8">
         <ErrorMessage error={signOut.error} />
-        {active ? (
+        {inSettings ? (
+          // The user's own, whatever the organization.
+          <Outlet />
+        ) : active ? (
           <>
             <ErrorMessage error={me.error} />
             {me.isPending && <p>Yükleniyor…</p>}
@@ -89,7 +97,6 @@ function AuthedLayout() {
         )}
       </main>
       <footer className="flex flex-wrap items-center justify-center gap-4 p-4 text-xs sm:p-6 print:hidden">
-        <ThemePicker />
         <Muted>Sürüm {import.meta.env.VITE_APP_VERSION}</Muted>
         <LegalLinks />
       </footer>

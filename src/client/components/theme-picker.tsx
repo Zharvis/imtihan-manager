@@ -16,14 +16,13 @@ export function ThemePicker() {
   return (
     <SegmentedControl
       aria-label="Tema"
-      className="self-center"
       value={theme}
       onValueChange={(value) => value && setTheme(value as Theme)}
     >
       {OPTIONS.map(({ value, label, Icon }) => (
-        <SegmentedControlItem key={value} value={value} title={label}>
+        <SegmentedControlItem key={value} value={value} className="gap-1.5">
           <Icon />
-          <span className="sr-only">{label}</span>
+          {label}
         </SegmentedControlItem>
       ))}
     </SegmentedControl>

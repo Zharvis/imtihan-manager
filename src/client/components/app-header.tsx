@@ -1,14 +1,16 @@
 import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { initials } from "../lib/format.ts";
 import { OrgSwitcher } from "./org-switcher.tsx";
 import { AppLink } from "./ui/app-link.tsx";
 import {
+  AvatarMenuTrigger,
   Menu,
   MenuContent,
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
-  MenuTrigger,
+  MenuLink,
 } from "./ui/menu.tsx";
 
 const LINKS = [
@@ -23,7 +25,7 @@ const LINKS = [
 interface AppHeaderProps {
   organizations: { id: string; name: string }[];
   activeId: string | null;
-  email: string;
+  user: { name: string; email: string };
   isAdmin: boolean;
   onSignOut: () => Promise<unknown>;
 }
@@ -31,7 +33,7 @@ interface AppHeaderProps {
 export function AppHeader({
   organizations,
   activeId,
-  email,
+  user,
   isAdmin,
   onSignOut,
 }: AppHeaderProps) {
@@ -79,14 +81,24 @@ export function AppHeader({
         </nav>
         <div className="ms-auto flex min-w-0 flex-1 items-center justify-end gap-2 max-[24rem]:mt-2 max-[24rem]:basis-full sm:gap-3">
           <OrgSwitcher organizations={organizations} activeId={activeId} />
-          <Menu onAction={onSignOut}>
-            <MenuTrigger>Hesap</MenuTrigger>
+          <Menu>
+            <AvatarMenuTrigger
+              aria-label="Hesap"
+              initials={initials(user.name || user.email)}
+            />
             <MenuContent align="end">
               <MenuGroup>
-                <MenuGroupLabel className="wrap-anywhere">
-                  {email}
+                <MenuGroupLabel className="flex flex-col wrap-anywhere">
+                  {/* An owner added by the server command is named after their email. */}
+                  {user.name !== user.email && (
+                    <bdi className="text-sm font-medium text-(--ui-foreground)">
+                      {user.name}
+                    </bdi>
+                  )}
+                  {user.email}
                 </MenuGroupLabel>
-                <MenuItem value="sign-out">Çıkış yap</MenuItem>
+                <MenuLink to="/settings">Ayarlar</MenuLink>
+                <MenuItem onSelect={onSignOut}>Çıkış yap</MenuItem>
               </MenuGroup>
             </MenuContent>
           </Menu>

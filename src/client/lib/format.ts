@@ -46,3 +46,14 @@ export const shortList = (names: string[], noun: string) =>
 
 export const includesText = (text: string, search: string) =>
   text.toLocaleLowerCase("tr").includes(search.trim().toLocaleLowerCase("tr"));
+
+/** The first letters of the first and last word, like "AY" for "Ali Can Yılmaz". */
+export function initials(name: string) {
+  const letters = name
+    .normalize("NFC")
+    .split(/\s+/)
+    .flatMap((word) => word.match(/\p{L}/u) ?? []);
+  const ends = letters.length > 1 ? [letters[0], letters.at(-1)] : letters;
+  // The joiner keeps two Arabic letters from being written as one word.
+  return ends.join("\u200C").toLocaleUpperCase("tr");
+}

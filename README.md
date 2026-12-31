@@ -38,7 +38,7 @@ Under Branding, enter `<BETTER_AUTH_URL>/privacy` and `<BETTER_AUTH_URL>/terms` 
 
 Also publish the app under Audience there, because in testing only the test users you list can sign in. It asks for name and email only.
 
-New people still need an invitation, sent to the address of their Google account. Someone who already has a password signs in with it once and connects Google on the Members page; the addresses must match.
+New people still need an invitation, sent to the address of their Google account. Someone who already has a password signs in with it once and connects Google on the Settings page; the addresses must match.
 
 ## Tests
 

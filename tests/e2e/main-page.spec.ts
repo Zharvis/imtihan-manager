@@ -223,8 +223,16 @@ test("nothing is cut off on a small phone, and signing out works", async ({
   await expect(
     page.getByRole("link", { name: "Üyeler", exact: true }),
   ).toBeInViewport({ ratio: 1 });
-  await page.getByRole("button", { name: "Hesap" }).click();
+  const account = page.getByRole("button", { name: "Hesap" });
+  await account.click();
   await expect(page.getByRole("menu").getByText(runOwner.email)).toBeVisible();
+  await page.getByRole("menuitem", { name: "Ayarlar" }).click();
+  await expect(page).toHaveURL("/settings");
+  await expect(page.getByRole("heading", { name: "Ayarlar" })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await account.click();
   await page.getByRole("menuitem", { name: "Çıkış yap" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.context().close();

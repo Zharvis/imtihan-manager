@@ -72,6 +72,10 @@ test("an admin changes a member's role, then removes them", async ({
   await expect(row).toHaveCount(0);
   await guest.goto("/");
   await expect(guest.getByText("Henüz bir kuruma üye değilsiniz.")).toBeVisible();
+  // Their own settings don't depend on an organization.
+  await guest.getByRole("button", { name: "Hesap" }).click();
+  await guest.getByRole("menuitem", { name: "Ayarlar" }).click();
+  await expect(guest.getByRole("radiogroup", { name: "Tema" })).toBeVisible();
   await guest.context().close();
 });
 

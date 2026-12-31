@@ -1,3 +1,4 @@
+import { createLink, type LinkComponent } from "@tanstack/react-router";
 import {
   Menu,
   MenuContent as ContentPrimitive,
@@ -6,26 +7,31 @@ import {
   MenuItem,
   MenuTrigger as TriggerPrimitive,
 } from "@ui-sdk/react/menu";
+import type { ComponentProps } from "react";
 import { cn } from "./cn.ts";
-import { ChevronDownIcon } from "./icons.tsx";
 import { buttonClass, popupMotion, type PartProps } from "./styles.ts";
 
 export { Menu, MenuGroup, MenuGroupLabel, MenuItem };
 
-export function MenuTrigger({
+/** A round button with someone's initials, in place of a picture. */
+export function AvatarMenuTrigger({
+  initials,
   className,
-  children,
   ...props
 }: Omit<PartProps<typeof TriggerPrimitive>, "children"> & {
-  children: string;
+  initials: string;
+  "aria-label": string;
 }) {
   return (
     <TriggerPrimitive
-      className={cn(buttonClass(), "gap-2", className)}
+      className={cn(
+        buttonClass(),
+        "size-9 rounded-full border-transparent bg-(--app-avatar-surface) p-0 font-semibold whitespace-nowrap text-(--app-avatar-text) hover:border-transparent hover:bg-(--app-avatar-hover) data-open:bg-(--app-avatar-hover) pointer-coarse:size-11",
+        className,
+      )}
       {...props}
     >
-      {children}
-      <ChevronDownIcon />
+      <span aria-hidden="true">{initials}</span>
     </TriggerPrimitive>
   );
 }
@@ -41,3 +47,19 @@ export function MenuContent({
     />
   );
 }
+
+function LinkItem(props: ComponentProps<"a">) {
+  return (
+    <MenuItem
+      className="no-underline aria-[current=page]:font-semibold"
+      render={<a {...props} />}
+    />
+  );
+}
+
+const RouterMenuLink = createLink(LinkItem);
+
+/** A menu item that opens a page of the app. */
+export const MenuLink: LinkComponent<typeof LinkItem> = (props) => (
+  <RouterMenuLink {...props} />
+);

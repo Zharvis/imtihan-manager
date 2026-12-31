@@ -459,6 +459,14 @@ test("an agent can use every page, and asks before it matters", async ({
   await expect(page.getByLabel("Soru metni")).toBeVisible();
   await readLabels(page);
 
+  await run(page, [["Hesap", "press"]]);
+  await run(page, [["Ayarlar", "press"]]);
+  await heading("Ayarlar");
+  await readLabels(page);
+  await run(page, [["Tema", "setValue", "Koyu"]]);
+  await expect(page.getByRole("radio", { name: "Koyu" })).toBeChecked();
+  await run(page, [["Tema", "setValue", "Açık"]]);
+
   // Inviting needs a person too, and the link lets anyone in, so it's redacted.
   await run(page, [["Üyeler", "press"]]);
   await heading("Umbrella üyeleri");
