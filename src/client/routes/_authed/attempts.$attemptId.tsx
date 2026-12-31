@@ -7,6 +7,7 @@ import { isFixed, isWrittenInExam } from "../../../shared/slot-kinds.ts";
 import { Choice } from "../../components/choice.tsx";
 import { ConfirmButton } from "../../components/confirm-button.tsx";
 import { ErrorMessage } from "../../components/error-message.tsx";
+import { Lockable } from "../../components/lockable.tsx";
 import { TextareaField } from "../../components/fields.tsx";
 import { ScoreSlider } from "../../components/score-slider.tsx";
 import { SetTitle } from "../../components/set-title.tsx";
@@ -182,17 +183,17 @@ function TestingScreen({
           </Muted>
         </SectionTitle>
         {openDraw ? (
-          <div
+          <Lockable
             key={drawKey(openDraw)}
-            inert={isBeingReplaced}
-            className="flex flex-col gap-4 inert:opacity-60"
+            isLocked={isBeingReplaced}
+            className="flex flex-col gap-4"
           >
             <OwnerText draw={slot.owners[0]?.draw} />
             <DrawPanel
               draw={openDraw}
               onScore={(input) => actions.score(openDraw, input)}
             />
-          </div>
+          </Lockable>
         ) : actions.isSaving ? (
           <p>Yükleniyor…</p>
         ) : (

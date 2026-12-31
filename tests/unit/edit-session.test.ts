@@ -75,6 +75,7 @@ test("a failed save keeps its error until the next save", async () => {
   expect(session.hasUnsaved()).toBe(true);
   // A request can fail after the server saved it, so the rest is loaded again.
   expect(session.refreshes()).toBe(1);
+  expect(session.getState().isSaving).toBe(false);
 
   session.edited();
   expect(session.getState().error?.message).toBe("offline");
@@ -131,4 +132,25 @@ test("a save that ends after the page was left doesn't say to leave it", async (
   sending.resolve();
   expect(await saving).toBeNull();
   expect(session.refreshes()).toBe(1);
+});
+
+test("a failed save doesn't wait until the rest is loaded again", async () => {
+  const session = createEditSession(() => new Promise(() => {}));
+  session.subscribe(() => {});
+  expect(await session.save(fail)).toBeNull();
+  expect(session.getState().isSaving).toBe(false);
+  expect(session.getState().error?.message).toBe("offline");
+});
+
+test("an edit while the rest is loaded again stays unsaved", async () => {
+  const refreshing = Promise.withResolvers<void>();
+  const session = createEditSession(() => refreshing.promise);
+  session.subscribe(() => {});
+  const saving = session.save(ok);
+  await expect.poll(session.hasUnsaved).toBe(false);
+  expect(session.getState().isSaving).toBe(true);
+  session.edited();
+  refreshing.resolve();
+  expect(await saving).toBeNull();
+  expect(session.hasUnsaved()).toBe(true);
 });

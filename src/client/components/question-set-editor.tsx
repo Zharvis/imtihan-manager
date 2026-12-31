@@ -22,6 +22,7 @@ import {
 import { useEditSession } from "../lib/use-edit-session.ts";
 import { ErrorMessage } from "./error-message.tsx";
 import { TextField } from "./fields.tsx";
+import { Lockable } from "./lockable.tsx";
 import { PlaceSelect } from "./question-browser.tsx";
 import {
   CriteriaFields,
@@ -64,7 +65,9 @@ const emptyQuestion = (): QuestionDraft => ({
 export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
   const organization = useOrganization();
   const navigate = useNavigate();
-  const { isSaving, error, edited, save } = useEditSession();
+  const { isSaving, error, saved, edited, save } = useEditSession();
+  // Also once saved, while the next page loads.
+  const isLocked = isSaving || saved !== null;
   const places = useQuery(placesQuery(organization.id));
   const [placeId, setPlaceId] = useState(set.placeId);
   const [title, setTitle] = useState(set.title ?? "");
@@ -87,7 +90,7 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
         ...contentInput(question),
       })),
     };
-    const saved = await save(() =>
+    const done = await save(() =>
       request<unknown>(
         id
           ? parseResponse(
@@ -96,7 +99,7 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
           : parseResponse(api["question-sets"].$post({ json })),
       ),
     );
-    if (!saved) return;
+    if (!done) return;
     await navigate({
       to: "/questions",
       search: { place: placeId ?? UNCATEGORIZED },
@@ -117,10 +120,7 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
       }}
     >
       <ErrorMessage error={places.error} />
-      <div
-        inert={isSaving}
-        className="flex flex-col gap-6 inert:opacity-60"
-      >
+      <Lockable isLocked={isLocked} className="flex flex-col gap-6">
         <Card className="flex flex-col gap-4">
           <PlaceSelect
             places={places.data ?? []}
@@ -195,13 +195,13 @@ export function QuestionSetEditor({ set }: QuestionSetEditorProps) {
           <PlusIcon />
           Sete soru ekle
         </Button>
-      </div>
+      </Lockable>
       <ErrorMessage error={error} />
       <Button
         type="submit"
         variant="solid"
         className="self-start"
-        disabled={isSaving}
+        disabled={isLocked}
       >
         Seti kaydet
       </Button>

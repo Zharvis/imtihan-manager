@@ -3,8 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { editorOwner } from "./config.js";
 import { send, signIn } from "./helpers.js";
 
-/** Holds back the requests that save, until `release` lets them through or fails them. */
-async function holdSaves(page: Page, path: string, method: string) {
+// It would load pages where `hold` can't hold them back.
+test.use({ serviceWorkers: "block" });
+
+/** Holds back such requests, until `release` lets them through or fails them. */
+async function hold(page: Page, path: string, method: string) {
   let count = 0;
   let release!: (outcome: "continue" | "abort") => void;
   const outcome = new Promise<"continue" | "abort">((resolve) => {
@@ -34,7 +37,7 @@ test("a question is saved as its editor showed it", async ({ browser }) => {
   await page.goto("/questions/new");
   const text = page.getByLabel("Soru metni");
   await text.fill(`Soru ${randomUUID()}`);
-  const saves = await holdSaves(page, "**/api/questions", "POST");
+  const saves = await hold(page, "**/api/questions", "POST");
   await page.getByRole("button", { name: "Soruyu kaydet" }).click();
   await expect.poll(saves.count).toBe(1);
 
@@ -52,7 +55,7 @@ test("a new question set is saved only once", async ({ browser }) => {
   const first = page.getByLabel("1. soru metni");
   await first.fill(`Set ${randomUUID()}`);
   await page.getByLabel("2. soru metni").fill("İkincisi");
-  const saves = await holdSaves(page, "**/api/question-sets", "POST");
+  const saves = await hold(page, "**/api/question-sets", "POST");
   const save = page.getByRole("button", { name: "Seti kaydet" });
   await save.click();
   await expect.poll(saves.count).toBe(1);
@@ -68,12 +71,37 @@ test("a new question set is saved only once", async ({ browser }) => {
   await page.context().close();
 });
 
+test("a saved question set stays locked until the next page is loaded", async ({
+  browser,
+}) => {
+  const page = await signIn(browser, editorOwner.email);
+  await page.goto("/questions/sets/new");
+  const first = page.getByLabel("1. soru metni");
+  const text = `Set ${randomUUID()}`;
+  await first.fill(text);
+  await page.getByLabel("2. soru metni").fill("İkincisi");
+  const nextPage = await hold(page, "**/*.js", "GET");
+  const saved = page.waitForResponse("**/api/question-sets");
+  const save = page.getByRole("button", { name: "Seti kaydet" });
+  await save.click();
+  await saved;
+  await expect.poll(nextPage.count).toBeGreaterThan(0);
+
+  await expect(save).toBeDisabled();
+  await first.focus();
+  await page.keyboard.type("sonradan");
+  await expect(first).toHaveValue(text);
+  nextPage.release("continue");
+  await expect(page.getByRole("link", { name: text })).toHaveCount(1);
+  await page.context().close();
+});
+
 test("a question can be edited again after its save failed", async ({ browser }) => {
   const page = await signIn(browser, editorOwner.email);
   await page.goto("/questions/new");
   const text = page.getByLabel("Soru metni");
   await text.fill("Kaydedilemeyen");
-  const saves = await holdSaves(page, "**/api/questions", "POST");
+  const saves = await hold(page, "**/api/questions", "POST");
   await page.getByRole("button", { name: "Soruyu kaydet" }).click();
   await expect.poll(saves.count).toBe(1);
   saves.release("abort");
@@ -87,7 +115,7 @@ test("a question can be edited again after its save failed", async ({ browser })
 test("a draft's failed save is shown after another edit", async ({ browser }) => {
   const page = await signIn(browser, editorOwner.email);
   await openDraft(page);
-  const saves = await holdSaves(page, "**/api/exams/*", "PUT");
+  const saves = await hold(page, "**/api/exams/*", "PUT");
   await page.getByRole("button", { name: "Bölüm ekle" }).click();
   const save = page.getByRole("button", { name: "Taslağı kaydet" });
   await save.click();
@@ -105,7 +133,7 @@ test("a draft's failed save is shown after another edit", async ({ browser }) =>
 test("leaving a draft asks while it's being saved", async ({ browser }) => {
   const page = await signIn(browser, editorOwner.email);
   await openDraft(page);
-  const saves = await holdSaves(page, "**/api/exams/*", "PUT");
+  const saves = await hold(page, "**/api/exams/*", "PUT");
   await page.getByRole("button", { name: "Bölüm ekle" }).click();
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect.poll(saves.count).toBe(1);
@@ -117,7 +145,9 @@ test("leaving a draft asks while it's being saved", async ({ browser }) => {
   });
   const link = page.getByRole("link", { name: "Sorular" }).first();
   await link.click();
-  expect(questions).toEqual(["Kaydedilmemiş değişiklikler silinsin mi?"]);
+  await expect
+    .poll(() => questions)
+    .toEqual(["Kaydedilmemiş değişiklikler silinsin mi?"]);
   await expect(page.getByRole("heading", { name: "Sınav taslağı" })).toBeVisible();
 
   // Once it's saved, there's nothing to ask about.
@@ -139,7 +169,7 @@ test("a draft is locked while it's being created", async ({ browser }) => {
     classIds: [classId],
     sections: [{ title: "Bölüm", slots }],
   });
-  const creation = await holdSaves(page, "**/api/exams/*/create", "POST");
+  const creation = await hold(page, "**/api/exams/*/create", "POST");
   await page.getByRole("button", { name: "Sınavı oluştur" }).click();
   await page.getByRole("button", { name: "Evet, oluştur" }).click();
   await expect.poll(creation.count).toBe(1);

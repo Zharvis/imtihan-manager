@@ -15,6 +15,7 @@ import {
 } from "../lib/question-content.ts";
 import { useEditSession } from "../lib/use-edit-session.ts";
 import { ErrorMessage } from "./error-message.tsx";
+import { Lockable } from "./lockable.tsx";
 import { PlaceSelect } from "./question-browser.tsx";
 import {
   CriteriaFields,
@@ -39,7 +40,9 @@ interface QuestionEditorProps {
 export function QuestionEditor({ question }: QuestionEditorProps) {
   const organization = useOrganization();
   const navigate = useNavigate();
-  const { isSaving, error, edited, save } = useEditSession();
+  const { isSaving, error, saved, edited, save } = useEditSession();
+  // Also once saved, while the next page loads.
+  const isLocked = isSaving || saved !== null;
   const places = useQuery(placesQuery(organization.id));
   const [placeId, setPlaceId] = useState(question.placeId);
   const [content, setContent] = useState<QuestionContent>({
@@ -53,14 +56,14 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
   async function saveAndLeave() {
     const { id } = question;
     const json: QuestionInput = { placeId, ...contentInput(content) };
-    const saved = await save(() =>
+    const done = await save(() =>
       request<unknown>(
         id
           ? parseResponse(api.questions[":id"].$put({ param: { id }, json }))
           : parseResponse(api.questions.$post({ json })),
       ),
     );
-    if (!saved) return;
+    if (!done) return;
     await navigate({
       to: "/questions",
       search: { place: placeId ?? UNCATEGORIZED },
@@ -76,10 +79,7 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
       }}
     >
       <ErrorMessage error={places.error} />
-      <div
-        inert={isSaving}
-        className="flex flex-col gap-6 inert:opacity-60"
-      >
+      <Lockable isLocked={isLocked} className="flex flex-col gap-6">
         <Card className="flex flex-col gap-4">
           <PlaceSelect
             places={places.data ?? []}
@@ -104,13 +104,13 @@ export function QuestionEditor({ question }: QuestionEditorProps) {
           </div>
           <CriteriaFields value={content} onChange={changeContent} />
         </Card>
-      </div>
+      </Lockable>
       <ErrorMessage error={error} />
       <Button
         type="submit"
         variant="solid"
         className="self-start"
-        disabled={isSaving}
+        disabled={isLocked}
       >
         Soruyu kaydet
       </Button>

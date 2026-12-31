@@ -1,5 +1,5 @@
 export interface EditState<Check> {
-  /** From the start of a save until what it changed is loaded again. */
+  /** From the start of a save until it failed, or what it changed is loaded again. */
   isSaving: boolean;
   /** Why the last save failed. An edit keeps it, the next save doesn't. */
   error: Error | null;
@@ -41,16 +41,15 @@ export function createEditSession<Check = never>(
 
     /**
      * Saves with `send`, then asks `check` about what was saved. Gives the save
-     * to act on, like by leaving the page. Null if anything failed, or if the
-     * page was edited or left since.
+     * to act on, like by leaving the page. Null if anything failed, if the page
+     * was edited or left since, or if it did nothing because another save runs.
      */
     async save(send: () => Promise<unknown>, check?: () => Promise<Check>) {
       if (state.isSaving) return null;
       isEdited = false;
       isSending = true;
       update({ isSaving: true, error: null, saved: null });
-      let saved: EditState<Check>["saved"] = null;
-      let error: Error | null = null;
+      let saved: EditState<Check>["saved"];
       try {
         try {
           await send();
@@ -62,11 +61,14 @@ export function createEditSession<Check = never>(
         }
         saved = check ? { check: await check() } : {};
       } catch (failure) {
-        error = failure as Error;
+        update({ isSaving: false, error: failure as Error });
+        // It can have been saved all the same, but the error shouldn't wait.
+        void refresh();
+        return null;
       }
       await refresh();
       if (isEdited) saved = null;
-      update({ isSaving: false, error, saved });
+      update({ isSaving: false, saved });
       return listeners.size > 0 ? saved : null;
     },
   };

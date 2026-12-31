@@ -41,6 +41,7 @@ import { useEditSession } from "../lib/use-edit-session.ts";
 import { ErrorMessage } from "./error-message.tsx";
 import { ItemRow } from "./exam-slots.tsx";
 import { NumberField, SwitchField, TextField } from "./fields.tsx";
+import { Lockable } from "./lockable.tsx";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -175,7 +176,9 @@ export function ExamEditor({
 
   async function saveAndCheck() {
     const checked = (await save(saveDraft, checkDraft))?.check;
-    if (checked?.problems.length === 0) setConfirming(true);
+    if (checked?.problems.length !== 0) return;
+    setPickerOpen(false);
+    setConfirming(true);
   }
   function changeRule(change: Partial<MinimumRule>) {
     edited();
@@ -235,6 +238,7 @@ export function ExamEditor({
           event.preventDefault();
           const submitter = (event.nativeEvent as SubmitEvent).submitter;
           create.reset();
+          setConfirming(false);
           if (submitter?.dataset.action === "create") {
             void saveAndCheck();
           } else {
@@ -249,10 +253,10 @@ export function ExamEditor({
           </Muted>
         </PageHeader>
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <div
+          <Lockable
             // Nothing can be saved once it's created.
-            inert={create.isPending}
-            className="flex min-w-0 flex-col gap-6 inert:opacity-60"
+            isLocked={create.isPending}
+            className="flex min-w-0 flex-col gap-6"
           >
             <Card className="flex flex-col gap-4">
               <TextField
@@ -338,7 +342,7 @@ export function ExamEditor({
               <PlusIcon />
               Bölüm ekle
             </Button>
-          </div>
+          </Lockable>
 
           <Card
             aria-label="Özet"
@@ -400,7 +404,11 @@ export function ExamEditor({
           </Card>
         </div>
 
-        <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialog
+          // An edit takes back what would be confirmed.
+          open={confirming && saved !== null}
+          onOpenChange={setConfirming}
+        >
           <AlertDialogContent>
             <AlertDialogTitle>Sınav oluşturulsun mu?</AlertDialogTitle>
             <AlertDialogDescription>
